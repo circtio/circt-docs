@@ -4,9 +4,14 @@ The `rhdl` command provides a unified interface for working with RHDL components
 
 ## Installation
 
-From a checkout, use Bundler to run the version of the CLI that matches the source.
+Use Bundler in [circt-workspace](circt.md#set-up-the-workspace) to run
+the CLI that matches the source. If the workspace is already initialized,
+start with `bundle install` in its root directory.
 
 ```bash
+git clone https://github.com/circtio/circt-workspace.git
+cd circt-workspace
+git submodule update --init --recursive -- packages
 bundle install
 bundle exec rhdl --help
 ```
@@ -429,7 +434,7 @@ rhdl examples gameboy --pop
 rhdl examples gameboy --mode verilog --use-rhdl-source --pop
 
 # Import the reference design and run Verilator on RHDL's export
-git submodule update --init --recursive examples/gameboy/reference
+git submodule update --init --recursive -- examples/gameboy/reference
 rhdl examples gameboy import --out examples/gameboy/import
 rhdl examples gameboy --mode verilog --source examples/gameboy/import --top Gameboy --use-rhdl-source --pop
 
@@ -469,7 +474,7 @@ cartridge instructions. `--demo` enables the LCD and idles.
 
 Run the AO486 CPU-top environment or its CIRCT import and parity checks.
 Initialize the reference tree with
-`git submodule update --init --recursive examples/ao486/reference`.
+`git submodule update --init --recursive -- examples/ao486/reference`.
 
 ### Usage
 
@@ -566,7 +571,7 @@ rhdl examples ao486 verify
 ## Examples SPARC64 Command
 
 Import the SPARC64 W1 design or select an individual core. See the
-[SPARC64 guide](../examples/sparc64/README.md) for dependencies and
+[SPARC64 guide](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) for dependencies and
 a dual-core workload using MLIR regenerated from the raised Ruby hierarchy.
 
 ### Usage
@@ -585,7 +590,7 @@ rhdl examples sparc64 <subcommand> [options]
 
 ```bash
 # Regenerate examples/sparc64/import from the default SPARC64 top
-git submodule update --init --recursive examples/sparc64/reference
+git submodule update --init --recursive -- examples/sparc64/reference
 rhdl examples sparc64 import
 
 # Keep staged import workspace artifacts for debugging
