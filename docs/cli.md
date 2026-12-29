@@ -4,9 +4,19 @@ The `rhdl` command provides a unified interface for working with RHDL components
 
 ## Installation
 
-Use Bundler in [circt-workspace](circt.md#set-up-the-workspace) to run
-the CLI that matches the source. If the workspace is already initialized,
-start with `bundle install` in its root directory.
+The [Ruby SDK](circt.md#install-the-ruby-sdk) installs the `circt` command.
+For a standalone project, run these commands.
+
+```sh
+gem install circt --pre
+circt --help
+circt tui --list
+```
+
+The [workspace](circt.md#set-up-the-workspace) provides the `rhdl`
+command used below, board runners and development tasks. Use Bundler
+to run the CLI that matches the source. If the workspace is already
+initialized, start with `bundle install` in its root directory.
 
 ```bash
 git clone https://github.com/circtio/circt-workspace.git

@@ -14,9 +14,82 @@ The optional [gate backend](gate_level_backend.md) runs CIRCT Synth passes.
 Elaborating a Ruby component captures its parameters, memory contents,
 input defaults and child instances before any of these choices.
 
+## Install the Ruby SDK
+
+Use Ruby 3.1 or newer. Install the [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
+to get the frontend, compiler interface, backend adapters, tests and CLI.
+The 17 SDK gems have matching versions. The `fiddle` extension may need
+a C compiler, Make and libffi headers. On Debian or Ubuntu, install
+`build-essential` and `libffi-dev` if needed.
+
+```sh
+gem install circt --pre
+ruby -rcirct -e 'puts CIRCT::VERSION'
+circt --help
+```
+
+Expect `0.1.0.pre.1`. If you previously used the `0.0.1.pre.1` verifier,
+install the new prerelease and update any Gemfile pin. The `rhdl` gem
+on RubyGems belongs to another project.
+
+### Try the Ruby interpreter
+
+For the interpreter alone, `gem install circt-dsl --pre` suffices. With
+either install, save this as `inverter.rb` and run `ruby inverter.rb`.
+The output is `0 -> 1` and `1 -> 0`. No external compiler is needed.
+
+```ruby
+require 'circt/dsl'
+
+class Inverter < CIRCT::Component
+  input :a
+  output :y
+  behavior { y <= ~a }
+end
+
+gate = Inverter.new('demo')
+[0, 1].each do |bit|
+  gate.set_input(:a, bit)
+  gate.propagate
+  puts "#{bit} -> #{gate.get_output(:y)}"
+end
+```
+
+### Add board libraries
+
+Install [`circt-examples`](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
+to add seven board libraries and their SDK dependencies. This example
+loads the 6502 assembler and prints the two bytes for loading 42 into
+the accumulator.
+
+```sh
+gem install circt-examples --pre
+ruby -rcirct/examples -e 'p CIRCT::Examples::MOS6502::Assembler.new.assemble(%q(LDA #$2A))'
+```
+
+Expect `[169, 42]`. The [board packages](https://github.com/circtio/circt-rb-examples)
+also install individually. Use the workspace for the full runners, build
+tasks and reference checkouts. ROMs and disk images are separate inputs.
+
+### Pin a Bundler project
+
+For a reproducible install, save these lines in a Gemfile. Omit the
+last line if the project needs no boards.
+
+```ruby
+source 'https://rubygems.org'
+gem 'circt', '0.1.0.pre.1'
+gem 'circt-examples', '0.1.0.pre.1'
+```
+
+Run `bundle install` and then `bundle exec ruby inverter.rb`.
+To compile a new design, follow the [installed SDK instructions](https://github.com/circtio/circt-rb#compile-and-simulate)
+for the pinned CIRCT tools and native simulator build. The gems include
+native source files. The compiler distribution is installed separately.
+
 ## Set up the workspace
 
-The commands in these guides use the root of
+The workspace commands in these guides use the root of
 [circt-workspace](https://github.com/circtio/circt-workspace/blob/main/README.md).
 It pins the SDKs, runtimes, examples and applications as Git submodules.
 Use a filesystem and Git configuration that support symbolic links.

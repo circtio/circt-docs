@@ -7,7 +7,8 @@ and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.o
 
 | Start here | What you can do |
 | --- | --- |
-| [Quick start](https://github.com/circtio/circt-workspace#quick-start) | Clone the workspace, run a Ruby circuit and install the toolchain |
+| [Install from RubyGems](docs/circt.md#install-the-ruby-sdk) | Run a circuit or a CPU with the published Ruby SDK |
+| [Workspace quick start](https://github.com/circtio/circt-workspace#quick-start) | Clone the workspace, run a Ruby circuit and install the toolchain |
 | [Hardware reference](reference.md) | Work through Ruby examples, board runners, CLI commands and test levels |
 | [Node.js SDK](docs/circt.md#compile-and-simulate-in-nodejs) | Compile MLIR and run a testbench with `@circt/circt` |
 | [Architecture](docs/overview.md) and [compiler](docs/circt.md) | Follow the compiler, imported designs and runtime boundaries |

@@ -1,6 +1,7 @@
 # Ruby hardware and board reference
 
-Run the commands in this guide from a [circt-workspace checkout](https://github.com/circtio/circt-workspace#quick-start).
+For a standalone Ruby project, [install the SDK from RubyGems](docs/circt.md#install-the-ruby-sdk).
+Run the workspace commands below from a [circt-workspace checkout](https://github.com/circtio/circt-workspace#quick-start).
 The checkout contains the Ruby SDK and hardware examples as pinned
 submodules. Set up the required board references before running imports.
 The public demo links below still point to the stable RHDL deployment.
@@ -85,11 +86,16 @@ replay the same inputs on this interpreter and the compiled backends.
 ### Installation
 
 The Ruby SDK requires Ruby 3.1 or later. CI checks the reference interpreter
-on Ruby 3.1 and 4.1 and compiles designs on Ruby 3.3. Start in the
-[initialized workspace](docs/circt.md#set-up-the-workspace). Use its
-Gemfile for the local `circt` prerelease and its supporting gems. The
-published verifier preview provides a smaller API. Keep using `require 'rhdl'`
-in existing checkout scripts. The `rhdl` gem on RubyGems is unrelated.
+on Ruby 3.1 and 4.1 and compiles designs on Ruby 3.3. In a standalone
+project, install the 17 SDK gems with `gem install circt --pre`. Add
+the seven boards with `gem install circt-examples --pre`. The
+[installation guide](docs/circt.md#install-the-ruby-sdk) includes a
+Gemfile pinned to `0.1.0.pre.1` and a runnable inverter.
+
+For the full development setup, start in the
+[initialized workspace](docs/circt.md#set-up-the-workspace). Its
+Gemfile selects local sources. Keep using `require 'rhdl'` in existing
+checkout scripts. The `rhdl` gem on RubyGems is unrelated.
 
 ```bash
 gem install bundler -v '~> 2.5'
