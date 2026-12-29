@@ -409,7 +409,9 @@ For a console check on the bundled image, run the single-cycle core with the com
 3. The bootstrap installs a machine trap handler, enables counter access, programs delegation and sets MPP for supervisor execution. It passes hart 0 in x10 and the DTB pointer in x11, writes `mepc` and executes MRET.
 4. A small SBI handler serves base queries, timer programming and selected legacy calls. The legacy output path writes to the UART. Legacy input returns −1. Inspect the UART driver for interactive receive behavior.
 
-The [Linux milestone checks](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/linux_boot_milestones_spec.rb) look for the kernel banner, init and a shell. If the console requests activation, send a newline. Missing init and root filesystem errors point to the archive, DTB bounds or boot arguments. Compare those values with the [device tree source](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/software/bin/linux_virt.dts).
+Read the [Linux boot trace](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/linux_boot_milestones_spec.rb) in order. The `Linux version` banner can contain a build number such as `#2`. A search for `#` across the entire log can therefore report a shell before the kernel has started a single user process. Look for a prompt in the bytes after `Run /sbin/init as init process` or `Run /init as init process`. If the console requests activation, send a newline.
+
+At the prompt, send `board.cpu.uart_receive_text("echo 42\n")`. The UART should return a line containing only `42` followed by another prompt. An echoed `echo 42` alone proves only that the terminal received the input. If Linux reports a missing init program or root filesystem, check the archive, DTB bounds and boot arguments against the [device tree source](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/software/bin/linux_virt.dts).
 
 ## Web presets and diagnosis
 
