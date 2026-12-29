@@ -9,6 +9,7 @@ and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.o
 | --- | --- |
 | [Quick start](https://github.com/circtio/circt-workspace#quick-start) | Clone the workspace, run a Ruby circuit and install the toolchain |
 | [Hardware reference](reference.md) | Work through Ruby examples, board runners, CLI commands and test levels |
+| [Node.js SDK](docs/circt.md#compile-and-simulate-in-nodejs) | Compile MLIR and run a testbench with `@circt/circt` |
 | [Architecture](docs/overview.md) and [compiler](docs/circt.md) | Follow the compiler, imported designs and runtime boundaries |
 | [DSL](docs/dsl.md) and [components](docs/components.md) | Describe combinational logic, registers, memories and state machines |
 | [Simulation](docs/simulation.md) and [debugging](docs/debugging.md) | Drive signals, observe clock edges and inspect waveforms |

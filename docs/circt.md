@@ -65,6 +65,42 @@ extensions with `bundle exec rake native:build native:check` before using
 the Rust engines. Parsing a new design, including a bytecode file, requires
 the pinned compiler.
 
+## Compile and simulate in Node.js
+
+The [JavaScript SDK](https://github.com/circtio/circt-js) accepts MLIR text
+or bytecode. Use Node.js 20 or later. Put `circt-opt` and `arcilator` from
+[firtool-1.143.0](https://github.com/llvm/circt/releases/tag/firtool-1.143.0)
+on `PATH`. The npm packages use these local programs. They run independently
+of the Ruby workspace.
+
+Install the preview in a Node.js project.
+
+```sh
+npm install @circt/circt@0.0.1-alpha.1
+```
+
+Save this as `sample.mjs` and run `node sample.mjs`. The testbench emits
+an eight-bit value named `answer`. Arcilator runs native code, so only
+run trusted testbenches.
+
+```js
+import { compileMLIR, simulate } from '@circt/circt';
+
+const bytecode = await compileMLIR(`func.func @main() {
+  %value = arith.constant 42 : i8
+  arc.sim.emit "answer", %value : i8
+  return
+}`);
+const { samples } = await simulate(bytecode);
+console.log(samples); // [{ name: 'answer', value: 42n }]
+```
+
+The umbrella pins the compiler client `@circt/core` and the simulator
+`@circt/sim`. Applications can install either package separately.
+For a clocked design, follow the [JavaScript counter](https://github.com/circtio/circt-js-examples)
+through reset, rising edges and wraparound. That project uses the SDK
+checkout and can run offline once the native tools are installed.
+
 ## Migrating from 1.x
 
 See the [API migration table](https://github.com/circtio/circt-workspace/blob/main/CHANGELOG.md#circt-api-migration) for the earlier calls and their replacements.
