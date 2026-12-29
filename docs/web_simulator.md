@@ -48,23 +48,18 @@ packages the verified web output. In the [workspace](circt.md#set-up-the-workspa
 `web/` and `web/desktop/` link to `packages/circt-web` and
 `packages/circt-desktop`. Run the commands below from the workspace root.
 
-Each project is a separate Git submodule. To export the UI for type
-checks and unit tests, archive the committed files from each project
-along with the workspace link. Generating board assets and verifying
-the complete production bundle require the workspace and its hardware
-designs.
+Each project is a separate Git submodule. The workspace can export the
+committed UI sources for type checks and unit tests. Selecting the desktop
+project includes the browser simulator and its visualizer. The
+[exporter](https://github.com/circtio/circt-workspace/blob/main/packages/circt-workspace/README.md#test-an-isolated-component)
+uses local Git objects. Generating board assets and verifying the complete
+production bundle require the full workspace and its hardware designs.
 
 ```bash
-(
-  set -eo pipefail
-  ui=$(mktemp -d)
-  trap 'rm -r "$ui"' EXIT
-  git archive HEAD web | tar -x -C "$ui"
-  for project in circt-web circt-desktop circt-visualizer; do
-    git -C "packages/$project" archive --prefix="packages/$project/" HEAD | tar -x -C "$ui"
-  done
-  tar -cf ui.tar -C "$ui" web packages
-)
+out=$(mktemp -d)
+ruby packages/circt-workspace/verify.rb --snapshot circt-desktop "$out/ui"
+(cd "$out/ui/circt-web" && bun install --frozen-lockfile && bun run typecheck && bun run test:short)
+(cd "$out/ui/circt-desktop" && bun install --frozen-lockfile && bun run typecheck && bun run test)
 ```
 
 On Windows, enable Developer Mode or grant symlink privileges. In Git

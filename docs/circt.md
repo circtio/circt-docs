@@ -25,6 +25,7 @@ Use a filesystem and Git configuration that support symbolic links.
 git clone https://github.com/circtio/circt-workspace.git
 cd circt-workspace
 git submodule update --init --recursive -- packages
+ruby packages/circt-workspace/verify.rb
 ```
 
 Run `bundle install` here to use the CLI and Rake tasks. The
@@ -479,8 +480,9 @@ RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib spec/fixtures/circt/accumulator
 
 The [short reference test](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/dsl_minimal_runtime_spec.rb)
 runs in its own Ruby process with an empty executable search path. CI
-runs it before installing the compiler and verifies that no simulator
-extension or compiler bridge loads, even after the last edge.
+runs the fixture on Ruby 3.1 and 4.1 with RubyGems disabled. It checks
+that no simulator extension or compiler bridge loads, even after the
+last edge.
 
 After installing the compiler and simulators, run
 `bundle exec rspec spec/rhdl/sim/session_spec.rb` to apply the same 514
@@ -553,7 +555,8 @@ locally, initialize the [reference sources](#reference-sources) and run
 these commands from the workspace root.
 
 ```bash
-ruby packages/circt-workspace/verify.rb
+bundle exec rake packages:verify packages:native packages:contracts
+ruby packages/circt-runtime/test/layout.rb
 cargo test --locked --manifest-path packages/circt-rs/Cargo.toml
 cargo test --locked --manifest-path packages/circt-rs-examples/Cargo.toml
 cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml --workspace

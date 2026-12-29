@@ -83,7 +83,9 @@ replay the same inputs on this interpreter and the compiled backends.
 
 ### Installation
 
-The Ruby SDK requires Ruby 3.1 or later. CI uses Ruby 3.3. Use the checkout
+The Ruby SDK requires Ruby 3.1 or later. CI checks the reference interpreter
+on Ruby 3.1 and 4.1 and compiles designs on Ruby 3.3. Start in the
+[initialized workspace](docs/circt.md#set-up-the-workspace). Use its
 Gemfile for the local `circt` prerelease and its supporting gems. The
 published verifier preview provides a smaller API. Keep using `require 'rhdl'`
 in existing checkout scripts. The `rhdl` gem on RubyGems is unrelated.
