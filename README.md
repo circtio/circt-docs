@@ -1,25 +1,19 @@
 # CIRCT developer guides
 
-Build a circuit in Ruby, import hardware descriptions or connect another
-front end through MLIR. The [workspace](https://github.com/circtio/circt-workspace)
-pins tested revisions of the SDKs, compiler host, simulators, applications
-and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.org/).
+This repository is the source for [circt.io/docs](https://circt.io/docs/).
+The [workspace](https://github.com/circtio/circt-workspace) pins the guides
+alongside the SDK, compiler, simulation engines and applications they describe.
 
-| Start here | What you can do |
+| Reader | Entry point |
 | --- | --- |
-| [Install from RubyGems](docs/circt.md#install-the-ruby-sdk) | Run a circuit or a CPU with the published Ruby SDK |
-| [Workspace quick start](https://github.com/circtio/circt-workspace#quick-start) | Clone the workspace, run a Ruby circuit and install the toolchain |
-| [Hardware reference](reference.md) | Work through Ruby examples, board runners, CLI commands and test levels |
-| [Node.js SDK](docs/circt.md#compile-and-simulate-in-nodejs) | Compile MLIR and run a testbench with `@circt/circt` |
-| [Architecture](docs/overview.md) and [compiler](docs/circt.md) | Follow the compiler, imported designs and runtime boundaries |
-| [DSL](docs/dsl.md) and [components](docs/components.md) | Describe combinational logic, registers, memories and state machines |
-| [Simulation](docs/simulation.md) and [debugging](docs/debugging.md) | Drive signals, observe clock edges and inspect waveforms |
-| [Export](docs/export.md), [gates](docs/gate_level_backend.md) and [diagrams](docs/diagrams.md) | Generate HDL, simulate synthesized logic and draw schematics |
-| [Interactive journal](https://circt.io/blog/) | Run Ruby labs from gates through CPU8, MOS 6502, Apple II, Game Boy and RISC-V |
-| [Signal inspector](https://circt.io/docs/tools/embedding) | Embed a preset program, select a pin and compare samples with the implementing Ruby code |
-| [Web and desktop](docs/web_simulator.md) | [Open the simulator](https://circt.io/simulator/), [embed a circuit](docs/web_simulator.md#embeddable-widgets) or test the workers |
-| [Game Boy](docs/gameboy.md), [RISC-V](docs/riscv.md), [Apple II](docs/apple2.md) and [more boards](reference.md#examples) | Run a system, compare backends and verify imported hardware |
-| [CLI](docs/cli.md) and [benchmarks](docs/performance.md) | Run workflows and reproduce measurements |
+| Building a circuit in Ruby | [Guides](docs/public/index.md) · [Install](docs/public/installation/getting-started.md) · [Clock a register](docs/public/installation/first-circuit.md) |
+| Checking an API, port or clock edge | [Technical reference](docs/public/reference/index.md) · [Component interfaces](docs/public/components/index.md) |
+| Debugging a system | [Processors and boards](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Program walkthroughs](https://circt.io/blog/) |
+| Working on the toolchain | [Contributor procedures](docs/contributing/index.md) · [Documentation map](docs/contributing/coverage.md) |
+
+Only [docs/public](docs/public/) is published as documentation. The site
+repository owns navigation, the books, rendering and interactive embeds.
+Use the site to run the circuits embedded in these guides.
 
 ## Follow a design through the compiler
 
@@ -66,70 +60,34 @@ debug information and the binary execution plan used by Rust.
 
 ## Run a different frontend on the same backends
 
-[The inverter example](examples/frontend.rb) implements an emitter in a few
-lines. It emits a four-bit inverter as MLIR and checks all 16 input values.
-From the circt-workspace root, after [setup](https://github.com/circtio/circt-rb), run
+The [Ruby emitter](examples/frontend.rb) generates a four-bit inverter
+and checks all 16 input values. From the workspace root, after
+[compiler and native setup](docs/public/installation/dev-environment.md), run
 
 ```sh
 bundle exec ruby packages/circt-docs/examples/frontend.rb interpreter
-bundle exec ruby packages/circt-docs/examples/frontend.rb arcilator
-bundle exec ruby packages/circt-docs/examples/frontend.rb verilator
 ```
 
-Pass `jit` or `compiler` to select the other Rust engines. An emitter can
-return MLIR text, bytecode, a verified design or a
-`CIRCT::Compiler::Emission` with files, source hints and provenance. Supply
-the intended top when the input has multiple roots. Use MLIR locations for
-source spans. The verifier and top-selection checks also apply to external
-emitters.
-
-The [JavaScript counter](https://github.com/circtio/circt-js-examples/blob/main/counter.mjs) and
-[Rust frontend](https://github.com/circtio/circt-rs) exercise this boundary independently.
-For a source-language round trip, use `CIRCT::Import.from_mlir` for inspection
-or `CIRCT::Raise.to_components` to recover Ruby components. Recompile the
-returned class with `frontend: :ruby` to exercise Ruby elaboration. The
-[installed test](https://github.com/circtio/circt-rb/blob/main/test/compiler_installed.rb) performs the whole
-round trip and simulates its new output.
+Pass `jit`, `compiler`, `arcilator` or `verilator` to test another adapter.
+See the [emitter contract](docs/public/reference/compiler.md#emitter-contract)
+and [integration fixtures](docs/contributing/experimental-frontends.md).
 
 ## Add a backend
 
-Start from the [truth table example](https://github.com/circtio/circt-workspace/blob/main/examples/backends/truth_table.rb).
-A builder implements `build(design, target:, **options)` and `open(model)`.
-A runtime accepting the `signals` capability provides `poke`, `peek`,
-`evaluate`, `tick` and `close`. Register only supported targets and
-capabilities. A session will reject unsupported features before dispatch.
-
-```ruby
-require 'circt/sim/rust'
-require_relative 'examples/backends/truth_table'
-
-registry = CIRCT::Backends.new
-registry.register(:table, TruthTable::Builder.new, capabilities: [:signals])
-design = CIRCT.compile('hw.module @Wire(in %a: i1, out y: i1) { hw.output %a : i1 }',
-                       frontend: :mlir)
-CIRCT::Session.open(design, backend: :table, registry: registry) do |sim|
-  sim.poke(:a, 1).evaluate.expect(:y, 1)
-end
-```
-
-The example uses the Rust interpreter to enumerate a small circuit once.
-Later sessions read the saved table directly. A different adapter may
-compile verified MLIR via its own tools. A persisted model must identify
-its backend, target, source fingerprint, selected top, lowering tools and
-options. Use `CIRCT::Model.build` for the standard cache and validation.
+Follow the [backend guide](docs/public/architecture/backend-plugins.md) to
+register a builder, create a model and implement independent runtimes.
+The [session reference](docs/public/reference/simulation.md#session-contract)
+defines the operations readers can use on that backend.
 
 ## Decide what to test
 
-Start with one package's tests. Run `bundle exec rake packages:check` after
-changing gem boundaries and `bundle exec rake packages:native packages:contracts`
-after changing compiler or simulator integration. Shared
-[counter vectors](https://github.com/circtio/circt-conformance) check the Ruby reference,
-Rust engines and JavaScript simulator against the same expected edges.
-See [test tiers](reference.md#rake-tasks) for board-level verification.
+See [verification](docs/contributing/verification.md) for the reference
+interpreter, cross-backend tests, integration sources and CI commands.
 
 ## Check the guides
 
-Run `ruby test/links.rb` from this repository to check local links,
-screenshots and heading anchors offline. From a workspace checkout,
-`ruby packages/circt-docs/test/links.rb .` also checks links to
-the pinned projects and their READMEs.
+Run `ruby --disable-gems test/links.rb` here for local links, anchors and
+publication boundaries. Run `ruby packages/circt-docs/test/links.rb .`
+from the workspace root to include the pinned projects and their READMEs.
+
+For preview and release instructions see [publishing the guides](docs/contributing/index.md#publishing-the-guides).
