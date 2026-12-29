@@ -106,6 +106,41 @@ and requires the optional board media. For a host that accepts only an
 iframe, select **Embed** and copy the iframe markup. Presets select fixed
 programs. The widget accepts scalar controls and runs precompiled hardware.
 
+### Replay a chapter
+
+The [engineering books](https://circt.io/blog/) use six program presets.
+Each chapter supplies a named checkpoint, a set of probes and expected
+pin values. The widget loads the Ruby-generated program image and drives
+the compiled hardware from reset to the requested time. The host can
+override a stimulus without supplying executable code.
+
+| Demo and preset | Example checkpoint | Measurement |
+| --- | --- | --- |
+| `cpu` / `wrap` | `sum` | Address wrap at clock 3 |
+| `cpu` / `checksum` | `store` | Write enable at clock 32 |
+| `mos6502` / `checksum` | `stack` | Return address pushed at clock 6 |
+| `apple2` / `echo` | `write` | Text RAM store at master tick 564 |
+| `gameboy` / `palette` | `joypad` | P1 read at LCD dot 66115 |
+| `riscv` / `echo` | `fault` | Store page fault at clock 21 |
+
+```html
+<circt-widget demo="apple2" preset="echo" checkpoint="write"
+  view="inspect" inputs="first=50"></circt-widget>
+```
+
+This selects scan code `0x32` (B). At tick 564, the 6502 writes `0xC2`
+to `0x0427`. Choose A in **First key**. The address stays fixed and the
+data changes to `0xC1`. **Back** and **Step** move the live model one
+tick. Selecting a waveform sample moves the inspection cursor. **Restore**
+replays the opening experiment with B. **Reset** boots the default program.
+
+The [catalog](https://circt.io/embed/v1/catalog.json) lists the allowed
+inputs, checkpoint IDs, time units and observation limits under `programs`.
+Use `tick` to override the checkpoint time. In a program embed, **Embed**
+includes the current inputs, time and probe selection. **Tests** runs the
+selected reference checkpoint and additional cases on a second instance.
+Chapter pages also provide editable expectations against the live run.
+
 ### Select a probe and a sample
 
 Open a CPU8 instance with the memory interface in view. The first row
@@ -121,8 +156,8 @@ The optional `probes` attribute accepts one to eight distinct IDs from
 the [catalog](https://circt.io/embed/v1/catalog.json), in display order.
 The first is active unless `probe` selects another ID in the list.
 Use `probe` alone on fixed gate, adder and counter diagrams.
-**Embed** preserves the active selection and channel order. The copy
-starts a new run with the original inputs. Export a CSV for the trace.
+**Embed** preserves the active selection and channel order. The default
+CPU8 example starts a new run with the original inputs. Export a CSV for the trace.
 
 In `view="inspect"`, **Schematic**, **Waveforms** and **Trace** share a
 signal and a sample cursor. Click a wire or choose a signal under **Probe**.
@@ -138,7 +173,7 @@ history slider moves one observation at a time. **Previous change** and
 Selecting a past sample pauses playback. **Live** returns to the newest
 sample. The next **Step** advances the live machine.
 
-Trace rows can span several clocks. The Apple II records text RAM writes
+Outside the book programs, trace rows can span several clocks. The default Apple II records text RAM writes
 with clock timestamps. MOS 6502 counts bus reads and Game Boy uses LCD
 dots. Logic gates, the adder, ALU and pipeline units record input vectors.
 Use the displayed timestamp when comparing a trace with a Ruby test.
@@ -216,6 +251,8 @@ rewinding the model. Methods are asynchronous. Read results from
 
 | Method | Result |
 | --- | --- |
+| `action(name)` | Request `run`, `pause`, `step` or `reset` on a clocked model. Program presets also accept `back` and `restore`. |
+| `control('checkpoint', id)` | Seek to a named execution point and load its probes. Use `control('seek', tick)` to move the live machine within the program. |
 | `control(name, value)` | In Inspect view, use `probe` with a probe ID or `cursor` with a retained row index. Zero selects the oldest observation and `-1` returns to live data. Read `inspect` for the selected `signal`, `index`, `ticks`, `unit`, `pins` and `live` status. |
 | `runUntil(signal, expected)` | On a clocked model in Inspect view, advance from the next sample until the unsigned value matches, the processor halts or 64 observations elapse. Verify the resulting `sample` pins and ticks. |
 | `requestTrace()` | In Inspect view, start `trace` events containing `unit` and `rows`. Each row carries measured `pins` and a `ticks` timestamp. |
@@ -237,11 +274,11 @@ documents host commands, build instructions and optional media.
 | `alu` | [Compare carry and signed overflow](https://circt.io/blog/cpu8-alu/) for two additions. |
 | `ram` | Store a byte, disable writes and change the read address. |
 | `pipeline` | [Select a dependency](https://circt.io/blog/risc-v-pipeline/) and inspect the bypass, stall and flush pins. |
-| `cpu` | [Add 253 and 3](https://circt.io/blog/cpu8/) and check the zero store at clock 18. |
+| `cpu` | [Add 253 and 3](https://circt.io/blog/cpu8/) and check the checksum store at clock 32. |
 | `mos6502` | [Trace JMP ($12FF)](https://circt.io/blog/mos-6502/) and verify the high-byte read at `$1200`. |
 | `apple2` | [Trace text stores](https://circt.io/blog/apple-ii/) and identify addresses outside the visible rows. |
-| `riscv` | [Compare BLT with BLTU](https://circt.io/blog/risc-v/) and check the resulting UART byte. |
-| `gameboy` | [Compare input replays](https://circt.io/blog/game-boy/) from the same checkpoint. |
+| `riscv` | [Trace the polling loop](https://circt.io/blog/risc-v/) and check the branch target before a byte arrives. |
+| `gameboy` | [Compare frames](https://circt.io/blog/game-boy/) before a press, while held and after release. |
 
 ## Build pipeline
 
