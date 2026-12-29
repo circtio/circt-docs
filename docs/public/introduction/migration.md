@@ -30,7 +30,7 @@ Run this smoke test with the Ruby interpreter before changing compilation. It ch
 | Earlier use | Current API |
 | --- | --- |
 | `to_ir` as a Ruby module | `to_circt_nodes` for the typed top module |
-| `to_flat_ir` | `to_flat_circt_nodes` for a flattened typed module |
+| Flattened IR export | `to_flat_circt_nodes` for a flattened typed module |
 | `to_circt` for FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
 | MLIR for one module | `to_mlir`, `to_ir` or `to_circt` |
 | MLIR including instantiated children | `to_mlir_hierarchy` or `to_circt_design.mlir` |
