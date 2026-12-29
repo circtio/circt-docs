@@ -46,7 +46,7 @@ and commit the corresponding lockfile with the manifest.
 |---------|-------------|
 | `tui` | Launch interactive TUI debugger |
 | `diagram` | Generate circuit diagrams |
-| `export` | Export components to Verilog |
+| `export` | Export components to Verilog or FIRRTL |
 | `import` | Import Verilog, mixed Verilog+VHDL, or CIRCT MLIR and raise to RHDL DSL |
 | `gates` | Gate-level synthesis |
 | `examples` | Run MOS 6502, Apple II, Game Boy, RISC-V, AO486 and SPARC64 workflows |
@@ -238,13 +238,20 @@ rhdl diagram --clean
 
 ## Export Command
 
-Compile RHDL components to verified CIRCT MLIR and use `firtool` to
-export the hierarchy. A failed batch export returns a nonzero exit status.
+Both formats require the [pinned CIRCT tools](circt.md#install-the-compiler).
+Verilog export uses `firtool` to emit the verified hierarchy. FIRRTL export
+compiles the Ruby component afresh and saves the exact input to CIRCT,
+including child modules, parameter bindings and source locations.
+
+FIRRTL export is available in the source checkout after `0.1.0.pre.1`.
+The workspace command `rhdl export` takes the same options as `circt export`.
 
 ### Usage
 
 ```bash
-rhdl export [options] [ComponentRef]
+circt export --lang LANG --out DIR [--top NAME] ComponentRef
+circt export --all [--lang LANG] [--scope SCOPE] [--out DIR]
+circt export --clean [--lang LANG]
 ```
 
 ### Options
@@ -253,43 +260,67 @@ rhdl export [options] [ComponentRef]
 |--------|-------------|
 | `--all` | Export all components |
 | `--scope SCOPE` | Batch scope: `all`, `lib`, or `examples` |
-| `--clean` | Clean all generated HDL files |
-| `--lang LANG` | Target language: `verilog` |
-| `--tool CMD` | Verilog exporter, defaults to the pinned `firtool` |
-| `--tool-arg ARG` | Extra tool arg (repeatable) |
-| `--out DIR` | Output directory |
-| `--top NAME` | Override top module/entity name |
+| `--clean` | Remove generated files in the default trees, optionally limited to one language |
+| `--lang LANG` | Choose `verilog` or `firrtl`. Required for a single component. Batches default to `verilog`. |
+| `--tool CMD` | Verilog only. Defaults to the pinned `firtool`. |
+| `--tool-arg ARG` | Extra Verilog exporter argument. Repeat for multiple arguments. |
+| `--out DIR` | Output directory. Required for a single component. |
+| `--top NAME` | Set the top module name and file name for a single component |
 | `-h, --help` | Show help |
 
 ### Examples
 
 ```bash
+# Write ./output/MyCounter.fir with MyCounter as the top module
+circt export --lang firrtl --out ./output --top MyCounter CIRCT::HDL::Counter
+
+# Keep the width specified by a catalog entry
+circt export --lang firrtl --out ./output arithmetic/alu_16bit
+
+# Export the library under export/firrtl/
+circt export --all --lang firrtl --scope lib
+
 # Export all components to Verilog
-rhdl export --all
+circt export --all
 
 # Write library components to a separate directory
-rhdl export --all --scope lib --out ./library
+circt export --all --scope lib --out ./library
 
 # Export only examples/ components
-rhdl export --all --scope examples
+circt export --all --scope examples
 
 # Export a single component
-rhdl export --lang verilog --out ./output RHDL::HDL::Counter
+circt export --lang verilog --out ./output CIRCT::HDL::Counter
 
 # Export via firtool explicitly
-rhdl export --lang verilog --tool firtool --out ./output RHDL::HDL::Counter
+circt export --lang verilog --tool firtool --out ./output CIRCT::HDL::Counter
 
 # Export with custom top module name
-rhdl export --lang verilog --out ./output --top my_counter RHDL::HDL::Counter
+circt export --lang verilog --out ./output --top my_counter CIRCT::HDL::Counter
 
-# Clean generated files
-rhdl export --clean
+# Clean both default export trees
+circt export --clean
+```
+
+Replay the [FIRRTL circuit](circt.md#compile-firrtl) through the SDK to
+restore metadata such as register presets and named ROMs.
+
+```ruby
+require 'circt/core'
+
+design = CIRCT.compile(File.read('output/MyCounter.fir'), frontend: :firrtl)
+puts design.top_name  # MyCounter
 ```
 
 ### Output directory
 
-Batch export defaults to `export/verilog/`. Pass `--out DIR` to choose a
-different destination. The `lib` scope includes combinational, sequential
+Batch export writes `.v` files under `export/verilog/` or `.fir` files under
+`export/firrtl/`. Pass `--out DIR` to choose a different destination.
+Cleanup removes only the matching extension in each default directory.
+If a component fails, the batch reports the failure, keeps successful
+outputs and exits with a nonzero status.
+
+The `lib` scope includes combinational, sequential
 and memory components. The `examples` scope includes the 8-bit CPU and
 the selected MOS 6502 modules. A full batch uses the same relative paths
 as the two scopes.

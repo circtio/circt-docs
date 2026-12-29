@@ -1,6 +1,6 @@
 # Compiling with CIRCT
 
-Ruby, Verilog and mixed HDL frontends compile to the same hierarchical
+Ruby, FIRRTL, Verilog and mixed HDL frontends compile to the same hierarchical
 CIRCT module. An external frontend can also emit HW, Comb and Seq MLIR
 directly. The host reads text or compatible bytecode through the MLIR
 and CIRCT C APIs, verifies it and selects a top. A `Design` retains the
@@ -140,6 +140,93 @@ extensions with `bundle exec rake native:build native:check` before using
 the Rust engines. Parsing a new design, including a bytecode file, requires
 the pinned compiler.
 
+## Compile FIRRTL
+
+These examples require the source checkout. The published Ruby gems at
+`0.1.0.pre.1` predate the FIRRTL frontend.
+
+The Ruby frontend first resolves the parameters, child modules and loaded
+memory images. It emits the entire circuit in FIRRTL 5.1 with source
+locations. CIRCT's `firtool` performs type and width inference, lowers
+FIRRTL and emits HW, Comb and Seq operations. The SDK removes separate
+emission files and object metadata from the execution copy, restores
+Ruby-specific properties through the typed host and verifies the result
+with `circt-opt`. All compiled backends use that verified design.
+
+Run the following with `bundle exec ruby` in the workspace.
+
+```ruby
+require 'circt/components'
+
+design = CIRCT.compile(CIRCT::HDL::HalfAdder, frontend: :ruby, fresh: true)
+puts design.firrtl
+puts design.mlir
+replay = CIRCT.compile(design.firrtl, frontend: :firrtl)
+raise 'Hardware changed' unless replay.bytecode == design.bytecode
+```
+
+For a frontend that already produces FIRRTL, only `circt/core` is needed.
+Pass its text directly, or read a file with `File.read('board.fir')`.
+The circuit declaration selects the top module. Pass `top:` to select
+another exported module.
+
+```ruby
+require 'circt/core'
+
+source = <<~FIR
+  FIRRTL version 5.1.0
+  circuit Invert:
+    public module Invert:
+      input data: UInt<8>
+      output result: UInt<8>
+      connect result, not(data) @[inverter.rb 8:1]
+FIR
+
+design = CIRCT.compile(source, frontend: :firrtl)
+puts design.top_name                                     # Invert
+puts design.debug_map.resolve(:result).map(&:file).uniq  # inverter.rb
+puts CIRCT::Codegen.verilog(design)
+```
+
+`Design#firrtl` keeps the exact immutable compiler input for Ruby and
+FIRRTL designs. For an existing HW design the method constructs a new
+FIRRTL representation from its typed operations. This export requires
+bound modules. An external declaration in the original FIRRTL is retained,
+but a hardware black box without its original FIRRTL cannot be reconstructed.
+For the original verified operations, use `design.bytecode`.
+
+### What survives lowering
+
+- Ruby bit vectors carry their declared width. Signed operations use
+  explicit FIRRTL casts. Overflow, large shift counts and zero divisors
+  follow the two-state Ruby interpreter.
+- Vector indices and bundle field directions remain in FIRRTL. Public
+  ports become individual simulation pins such as `data_0` and
+  `stream_ready`. Child modules keep their specialized definitions.
+- Clock edges, enables and asynchronous and synchronous resets are
+  distinct from power-on presets. A clocked memory read samples the old
+  word during a simultaneous write. Out-of-range Ruby memory addresses
+  read zero and ignore writes, even when the bus is wider than the memory
+  address. Writable memories with initial contents require one write clock.
+- The SDK uses annotations for specialized parameters, register presets
+  and named ROMs. Use `CIRCT.compile` when replaying a generated circuit.
+  Standalone `firtool` does not restore the SDK metadata. The HW view
+  exposes integer parameters as unsigned bit patterns. Read the Ruby
+  instance's `parameter_values` for the original signed bindings.
+- CIRCT normally rejects combinational cycles. For an intentional
+  level-sensitive hold such as `CIRCT::HDL::SRLatch`, the Ruby path
+  selects an explicit CIRCT pass sequence and validates feedback in the
+  typed graph. To read such FIRRTL directly, pass `allow_latches: true`.
+  Unrecognized cycles fail validation. Individual backends can impose
+  further limits on supported state.
+
+The Ruby compiler records its path in `design.provenance`. When checking
+regeneration of imported Ruby, pass `fresh: true` to compile every class
+from its DSL and skip any saved import. This applies to both classes
+and live instances. The class methods `to_firrtl(fresh: true)` and
+`to_mlir_hierarchy(fresh: true)` also support this check. Direct MLIR and
+HDL compilation continue to use their own entry points.
+
 ## Compile and simulate in Node.js
 
 The [JavaScript SDK](https://github.com/circtio/circt-js) accepts MLIR text
@@ -188,8 +275,8 @@ firtool on the full hierarchy.
 
 Here `component` is a component class. The module functions
 `RHDL::Codegen.mlir`, `.firrtl` and `.verilog` also accept a component
-instance and use its parameter values. For a design that references child
-modules, use `to_mlir_hierarchy` when writing a standalone MLIR file.
+instance and use its parameter values. The MLIR and FIRRTL text exports
+include child definitions. Use `design.top` to inspect a single module.
 
 Use `RHDL::Codegen::CIRCT::Design.from_instance(board)` to compile a board
 after loading its memories. The design captures the parameters and memory
@@ -405,7 +492,7 @@ roots, use `RHDL::Codegen.import_circt_mlir(bytes)` or
 `RHDL::Codegen.raise_circt_sources(bytes)`. Both accept verified MLIR text
 and bytecode. Select an explicit top before compiling a model.
 The compiler also accepts `:verilog`, `:systemverilog`, `:mixed`, `:vhdl`,
-`:mlir` and `:ruby` frontends. Use `RHDL::Codegen.import_circt_mlir` for
+`:mlir`, `:firrtl` and `:ruby` frontends. Use `RHDL::Codegen.import_circt_mlir` for
 diagnostics about partial libraries and external modules. Execution requires
 bound dependencies. Each backend reports unsupported operations separately.
 
@@ -460,7 +547,7 @@ that unit. The verified design is still available for direct simulation.
 Raising is optional. To test regeneration, use
 `RHDL::Codegen.raise_circt_components(design, strict: true)`, then compile
 the generated class with `to_circt_design(fresh: true)`. This forces new
-MLIR from the generated Ruby. The original design remains usable if raising
+FIRRTL and MLIR from the generated Ruby. The original design remains usable if raising
 fails. Compare the same stimulus in the standalone Ruby interpreter and
 compiled sessions. Call `propagate` on the Ruby top after each change of
 inputs or clock levels. A synchronous read concurrent with a write sees the

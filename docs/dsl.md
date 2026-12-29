@@ -1239,14 +1239,18 @@ payload with default parameters, use `component.to_circt_runtime_json`.
 
 ### CIRCT/FIRRTL Export
 
-| Output | Top module | Complete hierarchy |
-|---|---|---|
-| CIRCT MLIR | `to_ir`, `to_mlir`, `to_circt` | `to_ir_hierarchy`, `to_mlir_hierarchy`, `to_circt_hierarchy` |
-| FIRRTL | `to_firrtl` | `to_firrtl_hierarchy` |
+Both text exports include child definitions. Use the typed `design.top`
+when you need to inspect just the top module.
 
-A file that references child modules needs the complete hierarchy. Use
-`to_circt_design(fresh: true)` to regenerate MLIR from the Ruby components
-of an imported design.
+| Output | Component class methods |
+|---|---|
+| Verified MLIR | `to_ir`, `to_mlir`, `to_circt`, `to_ir_hierarchy`, `to_mlir_hierarchy`, `to_circt_hierarchy` |
+| FIRRTL compiler input | `to_firrtl`, `to_firrtl_hierarchy` |
+
+Use `to_circt_design(fresh: true)` to regenerate the circuit from the Ruby
+components of an imported design. Read `design.firrtl` and `design.mlir`
+to inspect both sides of [CIRCT lowering](circt.md#compile-firrtl) from
+the same compilation.
 
 ### CIRCT Import and Raise APIs
 

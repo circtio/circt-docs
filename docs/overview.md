@@ -18,7 +18,10 @@ individual backends and interactive runtimes take over.
 flowchart TD
   Ruby[Ruby DSL] --> Pure[Dependency-free Ruby simulation]
   Ruby --> Elab[Elaborate parameters and memories]
-  Elab --> HW
+  Elab --> FIR[FIRRTL circuit and source locations]
+  ExternalFIR[External FIRRTL] --> FIR
+  FIR --> FIRTool[CIRCT firtool and typed metadata restoration]
+  FIRTool --> HW
   SV[SystemVerilog] --> SVTool[circt-verilog and LLHD normalization]
   VHDL[Mixed VHDL and Verilog] --> GHDL[GHDL staging]
   GHDL --> SVTool
@@ -45,6 +48,10 @@ flowchart TD
   WASM --> Worker[Simulation worker]
   Worker --> UI[Display, inputs and debugging]
 ```
+
+In the source checkout the [FIRRTL stage](circt.md#compile-firrtl)
+preserves the structure of the elaborated Ruby design. HDL imports and
+clients that already emit HW MLIR enter at the verified module.
 
 The [frontend and backend contracts](circt.md#extending-the-toolchain)
 use the same design for every source language. Raising is optional.
