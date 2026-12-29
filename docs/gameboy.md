@@ -18,7 +18,7 @@ the tested route through Level 1.
 
 ### Play in the browser
 
-[Open Prince of Persia](https://skryl.github.io/rhdl/?runner=gameboy)
+[Open Prince of Persia](https://circt.io/simulator/?runner=gameboy)
 or choose **Game Boy System Runner** and click **Load** in the web
 simulator. The **I/O** tab shows the live 160 × 144 LCD of the handwritten
 DMG board. The browser runs a precompiled WebAssembly model without a
@@ -29,6 +29,12 @@ the door, or choose **Level 1** under **Start from** to start in the
 first room. Hold **Down** to crouch. To see the opening sequence, choose
 **Title** and press **Start** on each screen. **DMG boot** runs the
 firmware from reset.
+
+The [interactive article](https://circt.io/blog/game-boy/) starts with a
+paused copy of Level 1. Compare frames 807 and 808 in the recorded runs
+with and without Right held. The first difference above the status strip
+appears at frame 808. The joypad diagram below the comparison lets you
+change which row the CPU reads and see the bits at `$FF00`.
 
 Use the [keyboard controls](#joypad-input) or press the on-screen
 buttons with a mouse or touchscreen. **Pause** and **Resume** preserve

@@ -45,8 +45,9 @@ The debugger supports breakpoints, memory inspection,
 VCD export and source exploration. Open **Components** for live signal
 values or **Schematic** for the [interactive circuit diagram](docs/web_simulator.md#schematic-renderer).
 
-- [Open the simulator](https://skryl.github.io/rhdl/) with the default Apple II preset.
-- [Play Prince of Persia](https://skryl.github.io/rhdl/?runner=gameboy) on the handwritten Game Boy.
+- [Probe a full adder](https://circt.io/), [step through five systems](https://circt.io/blog/) or [embed a circuit](docs/web_simulator.md#embeddable-widgets) in your own page.
+- [Open the simulator](https://circt.io/simulator/) with the default Apple II preset.
+- [Play Prince of Persia](https://circt.io/simulator/?runner=gameboy) on the handwritten Game Boy.
 - [Inspect signals or save a VCD](docs/web_simulator.md#panel-visibility-and-tracing), including sampled board pins on Arcilator and Verilator.
 - [Build and test the simulator](docs/web_simulator.md) from a checkout.
 

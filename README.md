@@ -13,7 +13,8 @@ and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.o
 | [DSL](docs/dsl.md) and [components](docs/components.md) | Describe combinational logic, registers, memories and state machines |
 | [Simulation](docs/simulation.md) and [debugging](docs/debugging.md) | Drive signals, observe clock edges and inspect waveforms |
 | [Export](docs/export.md), [gates](docs/gate_level_backend.md) and [diagrams](docs/diagrams.md) | Generate HDL, simulate synthesized logic and draw schematics |
-| [Web and desktop](docs/web_simulator.md) | Build the simulator and test the browser workers |
+| [Interactive articles](https://circt.io/blog/) | Step through the handwritten CPU8, MOS 6502, Apple II, RISC-V and Game Boy |
+| [Web and desktop](docs/web_simulator.md) | [Open the simulator](https://circt.io/simulator/), [embed a circuit](docs/web_simulator.md#embeddable-widgets) or test the workers |
 | [Game Boy](docs/gameboy.md), [RISC-V](docs/riscv.md), [Apple II](docs/apple2.md) and [more boards](reference.md#examples) | Run a system, compare backends and verify imported hardware |
 | [CLI](docs/cli.md) and [benchmarks](docs/performance.md) | Run workflows and reproduce measurements |
 

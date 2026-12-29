@@ -1,9 +1,11 @@
-# RHDL IR Web Simulator (p5.js + WASM)
+# CIRCT web simulator
 
-This app runs RHDL designs in the browser via WebAssembly and renders live VCD waveforms with p5.js.
+The browser runs compiled hardware models with WebAssembly. Step a
+design, follow its signals on a schematic or inspect the waveform over
+several clock edges.
 
-[Open the simulator](https://skryl.github.io/rhdl/) for the default Apple II
-or [start Prince of Persia](https://skryl.github.io/rhdl/?runner=gameboy)
+[Open the simulator](https://circt.io/simulator/) for the default Apple II
+or [start Prince of Persia](https://circt.io/simulator/?runner=gameboy)
 on the [Game Boy runner](#game-boy-runner). The hosted app uses precompiled
 simulators. See [Build pipeline](#build-pipeline) to work from a checkout.
 
@@ -38,6 +40,45 @@ simulators. See [Build pipeline](#build-pipeline) to work from a checkout.
   - `Load Dump` accepts both raw binary dumps and `.rhdlsnap` snapshot files
   - `Load Last Saved` restores the most recently saved dump from browser storage
   - `Reset (Vector)` resets the Apple II runner from the Memory tab, with optional manual reset-vector override (`$B82A` / `0xB82A`)
+
+## Embeddable widgets
+
+[Choose an example](https://circt.io/#embed) and copy its HTML into any
+page served over HTTPS or localhost. Include the module once per page.
+This example gives the reader a button in the text that steps the circuit.
+
+```html
+<script type="module" src="https://circt.io/embed/v1/embed.js"></script>
+<circt-widget id="clock" demo="counter"></circt-widget>
+<p>Take <button id="edge">one step</button>.
+   The count is <output id="reading">…</output>.</p>
+<script type="module">
+  await customElements.whenDefined('circt-widget')
+  const clock = document.getElementById('clock')
+  clock.addEventListener('sample', ({ detail }) => {
+    document.getElementById('reading').textContent = detail.pins.count
+  })
+  document.getElementById('edge').onclick = () => clock.action('step')
+</script>
+```
+
+The counter starts at nine. Press the button seven times to watch all four
+bits go low. Each widget runs its own model in a worker. Automatic clocks
+pause offscreen. Wait for a sample before displaying the result of a command.
+For pages that allow only an iframe, use **Embed** on the widget and choose
+the iframe option. The [web package](https://github.com/circtio/circt-web#embeddable-widgets)
+documents the commands, pins, build instructions and optional Game Boy media.
+
+| Widget | Experiment |
+| --- | --- |
+| `adder` | [Probe a gate](https://circt.io/) and follow the inputs to Sum or Cout. |
+| `gates` | [Select a line of Ruby](https://circt.io/#gates) and toggle the two inputs. |
+| `counter` | [Scrub the trace](https://circt.io/#counter) across a four-bit wraparound. |
+| `cpu` | [Change 5 to 253](https://circt.io/blog/cpu8/) and follow the store to memory. |
+| `mos6502` | [Change the jump pointer](https://circt.io/blog/mos-6502/) and inspect the bus address. |
+| `apple2` | [Step through video RAM](https://circt.io/blog/apple-ii/) and locate the gaps between rows. |
+| `riscv` | [Flip a comparison bit](https://circt.io/blog/risc-v/) and read the byte at the serial port. |
+| `gameboy` | [Trace a button press](https://circt.io/blog/game-boy/) from the joypad to a frame. |
 
 ## Build pipeline
 
@@ -455,8 +496,13 @@ RISC-V web preset status:
 
 ## Deploy To GitHub Pages
 
-The public demo linked above runs from the original RHDL deployment.
-To publish a separate copy, choose **GitHub Actions** under **Settings →
+The [circt.io deployment](https://github.com/circtio/circt-io/actions/workflows/deploy.yml)
+checks out the workspace revision in `site/workspace.rev`, verifies the
+simulator and embeds, and runs the reader interactions before publishing.
+The full simulator lives under `/simulator/`. The widget module, standalone
+frames and workers live under `/embed/v1/`.
+
+To publish a separate copy of the full simulator, choose **GitHub Actions** under **Settings →
 Pages → Source** in the workspace repository. Manually run the
 [Pages workflow](https://github.com/circtio/circt-workspace/blob/main/.github/workflows/pages.yml)
 from the Actions tab. The `deploy` job reports the URL on success.
@@ -757,7 +803,10 @@ renders, and checks that switching back restores live updates.
 ### Schematic Renderer
 
 The component schematic tab (`4. Schematic`) renders interactive RTL schematics
-with hierarchical drill-down into sub-components.
+with hierarchical drill-down into sub-components. The initial view
+focuses on a connected block. Zoom in for signal labels and sampled
+values. The [full adder](https://circt.io/) and [counter](https://circt.io/#counter)
+use the visualizer’s SVG helpers for a smaller circuit and a timing diagram.
 
 **Layout** loads [ELK.js](https://github.com/kieler/elkjs) (Eclipse Layout
 Kernel) when the first diagram opens. A worker computes symbol and pin
