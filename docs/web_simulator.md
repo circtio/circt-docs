@@ -11,88 +11,237 @@ simulators. See [Build pipeline](#build-pipeline) to work from a checkout.
 
 ## Features
 
-- Load a saved `.rhdp` plan or a legacy runtime JSON file
-- Select a backend (Interpreter, Compiler (AOT), Arcilator or Verilator) for supported designs
-- Preconfigured runner presets (Generic, CPU, MOS 6502, Apple II, Game Boy, RISC-V xv6 and Linux)
-- One-click Apple II runner setup (IR + ROM load)
-- Game Boy LCD, keyboard and touch controls, local cartridges and Prince of Persia checkpoints
-- Step, run, pause, reset simulation
-- Clocked stepping (forced clock edge) or unclocked ticking
-- Tunable run pacing: `Cycles/Frame` and `UI Every` (cycles) to batch simulation and reduce UI/VCD overhead
-- Live VCD from Rust simulators and sampled board pins on Arcilator and Verilator
-- Watch list + current value table
-- Value breakpoints (`signal == value`)
-- Export full VCD file for GTKWave
-- Redux-backed UX state store for tooling/automation
-- LitElement UI components with co-located styles
-- Panel components split into modules under `web/app/components/` and bundled by Bun
-- Built-in terminal command dispatcher for runner/backend switching, stepping, watches, breakpoints, and memory helpers
-- Tabbed workspace:
-  - `1. I/O`: Apple II screen and `HIRES`, `COLOR` and `SOUND` toggles, Game Boy LCD and joypad, RISC-V UART and runner debug registers
-  - `2. VCD + Signals`: waveform canvas, watch table, event log
-  - `3. Memory`: RAM browser + direct byte writes + memory dump loading
-  - `4. Schematic`: interactive circuit hierarchy
-  - `5. Components`: source-backed component details (`RHDL` + `Verilog`) when source bundles are present
-  - `6. Editor`: source editor
-- Memory dump utilities:
-  - `Save Dump` exports current Apple II RAM to `.bin` and stores it as "last saved"
-  - `Download Snapshot` exports current Apple II RAM as a portable `.rhdlsnap` file (includes `startPc` when available)
-  - `Load Dump` accepts both raw binary dumps and `.rhdlsnap` snapshot files
-  - `Load Last Saved` restores the most recently saved dump from browser storage
-  - `Reset (Vector)` resets the Apple II runner from the Memory tab, with optional manual reset-vector override (`$B82A` / `0xB82A`)
+The simulator starts on **I/O** for the default Apple II runner. In the
+header, choose a runner and select **Load**. **Run**, **Pause**, **Step**
+and **Reset** control the current simulation. The header reports the
+execution state and cycle count. **Terminal** opens the command drawer.
+Enter `help` for runner, backend, memory, watch and breakpoint commands.
+
+### Settings and navigation
+
+The icon next to **CIRCT** shows or hides **Settings**. On screens up to
+900 pixels wide, settings open in a drawer. Close it with **Escape**,
+the close button or a click outside it. The browser stores the desktop
+sidebar preference and the selected **Dark** or **Light** theme locally.
+Dark is the default. The schematic follows the same theme.
+
+| Setting | Function |
+| --- | --- |
+| **Backend** | Choose a compatible Interpreter, Compiler (AOT), Arcilator or Verilator engine. **Generic IR** also exposes **IR source** for saved `.rhdp` plans and legacy JSON. |
+| **Simulation** | Choose **Clock** and **Step size**. **Cycles per frame** limits a batch. **UI interval (cycles)** controls the refresh interval. |
+| **Trace** | **Start** records signal changes. **Stop** retains them, **Clear** discards them and **Save VCD** downloads the recording. **Open waveforms** switches to the trace view. |
+
+With focus on the tab bar, use **Left** and **Right** to select adjacent
+views. **Home** selects **I/O** and **End** selects **Editor**.
+
+| View | Controls and data |
+| --- | --- |
+| **I/O** | Board display, runner signals, event log and input. The Apple II provides **Hi-res**, **Color**, **Sound** and a keyboard. Game Boy provides an LCD and joypad, and RISC-V provides a UART console. |
+| **Waveforms** | Type part of a signal name under **Watches** or **Breakpoints** to filter the available names. For a breakpoint, enter a target value. Press **Enter** or choose **Add**. **Watch values** lists measured values and **Trace settings** opens the recording controls. |
+| **Memory** | Inspect RAM and disassembly, load a dump or write a byte. The available controls depend on the board. |
+| **Schematic** | [Find a signal or module](#schematic-renderer), select a routed wire and inspect its live value. |
+| **Components** | Select a module in **Component hierarchy**. Source bundles can include Ruby and Verilog. The **Signals** table lists values for the selected component. |
+| **Editor** | Edit source and use **Execute in mirb** to run a Ruby buffer when the terminal runtime is available. |
+
+In **Memory** on Apple II, **Save dump** exports RAM to a `.bin` file and
+stores a local copy. **Download snapshot** exports a portable `.rhdlsnap`
+file with `startPc` when available. **Load dump or snapshot** accepts either
+format. **Load last saved** restores the most recent local dump.
+**Reset to vector** accepts an optional address such as `$B82A` or `0xB82A`.
+
+### Trace an Apple II store and the next instruction fetch
+
+Open a fresh [Apple II runner](https://circt.io/simulator/?runner=apple2)
+with **Compiler (AOT)** and the bundled RAM image. At cycle 0, open
+**Waveforms** and add `cpu_addr` and `cpu_we` to the default watches.
+Add a breakpoint on `pc_debug` with value `0xB7EF`. Under **Trace**, choose
+**Start**, then **Run**. The worker checks the breakpoint on every cycle.
+
+| Cycle | `pc_debug` | `cpu_addr` | `cpu_we` | Bus operation |
+| --- | --- | --- | --- | --- |
+| 65 | `0xB7EF` | `0x0046` | `1` | The 6502 finishes `STA $46`. |
+| 66 | `0xB7EF` | `0xB7EF` | `0` | The CPU reads the next opcode. |
+
+At the stop, **I/O** reports cycle 65. In **Memory**, **Follow PC**
+highlights `AD 62 C0`, the bytes for `LDA $C062`. The program counter
+already points to this instruction while the bus completes the store.
+The shared RAM has its own write enable. At the cycle 65 sample
+`cpu_we` is high and `ram_we` is low. The [Apple II RAM diagram](https://circt.io/docs/showcase/apple-ii-system)
+shows how the clock phase routes access between the CPU and video.
+
+In **Components**, select `cpu` to compare the Ruby `debug_pc` output
+with the measured `cpu__debug_pc` signal. In **Schematic**, find
+`pc_debug` and **Step** once. The address changes while the PC holds.
+
+![Apple II schematic with the 16-bit pc_debug signal selected after one step](screenshots/schematic.png)
+
+Compare the [waveforms](screenshots/signals.png) with the
+[memory view](screenshots/memory.png), [I/O](screenshots/io.png) and
+[component hierarchy](screenshots/explorer.png) at the breakpoint.
+
+The [screenshot tool](https://github.com/circtio/circt-web/blob/main/tools/take_screenshots.ts)
+replays this sequence against the built simulator. From `circt-web`,
+run `bun run screenshots --main-only`. Set `CIRCT_WORKSPACE_ROOT` to a
+temporary directory to inspect the five PNGs under `docs/screenshots/`
+before replacing the published files.
 
 ## Embeddable widgets
 
-[Choose an example](https://circt.io/#embed), select a program and
-starting inputs, then copy its HTML into a page served over HTTPS or
-localhost. Include the module once per page. The [engineering journal](https://circt.io/blog/)
-pairs these same hardware models with Ruby labs.
+Use the [embed builder](https://circt.io/#embed) to select a compiled
+model, program and initial inputs. Serve the generated HTML over HTTPS or
+localhost. Load the module once per page. Each instance runs in a separate
+worker and pauses automatic clocks offscreen. The [blog](https://circt.io/blog/)
+pairs the browser models with Ruby tests you can run locally.
 
 ```html
 <script type="module" src="https://circt.io/embed/v1/embed.js"></script>
 <circt-widget demo="counter" view="inspect"></circt-widget>
 <circt-widget demo="alu" view="inspect" inputs="a=127,b=1"></circt-widget>
-<circt-widget demo="riscv" preset="store"></circt-widget>
+<circt-widget demo="riscv" view="inspect" preset="store"></circt-widget>
 ```
 
-The counter starts at nine. Step six times, select **Timing** and press
-**Mark** at 15. Step once more to see all four bits go low. The two
-arrows beside the slider find changes on the selected pin. **Live**
-returns to the newest sample. **Path** shows the selected signal in a
-block diagram where available. The source link opens the Ruby expression
-that implements the probe.
+The default `compact` view exposes the circuit controls. The Game Boy
+`cutaway` view adds a live LCD to an exploded diagram of the handheld
+and requires the optional board media. For a host that accepts only an
+iframe, select **Embed** and copy the iframe markup. Presets select fixed
+programs. The widget accepts scalar controls and runs precompiled hardware.
 
-The default `compact` view uses the original controls. `inspect` keeps
-up to 64 samples. **CSV ↓** downloads this window for local checks.
-The first column contains observation times in clocks, reads, input
-vectors or LCD dots. Blank values are missing observations. The
-`inspect` event reports the selected
-row. Moving the cursor pauses playback without rewinding the model. Use
-the `sample` event for live state. Each widget runs in its own worker and
-pauses automatic clocks offscreen. The Game Boy `cutaway` view combines
-a live LCD with an exploded diagram of the handheld.
+### Select a probe and a sample
+
+Open a CPU8 instance with the memory interface in view. The first row
+shows the address bus. The second shows whether the CPU is writing.
+
+```html
+<circt-widget demo="cpu" view="inspect"
+  probes="mem_addr,mem_write_en,mem_data_out"
+  probe="mem_write_en"></circt-widget>
+```
+
+The optional `probes` attribute accepts one to eight distinct IDs from
+the [catalog](https://circt.io/embed/v1/catalog.json), in display order.
+The first is active unless `probe` selects another ID in the list.
+Use `probe` alone on fixed gate, adder and counter diagrams.
+**Embed** preserves the active selection and channel order. The copy
+starts a new run with the original inputs. Export a CSV for the trace.
+
+In `view="inspect"`, **Schematic**, **Waveforms** and **Trace** share a
+signal and a sample cursor. Click a wire or choose a signal under **Probe**.
+With a keyboard, tab to a wire's **Inspect** button and press Enter. Each tap shows the
+value sampled by the model. A slash marks the bus width. A dashed wire
+and a dash in the trace mean that the sample is unavailable.
+
+Select a waveform cell to set both the signal and the time. In **Trace**,
+select a timestamp in the first column, then a signal heading. The
+history slider moves one observation at a time. **Previous change** and
+**Next change** skip to a different reading of the selected signal.
+**Mark** retains a value for comparison and **Clear** removes the mark.
+Selecting a past sample pauses playback. **Live** returns to the newest
+sample. The next **Step** advances the live machine.
+
+Trace rows can span several clocks. The Apple II records text RAM writes
+with clock timestamps. MOS 6502 counts bus reads and Game Boy uses LCD
+dots. Logic gates, the adder, ALU and pipeline units record input vectors.
+Use the displayed timestamp when comparing a trace with a Ruby test.
+
+### Follow a CPU8 addition from the ALU to RAM
+
+1. Load `demo="cpu" view="inspect"` with the default operands 5 and 3.
+   Open **Probes**, add `alu__result` to the initial signals and select
+   **Apply**. The dialog accepts one to eight available probes. Its
+   choices control the schematic, waveform lanes and trace columns.
+   Use **Defaults** followed by **Apply** to restore the preset.
+2. Select `mem_addr` under **Probe**, enter `15` and choose **Run until**.
+   At clock 18 the CPU drives `mem_addr = 0x000F`, `mem_data_out = 0x08`
+   and `mem_write_en = 1`. The asserted write enable distinguishes a
+   store from a read of the same address.
+3. Open **Trace** and select clock 15. The schematic shows `alu__result`
+   at `0x08` on the connection from `alu.result` to `acc_mux.a`. The
+   accumulator still drives `0x03` from `acc.q` to `alu.a`. Select
+   `acc_out`, choose **Mark** and move to clock 16 to see the register
+   capture `0x08`. **Ruby** opens the source for the selected probe.
+
+Each system probe identifies one connection on the measured net. When
+the probe ID differs from the HDL name, the readout shows both. For
+example, Apple II `pc` reads the 16-bit `pc_debug` net from `cpu.debug_pc`.
+MOS 6502 `addr` and `nextAddr` sample the same address pin before and after
+the edge. On wider layouts, **Signals** compares available pins at the
+cursor with the previous or marked sample.
+
+### Read gate and component symbols
+
+The gates widget shows the selected gate and its truth table. In the
+full adder, select **Truth table**, choose `a=1, b=0, cin=1` and return
+to **Circuit**. Probe the final OR gate. Its inputs are `generate_bit = 0`
+and `carry_in_bit = 1`, so the incoming carry propagates to `cout`.
+
+The ALU symbol shows the selected operands, operation, result and flags.
+The register and RAM have a rising-edge triangle. With `en = 1` and
+`rst = 0`, the register captures `d` on the next edge. RAM writes `din`
+when `we = 1` at the edge. Changing `addr` updates `dout` immediately.
+The clock symbol describes the trigger. Select a clock in the trace to
+inspect the sampled pins at that edge.
+
+### Check a counter transition
+
+1. Open `demo="counter" view="inspect"`. The initial sample is `count = 9`
+   at clock 9. The four-bit register feeds Q through the incrementer
+   back to D. Select Q to inspect `count`. The four bit lanes in
+   **Waveforms** split the same sampled bus into individual bits.
+2. Select `count` under **Probe**, enter `15` and choose **Run until**.
+   Use **Mark** at clock 15 and select **Live** to follow the next edge.
+3. Step once. In **Trace**, the count wraps to zero at clock 16. Enter
+   `0` and select **Check** to compare the observed and expected values.
+   **Ruby** opens the source for the selected signal.
+4. Open **Tests**. On first use the suite automatically checks a full
+   count period, rollover and reset. **Run tests** repeats the checks on
+   a fresh instance in a separate worker. Both runs preserve the current
+   machine, input pins and trace.
+
+In **Tests**, **CSV** exports the case, time, signal, expected value, actual
+value and pass status. In **Waveforms** or **Trace**, it exports up to 64
+retained observations. The first column records time in clocks, reads,
+input vectors or LCD dots. Blank cells indicate missing measurements.
+The [Ruby trace check](https://circt.io/docs/tools/embedding#verify-a-csv-trace-in-ruby)
+verifies consecutive counter values. For a [coding agent](https://circt.io/docs/tools/coding-agents),
+include the preset, input sequence, reset state, first divergent sample
+and a command that reproduces the failure locally.
+
+### Host controls and results
+
+Listen on the `circt-widget` element. `ready` signals that the model has
+loaded. `sample` reports live state. In Inspect view, `inspect` reports the
+selected pin and row. Selecting an earlier sample pauses playback without
+rewinding the model. Methods are asynchronous. Read results from
+`event.detail`.
+
+| Method | Result |
+| --- | --- |
+| `control(name, value)` | In Inspect view, use `probe` with a probe ID or `cursor` with a retained row index. Zero selects the oldest observation and `-1` returns to live data. Read `inspect` for the selected `signal`, `index`, `ticks`, `unit`, `pins` and `live` status. |
+| `runUntil(signal, expected)` | On a clocked model in Inspect view, advance from the next sample until the unsigned value matches, the processor halts or 64 observations elapse. Verify the resulting `sample` pins and ticks. |
+| `requestTrace()` | In Inspect view, start `trace` events containing `unit` and `rows`. Each row carries measured `pins` and a `ticks` timestamp. |
+| `runTests()` | Run the built-in cases for the demo and preset in isolation. `testresult` reports `passed`, `total` and per-pin `results` with expected and actual values. Execution errors emit `testerror`. |
+| `compareFrames()` | Replay the default Game Boy checkpoint with idle input and Right held. Each `frames` event contains the two pixel arrays, `neutral` and `right`, plus `frame`, `offset` and `ticks`. This requires board media. Failures emit `frameerror`. |
 
 The [embedding guide](https://circt.io/docs/tools/embedding) lists the
-allowed presets, input ranges and host controls. A `preset` selects a
-fixed program. The browser never evaluates Ruby supplied by a page.
-For pages that allow only an iframe, use **Embed** on the widget and choose
-the iframe option. The [web package](https://github.com/circtio/circt-web#embeddable-widgets)
-documents the commands, pins, build instructions and optional Game Boy media.
+supported presets and inputs. The [web package](https://github.com/circtio/circt-web#embeddable-widgets)
+documents host commands, build instructions and optional media.
 
-| Widget | Experiment |
+### Models and verification cases
+
+| Widget | Behavior to verify |
 | --- | --- |
-| `adder` | [Probe a gate](https://circt.io/blog/full-adder/) and follow the inputs to Sum or Cout. |
-| `gates` | [Select a line of Ruby](https://circt.io/#gates) and toggle the two inputs. |
-| `counter` | [Scrub the trace](https://circt.io/#counter) across a four-bit wraparound. |
-| `register` | Load a byte, disable the register and verify that the old value survives another edge. |
+| `adder` | [Check all eight input vectors](https://circt.io/blog/full-adder/) against `sum` and `cout`. |
+| `gates` | [Compare six Boolean outputs](https://circt.io/blog/gates/) across all four input pairs. |
+| `counter` | [Inspect the rollover](https://circt.io/blog/counter/) from 15 to 0. |
+| `register` | Load a byte, disable the register and verify that `q` holds through the next edge. |
 | `alu` | [Compare carry and signed overflow](https://circt.io/blog/cpu8-alu/) for two additions. |
 | `ram` | Store a byte, disable writes and change the read address. |
 | `pipeline` | [Select a dependency](https://circt.io/blog/risc-v-pipeline/) and inspect the bypass, stall and flush pins. |
-| `cpu` | [Change 5 to 253](https://circt.io/blog/cpu8/) and follow the store to memory. |
-| `mos6502` | [Change the jump pointer](https://circt.io/blog/mos-6502/) and inspect the bus address. |
-| `apple2` | [Step through video RAM](https://circt.io/blog/apple-ii/) and locate the gaps between rows. |
-| `riscv` | [Flip a comparison bit](https://circt.io/blog/risc-v/) and read the byte at the serial port. |
-| `gameboy` | [Trace a button press](https://circt.io/blog/game-boy/) from the joypad to a frame. |
+| `cpu` | [Add 253 and 3](https://circt.io/blog/cpu8/) and check the zero store at clock 18. |
+| `mos6502` | [Trace JMP ($12FF)](https://circt.io/blog/mos-6502/) and verify the high-byte read at `$1200`. |
+| `apple2` | [Trace text stores](https://circt.io/blog/apple-ii/) and identify addresses outside the visible rows. |
+| `riscv` | [Compare BLT with BLTU](https://circt.io/blog/risc-v/) and check the resulting UART byte. |
+| `gameboy` | [Compare input replays](https://circt.io/blog/game-boy/) from the same checkpoint. |
 
 ## Build pipeline
 
@@ -303,7 +452,7 @@ After [building the site](#build-pipeline), run `bundle exec rake web:start`
 and open [the local Game Boy runner](http://127.0.0.1:8080/?runner=gameboy).
 You can also select **Game Boy System Runner** under **Runners** and click
 **Load**. The [preset](https://github.com/circtio/circt-workspace/blob/main/examples/gameboy/config.json) loads the 256-byte
-DMG firmware and Prince of Persia (`pop.gb`), opens **1. I/O** and runs
+DMG firmware and Prince of Persia (`pop.gb`), opens **I/O** and runs
 from the **New game menu** when a matching checkpoint is available.
 
 Hold **Right** to enter the game or choose **Level 1** under **Start from**.
@@ -369,8 +518,8 @@ Changing **Backend** reloads the preset with its bundled cartridge.
 **Pause** and **Resume** retain the current simulation. **Restart**
 restores the selected starting point and runs. The global **Reset**
 restores it and pauses. One **Step** tick advances one DMG dot. Set
-the step count to `70224` for one ordinary LCD frame. Inspect `debug_pc`
-and `joystick` in Runner Debug. [Capture a VCD](#panel-visibility-and-tracing)
+**Step size** to `70224` for one ordinary LCD frame. Inspect `debug_pc`
+and `joystick` in **Runner signals**. [Capture a VCD](#panel-visibility-and-tracing)
 to inspect the active-low joypad levels sampled by the circuit.
 
 **Open .gb** loads a local cartridge from DMG boot. Supply a complete
@@ -379,7 +528,7 @@ file must contain all banks declared by the header. Color-only games,
 other mappers and persistent cartridge saves are unsupported. Choose
 **Prince of Persia** to restore the bundled cartridge.
 
-**3. Memory** can follow the PC, inspect the selected cartridge banks
+**Memory** can follow the PC, inspect the selected cartridge banks
 and read or write VRAM, work RAM and high RAM. Other addresses outside
 the debugger map read as `0xFF`. The Apple II dump, snapshot and reset
 vector controls are disabled for Game Boy.
@@ -662,7 +811,7 @@ After the same production build, run the
 (cd web && bun run bench:gameboy:tabs 180 24 01101001 componentTab componentGraphTab)
 ```
 
-The default visits I/O, Components, Signals, Schematic, Memory and Editor.
+The default visits I/O, Components, Waveforms, Schematic, Memory and Editor.
 Each trial restores Level 1 on the Verilator worker, warms up for 24
 hardware frames and measures the next 180. The arguments set the measured
 frames, warmup, tracing order and optional tab IDs. Use `01` for one pair,
@@ -711,7 +860,7 @@ paint the LCD. Run on an otherwise idle machine to compare timing.
 
 ## Web App Architecture
 
-This section describes the current architecture of the RHDL web simulator and where responsibilities live.
+The CIRCT simulator separates hardware execution, browser state and rendering across the page and workers.
 
 ### Runtime model
 
@@ -778,7 +927,7 @@ bridge exposes snapshots for development and browser tests.
 ### Panel visibility and tracing
 
 Trace capture starts disabled. Turning it on records signal changes even
-when you leave **VCD + Signals**. Reopening the tab shows the latest
+when you leave **Waveforms**. Reopening the tab shows the latest
 samples. The visible waveform redraws on new data, an explicit clear,
 a resize or a theme change. Pausing with an unchanged trace stops those
 draws. Opening **I/O** refreshes its display and debug values.
@@ -787,13 +936,14 @@ draws. Opening **I/O** refreshes its display and debug values.
 The resident worker returns the current signal values in one array per
 batch. With tracing off, it still supplies those values to the debugger.
 Only an enabled trace records the changes over time.
-**Schematic** colors active wires when tracing is enabled. Zooming or
-changing a signal leaves the legend in place. A resize or theme change
-repaints it. When Game Boy supplies several batches in one display
+**Schematic** colors active wires when tracing is enabled. **Start trace**
+and **Stop trace** use the same recording as the **Trace** settings.
+When Game Boy supplies several batches in one display
 refresh, the panels show the latest state and the trace retains every
 requested sample.
 
-Select **Start** under **Trace**, run the board, then choose **Stop** and
+Open **Trace settings** from **Waveforms**. Under **Trace**, select
+**Start**, run the board, then choose **Stop** and
 **Save VCD**. Rust simulators supply a native trace. Arcilator and Verilator
 expose a fixed set of board pins. Their **pins sampled per batch** mode
 captures the initial values and changes at each published batch boundary.
@@ -806,7 +956,8 @@ board time. Set a smaller batch or use single steps to inspect a pulse
 that might start and end between samples. **Clear** discards the current
 recording. A stopped trace remains available to download.
 
-In the Editor tab, **Execute in mirb** runs your current Vim buffer.
+In **Editor**, **VCD trace** displays the recording alongside the source.
+**Execute in mirb** runs your current Vim buffer.
 There is no need to save it first. A failed export reports an error in
 the editor terminal. A new execution reads the buffer again. Long programs
 and multiline Ruby strings travel to the interpreter as UTF-8 source.
@@ -823,11 +974,37 @@ renders, and checks that switching back restores live updates.
 
 ### Schematic Renderer
 
-The component schematic tab (`4. Schematic`) renders interactive RTL schematics
-with hierarchical drill-down into sub-components. The initial view
-focuses on a connected block. Zoom in for signal labels and sampled
-values. The [full adder](https://circt.io/) and [counter](https://circt.io/#counter)
-use the visualizer’s SVG helpers for a smaller circuit and a timing diagram.
+The **Schematic** tab shows the selected design hierarchy. Small diagrams
+open centered. Large diagrams open around a connected block so labels
+remain readable. Use **Fit** to see the whole diagram or **Reset** in
+the schematic toolbar to restore the initial view.
+
+1. Enter a signal or module name in **Find a signal or module** and
+   choose **Find**. Search accepts local names and compiled signal names
+   in the current diagram. Repeat a partial search to cycle through matches.
+2. Select a wire or pin to highlight its route. You can also select a
+   routed signal by name in **Live Signals** to center it. The readout
+   displays its width and current value when available. **Center** returns
+   to the selection. **Clear** removes the selection.
+3. Double-click a child module or select it and choose **Open module**.
+   **Up** returns to its parent. **Top** returns to the root.
+4. Choose **Start trace**, then **Step** or **Run** to view activity.
+   **Stop trace** restores static wire colors. **Live Signals** continues
+   reporting values when tracing is off.
+
+Drag the diagram to pan. Zoom around the pointer with a mouse wheel or
+trackpad. The **+** and **−** controls zoom around the center. Touch
+screens support drag and pinch. On larger screens, click or drag inside
+the overview at the lower right to reposition the viewport.
+
+| Shortcut with the schematic canvas focused | Action |
+| --- | --- |
+| Arrow keys | Pan the diagram |
+| `+` or `-` | Zoom in or out |
+| `F` | Fit the complete diagram |
+| `0` | Restore the initial view |
+| **Enter** | Open the selected child module |
+| **Escape** | Clear the selection |
 
 **Layout** loads [ELK.js](https://github.com/kieler/elkjs) (Eclipse Layout
 Kernel) when the first diagram opens. A worker computes symbol and pin
@@ -850,20 +1027,9 @@ The [WebGL browser test](https://github.com/circtio/circt-web/blob/main/test/int
 exercises this recovery, the zoom controls and the legend.
 
 **Interaction** checks pins first, then nets and component symbols.
-A click selects a component or highlights a signal. A double-click drills down
-into a child component's internal schematic. Left-button drag pans the viewport,
-mouse wheel/trackpad scroll zooms around the cursor, and `Zoom +` / `Zoom -` /
-`Reset View` buttons provide explicit viewport controls.
-
-**Live activity** updates the signal table while the schematic is open.
-With tracing enabled, nonzero signals turn green and changes flash amber.
-Disabling tracing clears those colors even while paused. With tracing
-disabled, signal samples leave the wiring and connection list unchanged.
-Pan, zoom, hierarchy changes and completed layouts still update the drawing.
-
-The legend at the bottom right identifies components in cyan, I/O ports in
-purple, operations and assignments in amber, memory in copper, nets in
-green and pins in gray.
+The legend distinguishes high or nonzero signals, changed values and
+the selected route in both themes. Pan, zoom, navigation and layout
+changes update the drawing independently of trace capture.
 
 ### Testing strategy
 
