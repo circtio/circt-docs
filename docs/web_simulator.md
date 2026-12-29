@@ -43,37 +43,51 @@ simulators. See [Build pipeline](#build-pipeline) to work from a checkout.
 
 ## Embeddable widgets
 
-[Choose an example](https://circt.io/#embed) and copy its HTML into any
-page served over HTTPS or localhost. Include the module once per page.
-This example gives the reader a button in the text that steps the circuit.
+[Choose an example](https://circt.io/#embed), select a program and
+starting inputs, then copy its HTML into a page served over HTTPS or
+localhost. Include the module once per page. The [engineering journal](https://circt.io/blog/)
+pairs these same hardware models with Ruby labs.
 
 ```html
 <script type="module" src="https://circt.io/embed/v1/embed.js"></script>
-<circt-widget id="clock" demo="counter"></circt-widget>
-<p>Take <button id="edge">one step</button>.
-   The count is <output id="reading">…</output>.</p>
-<script type="module">
-  await customElements.whenDefined('circt-widget')
-  const clock = document.getElementById('clock')
-  clock.addEventListener('sample', ({ detail }) => {
-    document.getElementById('reading').textContent = detail.pins.count
-  })
-  document.getElementById('edge').onclick = () => clock.action('step')
-</script>
+<circt-widget demo="counter" view="inspect"></circt-widget>
+<circt-widget demo="alu" view="inspect" inputs="a=127,b=1"></circt-widget>
+<circt-widget demo="riscv" preset="store"></circt-widget>
 ```
 
-The counter starts at nine. Press the button seven times to watch all four
-bits go low. Each widget runs its own model in a worker. Automatic clocks
-pause offscreen. Wait for a sample before displaying the result of a command.
+The counter starts at nine. Step six times, select **Timing** and press
+**Mark** at 15. Step once more to see all four bits go low. The two
+arrows beside the slider find changes on the selected pin. **Live**
+returns to the newest sample. **Path** shows the selected signal in a
+block diagram where available. The source link opens the Ruby expression
+that implements the probe.
+
+The default `compact` view uses the original controls. `inspect` keeps
+up to 64 samples. **CSV ↓** downloads this window for local checks.
+The first column contains observation times in clocks, reads, input
+vectors or LCD dots. Blank values are missing observations. The
+`inspect` event reports the selected
+row. Moving the cursor pauses playback without rewinding the model. Use
+the `sample` event for live state. Each widget runs in its own worker and
+pauses automatic clocks offscreen. The Game Boy `cutaway` view combines
+a live LCD with an exploded diagram of the handheld.
+
+The [embedding guide](https://circt.io/docs/tools/embedding) lists the
+allowed presets, input ranges and host controls. A `preset` selects a
+fixed program. The browser never evaluates Ruby supplied by a page.
 For pages that allow only an iframe, use **Embed** on the widget and choose
 the iframe option. The [web package](https://github.com/circtio/circt-web#embeddable-widgets)
 documents the commands, pins, build instructions and optional Game Boy media.
 
 | Widget | Experiment |
 | --- | --- |
-| `adder` | [Probe a gate](https://circt.io/) and follow the inputs to Sum or Cout. |
+| `adder` | [Probe a gate](https://circt.io/blog/full-adder/) and follow the inputs to Sum or Cout. |
 | `gates` | [Select a line of Ruby](https://circt.io/#gates) and toggle the two inputs. |
 | `counter` | [Scrub the trace](https://circt.io/#counter) across a four-bit wraparound. |
+| `register` | Load a byte, disable the register and verify that the old value survives another edge. |
+| `alu` | [Compare carry and signed overflow](https://circt.io/blog/cpu8-alu/) for two additions. |
+| `ram` | Store a byte, disable writes and change the read address. |
+| `pipeline` | [Select a dependency](https://circt.io/blog/risc-v-pipeline/) and inspect the bypass, stall and flush pins. |
 | `cpu` | [Change 5 to 253](https://circt.io/blog/cpu8/) and follow the store to memory. |
 | `mos6502` | [Change the jump pointer](https://circt.io/blog/mos-6502/) and inspect the bus address. |
 | `apple2` | [Step through video RAM](https://circt.io/blog/apple-ii/) and locate the gaps between rows. |
@@ -452,6 +466,13 @@ bundle exec rake desktop:clean    # Remove packaged desktop artifacts
 `desktop:dev`/`desktop:build`/`desktop:release` rely on the prebuild hook to sync the `web/dist` bundle.
 
 ## Runner Presets and Defaults
+
+For a direct link, pass the generated runner ID in the simulator URL,
+for example [RISC-V with xv6](https://circt.io/simulator/?runner=riscv).
+Supported project links include `cpu`, `mos6502`, `apple2`, `gameboy`,
+`riscv` and `riscv_linux`. Unknown values fall back to normal startup.
+Runner IDs select a full machine. They are independent of a widget's
+`preset`, which selects a specific experiment.
 
 The [runner table](#simulation-workers) lists the available backends.
 Apple II opens by default. Selecting Game Boy starts Prince of Persia on

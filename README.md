@@ -1,7 +1,7 @@
 # CIRCT developer guides
 
-Build a circuit in Ruby, JavaScript or Rust, import hardware descriptions,
-or connect another frontend through MLIR. The [workspace](https://github.com/circtio/circt-workspace)
+Build a circuit in Ruby, import hardware descriptions or connect another
+front end through MLIR. The [workspace](https://github.com/circtio/circt-workspace)
 pins tested revisions of the SDKs, compiler host, simulators, applications
 and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.org/).
 
@@ -14,7 +14,8 @@ and these guides. The `circtio` tools build on [LLVM CIRCT](https://circt.llvm.o
 | [DSL](docs/dsl.md) and [components](docs/components.md) | Describe combinational logic, registers, memories and state machines |
 | [Simulation](docs/simulation.md) and [debugging](docs/debugging.md) | Drive signals, observe clock edges and inspect waveforms |
 | [Export](docs/export.md), [gates](docs/gate_level_backend.md) and [diagrams](docs/diagrams.md) | Generate HDL, simulate synthesized logic and draw schematics |
-| [Interactive articles](https://circt.io/blog/) | Step through the handwritten CPU8, MOS 6502, Apple II, RISC-V and Game Boy |
+| [Interactive journal](https://circt.io/blog/) | Run Ruby labs from gates through CPU8, MOS 6502, Apple II, Game Boy and RISC-V |
+| [Signal inspector](https://circt.io/docs/tools/embedding) | Embed a preset program, select a pin and compare samples with the implementing Ruby code |
 | [Web and desktop](docs/web_simulator.md) | [Open the simulator](https://circt.io/simulator/), [embed a circuit](docs/web_simulator.md#embeddable-widgets) or test the workers |
 | [Game Boy](docs/gameboy.md), [RISC-V](docs/riscv.md), [Apple II](docs/apple2.md) and [more boards](reference.md#examples) | Run a system, compare backends and verify imported hardware |
 | [CLI](docs/cli.md) and [benchmarks](docs/performance.md) | Run workflows and reproduce measurements |
@@ -26,7 +27,7 @@ flowchart TD
   Ruby["Ruby component"] --> Ref["Ruby reference interpreter"]
   Ruby --> Emit["Ruby elaboration"]
   Emit --> MLIR["HW / Comb / Seq MLIR text or bytecode"]
-  External["JavaScript, Rust or another emitter"] --> MLIR
+  External["Another front end"] --> MLIR
   HDL["Verilog, SystemVerilog and staged VHDL"] --> Tools["circt-verilog, GHDL and host passes"]
   Tools --> MLIR
   MLIR --> Check["Pinned CIRCT verification and typed host"]
