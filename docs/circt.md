@@ -18,9 +18,11 @@ input defaults and child instances before any of these choices.
 
 Use Ruby 3.1 or newer. Install the [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
 to get the frontend, compiler interface, backend adapters, tests and CLI.
-The 17 SDK gems have matching versions. The `fiddle` extension may need
-a C compiler, Make and libffi headers. On Debian or Ubuntu, install
-`build-essential` and `libffi-dev` if needed.
+The 17 SDK gems have matching versions. To build the `fiddle` extension,
+you need a C compiler, Make, libffi headers and development headers for
+the Ruby version running `gem`. If the build reports a missing `ruby.h`,
+install the matching Ruby development package. For the system Ruby on
+Debian or Ubuntu, run `sudo apt install build-essential ruby-dev libffi-dev`.
 
 ```sh
 gem install circt --pre
