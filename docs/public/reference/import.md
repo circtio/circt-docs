@@ -79,6 +79,8 @@ endmodule
 
 With `a = 4'hf` and `u = 1`, the raised `Mix` class at `WIDTH: 9` gives `copied = 9'h1ff` and `mixed = 9'h1f1`. The copy sign-extends −1. In the sum, the unsigned `u` makes `a` zero-extend to nine bits before inversion.
 
+A `$signed` or `$unsigned` cast keeps the width of its argument. For a four-bit `u = 7`, `$signed(u + u)` computes `4'he` first and then sign-extends it to `8'hfe` on an eight-bit output. The count in `a >>> count` keeps its full unsigned value even when it is wider than `a`.
+
 Compare a second width against the original RTL. The [width tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_verilog_spec.rb) recompile with `fresh: true` and check widths up to 65 bits, including expressions with unsized literals such as `a + 1`.
 
 #### Packed selections
