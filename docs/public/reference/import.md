@@ -87,7 +87,13 @@ A `$signed` or `$unsigned` cast keeps the width of its argument. For a four-bit 
 
 The importer follows local aliases such as `typedef logic [WIDTH-1:0] word_t` when a wire or variable uses that width. A `type(expr)` alias that obscures a changing range stays fixed. Packed and narrow typed parameters also stay fixed because Verilog can truncate the override. For example, assigning 9 to a three-bit width parameter selects a one-bit word. Look for `named_type` or `typed_parameter` in the module's `fixed_reason`.
 
+An untyped parameter can also inherit the width or signedness of an override. In arithmetic, `3` and `32'd3` can produce different results when compared with a signed input. The importer keeps that specialization fixed when the inherited type changes the arithmetic. If Moore shares one module across conflicting types, the importer reports the instance and parameter. Give the parameter an explicit type in the source to make both instances use the same arithmetic. A parameter used only for word width or replication can still be reusable.
+
 Package constants keep their own values even when a module parameter has the same name. A conditional used as a shift count keeps the wider of its two value operands.
+
+A wire declaration such as `wire [3:0] q = (a << 2) >> 1;` uses at least four bits for the shifts, even when `a` shrinks to two bits. Block-local words declared as `logic [WIDTH-1:0]` also follow a new width, including standalone increments and decrements. A derived local range such as `[WIDTH:0]` keeps the class fixed with `derived_dimension`.
+
+Look for `case_width` when a `case` selector or label uses a changing width. For example, the label `'1` matches 15 in a four-bit comparison and 255 in an eight-bit comparison. The importer fixes that class at its elaborated width. A scalar selector can still choose between words of adjustable width.
 
 Compare a second width against the original RTL. The [width tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_verilog_spec.rb) recompile with `fresh: true` and check widths up to 65 bits, including expressions with unsized literals such as `a + 1`.
 
@@ -112,6 +118,8 @@ For `casez` and `casex`, fixed-width literal patterns can contain wildcard posit
 #### Clock phases and memories
 
 Use `always_comb` or `always @*` for combinational logic. An explicit sensitivity list must cover every signal and slice used by the result, including reads through functions and blocking temporaries. For example, `always @(clk) q = d;` samples only when the clock changes. The importer rejects this spelling because turning it into a wire would make `q` track `d` between edges.
+
+A static initializer inside a recurring process runs once in SystemVerilog. The importer rejects this form. Move the variable to module scope for persistent storage, or use an automatic temporary for a fresh value on each invocation.
 
 Use `always_latch` for an intentional transparent hold. The report lists the signal in `level_sensitive` and `startup_unknown`. Test the transparent phase first and then vary the input with the latch closed. Partial latch writes, latch initializers and incomplete assignments in ordinary combinational blocks are rejected. The FIRRTL validator checks the local feedback and the combinational paths through child ports. A synchronous memory read breaks such a path, while an asynchronous read can carry feedback.
 
@@ -153,6 +161,14 @@ The [workspace verifier](https://github.com/circtio/circt-workspace/blob/main/pa
 | [SPARC64 S1](../showcase/sparc64.md) | 264 | 12 | 214 | 490 | 17 of 26 |
 | [SPARC64 W1](../showcase/sparc64.md) | 264 | 14 | 215 | 493 | 17 of 28 |
 | [OpenSPARC T1](../showcase/open-sparc-t1.md) | 474 | 83 | 812 | 1,369 | 26 of 86 |
+
+Read the counts and the reasons for fixed configurations from the workspace root. This takes plain Ruby. Append `ao486`, `s1_top`, `W1` or `OpenSPARCT1` to select a project.
+
+```sh
+ruby --disable-gems packages/circt-workspace/verify_imports.rb --report
+```
+
+This reads the checked-in reports. To rerun the importer and check every generated file, use `bundle exec ruby packages/circt-workspace/verify_imports.rb` with the reference submodules and import tools installed.
 
 All three groups have editable Ruby logic. The report marks classes without parameters as `fixed` too. The table counts them separately when `parameters` is empty.
 

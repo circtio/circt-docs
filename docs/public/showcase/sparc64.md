@@ -67,10 +67,12 @@ Install the native engines, Verilator, Arcilator, a C++ compiler, `llc`, SPARCV9
 ```sh
 bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb
 INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
-  spec/examples/sparc64/integration/{multicore,runtime_parity,w1}_spec.rb
+  spec/examples/sparc64/integration/{triangle,multicore,runtime_parity,w1}_spec.rb
 ```
 
-The tests compare the cycle, address, byte enables and data of each acknowledged Wishbone transfer on Rust, Arcilator and Verilator. Besides the dual-core workload, they run Life, a prime sieve and Mandelbrot. Corrupting an input must produce the guest's error status. Holding either core back must prevent completion.
+The triangle test checks all 128 rows of the framebuffer and compares each acknowledged transfer between the staged RTL and the Ruby export under Verilator. In the separate `dual_core_sum_squares` program, each core squares four inputs, reads its peer’s partial sum from shared RAM and writes the combined result. Core 0 checks both answers before signaling completion.
+
+The arithmetic tests compare the cycle, address, byte enables and data of each acknowledged Wishbone transfer on Rust, Arcilator and Verilator. They also run Life, a prime sieve and Mandelbrot. Corrupting an input must produce the guest's error status. Holding either core back must prevent completion.
 
 The [W1 test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/integration/w1_spec.rb) also runs the dual-core program through the board interconnect on Arcilator. Only the RAM and boot PROM respond. All seven scenarios must agree with the processor trace, including the cycles in which memory acknowledges each request. Three exercise single-worker benchmarks. The other four check the dual-core result, an incorrect sum and each core held at boot in turn.
 
