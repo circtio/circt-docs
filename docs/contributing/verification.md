@@ -235,7 +235,8 @@ terminal with Emscripten 4.0.12 and runs the packaged simulator in
 Chromium. It checks vector lengths and derived widths after parameter
 overrides in the terminal, boots DOS and runs the dual-core SPARC64 guest.
 
-For the full W1 inventory and individual Verilator comparisons, run
+The cold workflow also checks the 190-file W1 inventory and runs
+240 individual Verilator comparisons. To repeat this part locally, run
 `INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit`.
 The per-module tests preserve the original boot sequence. The checked-in
 board uses the fast-boot patches for guest programs.
