@@ -415,7 +415,7 @@ At the prompt, send `board.cpu.uart_receive_text("echo 42\n")`. The UART should 
 
 ## Web presets and diagnosis
 
-[Open xv6](https://circt.io/simulator/?runner=riscv) with the [xv6 preset](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/config.json) or [open Linux](https://circt.io/simulator/?runner=riscv_linux) with the [Linux preset](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/config_linux.json). Both use the serial terminal and kernel source maps. The Linux preset includes the bootstrap at `0x803FF000`. Verify successful image loading in **I/O** before treating a blank console as a CPU failure. See [runner controls and memory](web-simulator.md#runner-presets).
+[Open xv6](https://circt.io/simulator/?runner=riscv) with the [xv6 preset](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/config.json) or [open Linux](https://circt.io/simulator/?runner=riscv_linux) with the [Linux preset](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/config_linux.json). Both use the serial terminal and kernel source maps. The Linux preset includes the bootstrap at `0x803FF000`. If the console stays blank, open **System** and expand **Runner signals and event log** to check that the images loaded. See [runner controls and memory](web-simulator.md#runner-presets).
 
 | Symptom | First checks |
 | --- | --- |

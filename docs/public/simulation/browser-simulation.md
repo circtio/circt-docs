@@ -5,7 +5,13 @@ tags:
   - browser
 ---
 
-The [browser simulator](https://circt.io/simulator/) starts with the Apple II in **I/O**. Each board runs in a worker while the browser handles input, rendering and signal inspection. Opening a board starts a fresh machine. An [embedded circuit](../tools/embedding.md) keeps its own RAM and trace history.
+The [browser simulator](https://circt.io/simulator/) opens on the Apple II in the **System** tab. Each board runs in a worker while the browser handles input, rendering and signal inspection. Opening a board starts a fresh machine. An [embedded circuit](../tools/embedding.md) keeps its own RAM and trace history.
+
+## Watch a system run
+
+Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. The sector count advances as the 486 reads the disk. The first boot can take a few minutes. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
+
+Select a block on the system map to see what it does. **Explore** opens its schematic or highlights its hardware interface. The running display stays visible in an inset. Choose **← System** to return. **Activity** samples changes between batches, so it can miss short pulses. **Share** copies a link that starts a fresh run with the same view and speed. Typed input and memory contents stay in the current tab.
 
 ## Runner controls and settings
 
@@ -13,7 +19,7 @@ Choose a runner in the header and select **Load**. **Run**, **Pause**, **Step** 
 
 The icon next to **CIRCT** opens **Settings**. Select a **Backend**, configure the **Clock** and **Step size**, or change the **Theme**. Dark is the default. The browser remembers a switch to Light. On narrow screens, **Escape** closes the settings drawer.
 
-With the tab bar focused, use the left and right arrow keys to switch views. **Home** selects **I/O** and **End** selects **Editor**.
+With the tab bar focused, use the left and right arrow keys to switch views. **Home** selects **System** and **End** selects **Editor**.
 
 ## Supported runners and engines
 
@@ -24,6 +30,9 @@ With the tab bar focused, use the left and right arrow keys to switch views. **H
 | [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Compiler | Interpreter |
 | [Apple II](https://circt.io/simulator/?runner=apple2) | Compiler | Interpreter, Arcilator, Verilator |
 | [Game Boy](https://circt.io/simulator/?runner=gameboy) | Verilator | Interpreter, Compiler, Arcilator |
+| [AO486 with MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos) | Verilator | — |
+| [SPARC64 dual core](https://circt.io/simulator/?runner=sparc64&demo=squares) | Verilator | — |
+| [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Interpreter | — |
 | [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Compiler | Interpreter, Arcilator, Verilator |
 
 Compiled engines are tied to a particular design. If a choice is disabled, select an engine offered for that runner. Some builds omit optional operating system images. A missing guest kernel or disk is a separate issue from a missing simulation model.
@@ -42,7 +51,7 @@ Find `pc_debug` in **Schematic** and choose **Step** once. At cycle 66 the PC re
 
 The [Game Boy runner](https://circt.io/simulator/?runner=gameboy) exposes the active-low `joystick` input. With all eight buttons released, the circuit reads `0xff` (255). Use that state to verify that a breakpoint can stop a batch after one dot.
 
-1. Pause the board, release all buttons and note the cycle count. In **I/O**, locate `joystick` under **Runner signals**.
+1. Pause the board, release all buttons and note the cycle count. In **System**, expand **Runner signals and event log** and locate `joystick`.
 2. Open **Waveforms**. Under **Watches**, type part of the name to filter the suggestions. Select `joystick` and press **Enter** or choose **Add**. **Watch values** shows the last completed sample.
 3. Under **Breakpoints**, enter `joystick` and the target value `255`, then choose **Add**.
 4. Select **Trace settings** and choose **Start** under **Trace**. Choose **Run**. The worker checks the input after the next dot and pauses. The cycle count should increase by one.

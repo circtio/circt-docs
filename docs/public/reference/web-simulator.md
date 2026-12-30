@@ -57,12 +57,15 @@ Use `?runner=ID` to open a packaged board. The URL selects a built-in runner. An
 | [`mos6502`](https://circt.io/simulator/?runner=mos6502) | The CPU restores `karateka_mem.rhdlsnap`, including the starting PC. | Compiler by default, Interpreter |
 | [`apple2`](https://circt.io/simulator/?runner=apple2) | AppleIIGo system ROM and `karateka_mem.bin` at zero, starting PC `0xB82A`. Color, high resolution and **Follow PC** start enabled. | Compiler by default, Interpreter, Arcilator, Verilator |
 | [`gameboy`](https://circt.io/simulator/?runner=gameboy) | DMG firmware, `pop.gb` and a matching [hardware checkpoint](#game-boy-runner) where available. Playback starts automatically. | Verilator by default, Compiler, Interpreter, Arcilator |
+| [`ao486`](https://circt.io/simulator/?runner=ao486&demo=dos) | The CPU boots the read-only MS-DOS 6.22 floppy. The simulator loads both BIOS ROMs and the disk automatically. **Reset** restarts the same board with the disk mounted. | Verilator |
+| [`sparc64`](https://circt.io/simulator/?runner=sparc64&demo=squares) | The two W1 cores write partial sums to shared memory. The run ends when the final mailbox write reports 1,027. | Verilator |
+| [`riscv_pipeline`](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | The five-stage RV32 CPU executes a serial echo program. Send a line at `Echo >` to follow it through the UART. | Interpreter |
 | [`riscv`](https://circt.io/simulator/?runner=riscv) | xv6 kernel and filesystem with UART I/O. The kernel and initial PC are at `0x80000000`. | Compiler by default, Interpreter, Arcilator, Verilator |
 | [`riscv_linux`](https://circt.io/simulator/?runner=riscv_linux) | Linux bootstrap, kernel, initramfs and device tree with UART I/O. Initial PC `0x803FF000`. | Compiler by default, Interpreter, Arcilator, Verilator |
 
 **Compiler (AOT)** loads a precompiled module for the board. An explicit backend choice can carry over to a new runner if it supports that engine. Check the selected backend after switching. Tracing starts disabled on the supplied presets.
 
-The RISC-V assets live under `assets/fixtures/riscv/software/bin/`. The xv6 preset uses `xv6_kernel.bin` and `xv6_fs.img`. Linux loads `linux_kernel.bin` at `0x80400000`, `linux_initramfs.cpio` at `0x84000000`, `linux_virt.dtb` at `0x87F00000` and `linux_bootstrap.bin` at the initial PC. A preset can remain selectable in a build without the guest images. Check the **I/O** event log for load failures before debugging the CPU.
+The RISC-V assets live under `assets/fixtures/riscv/software/bin/`. The xv6 preset uses `xv6_kernel.bin` and `xv6_fs.img`. Linux loads `linux_kernel.bin` at `0x80400000`, `linux_initramfs.cpio` at `0x84000000`, `linux_virt.dtb` at `0x87F00000` and `linux_bootstrap.bin` at the initial PC. A preset can remain selectable in a build without the guest images. In **System**, expand **Runner signals and event log** to check for load failures.
 
 ## Clock and run control
 
@@ -213,7 +216,7 @@ The [application entry point](https://github.com/circtio/circt-web/blob/main/app
 | Layout worker | The first diagram loads the ELK layout engine. It places symbols and pins and routes connections. A diagram change cancels pending layout. Viewport and activity changes reuse the current geometry. |
 | [Drawing worker](https://github.com/circtio/circt-web/blob/main/app/components/explorer/workers/schematic_render_worker.ts) | Receives a canvas when OffscreenCanvas is supported. Keeps geometry and consumes viewport, palette and activity changes. [The visualizer](https://github.com/circtio/circt-visualizer/blob/main/src/index.ts) shares its render list between WebGL 2 and Canvas 2D. |
 
-A hidden panel can stop rendering while the circuit continues. Reopening **I/O** requests a fresh screen even while paused. An unchanged paused waveform requires no new draw. **Components** reads live signal values regardless of tracing. The schematic legend distinguishes high or nonzero values, changes and the selected route.
+A hidden panel can stop rendering while the circuit continues. Reopening **System** requests a fresh screen even while paused. An unchanged paused waveform requires no new draw. **Components** reads live signal values regardless of tracing. The schematic legend distinguishes high or nonzero values, changes and the selected route.
 
 ### Artifact compatibility
 
