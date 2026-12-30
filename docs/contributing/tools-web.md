@@ -23,7 +23,7 @@ git -c core.symlinks=true submodule update --init --recursive -- packages
 
 ## Build pipeline
 
-Install the [pinned compiler](../public/installation/dev-environment.md#install-the-pinned-compiler), Ruby bundle and Bun. The repository includes twelve hardware simulator binaries. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
+Install the [pinned compiler](../public/installation/dev-environment.md#install-the-pinned-compiler), Ruby bundle and Bun. The shared build tracks twelve hardware simulator binaries. W1 and the two AO486 binaries have separate build recipes and content hashes. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
 
 ```sh
 bundle exec rake web:check
@@ -45,13 +45,16 @@ For local development use `bundle exec rake web:start` at `127.0.0.1:8080` by de
 
 ## Refreshing binaries
 
-Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, Verilator and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses the `--json-only --flatten` output and C++ field names from Verilator 5.032. The original Linux build recorded Rust 1.101.0, CIRCT `firtool-1.143.0-30-gb8898a3b4`, Clang 24.0.0git and Emscripten 7.0.5.
+Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, [Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048) and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses `--json-only --flatten` and generated C++ field names. The shared Linux build used Rust 1.101.0, CIRCT `firtool-1.143.0`, Clang 24.0.0git and Emscripten 7.0.5.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 (cd web && bun install --frozen-lockfile)
 bundle exec rake web:build
+bun web/tools/generate_gameboy_checkpoints.ts verilator
 ```
+
+The shared build covers Apple II, Game Boy and RV32, including both xv6 and Linux presets. The Game Boy saves contain generated state, so distribute the matching checkpoints with the binary. The [W1](https://github.com/circtio/circt-web#sparc64-and-five-stage-risc-v), [AO486 CPU](https://github.com/circtio/circt-web#ao486-floppy-boot) and [AO486 board](https://github.com/circtio/circt-web/tree/main/tools/ao486/system) builds use separate commands and Emscripten 3.1.69. The W1 and full AO486 builds derive component ports and connections from Verilator JSON and package source archives. Run the bundle verifier after regenerating them. It checks all six Verilator modules against `tools/verilator.version` and the shared build stamp.
 
 The [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/web_generate_task.rb) hashes the runtime and build sources, five plans and three auxiliary HDL hierarchies. It also includes the native CIRCT host sources and headers that transform Arcilator inputs. It checks the inputs again after compilation before refreshing the stamp. If a hash changed during the build, hold the source revision fixed and rebuild.
 

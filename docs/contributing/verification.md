@@ -5,7 +5,7 @@ Use [test levels](#test-levels) to choose the narrowest check for a change. See 
 ## Dependencies
 
 Start in the [workspace](../public/installation/getting-started.md#get-the-workspace). The HDL checks use
-Verilator, GHDL, Arcilator, LLVM and a C++ compiler. For SPARC64, put
+[Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048), GHDL, Arcilator, LLVM and a C++ compiler. For SPARC64, put
 `llvm-objcopy`, `ld.lld` and a SPARCV9-capable `llvm-mc` on `PATH`.
 The image builder checks assemblers in path order and skips host-only
 copies such as the one in the Linux CIRCT distribution. Use Rust stable
@@ -13,7 +13,9 @@ for native compilation and Bun for the browser tests.
 
 ```bash
 bundle exec rake deps:install
-export PATH="$HOME/.local/bin:$PATH"
+unset VERILATOR_ROOT VERILATOR_BIN
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$HOME/.local/bin:$PATH"
+verilator --version
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 bundle exec rake build:circt_host native:build native:check
 ```

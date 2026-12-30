@@ -40,6 +40,25 @@ Look for `firtool-1.143.0` in both reports. If a different release appears, chec
 
 The inspection and conversion hosts are cached under `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`. Changes to their sources, compiler command or pinned release trigger a rebuild. Run `bundle exec rake build:circt_host` to prepare both programs before the first timed test, as CI does. The Ruby reference interpreter and compatible saved models can run without the compiler.
 
+## Install Verilator 5.048
+
+Use **Verilator 5.048** to build a native Verilator model or regenerate a Verilator browser binary. The workspace checks the executable and its runtime headers before compilation or cache reuse. You can run the prebuilt web simulator, use the Ruby interpreter or choose a different backend without installing Verilator.
+
+From the workspace root, run the installer. It reuses a matching compiler on PATH. Otherwise it installs a checksum-verified copy in `~/.local/opt/verilator-5.048` and prints the shell setup. It leaves system packages in place.
+
+```sh
+bundle exec rake deps:verilator
+unset VERILATOR_ROOT VERILATOR_BIN
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$PATH"
+verilator --version
+verilator --getenv VERILATOR_ROOT
+bundle exec rake deps:check
+```
+
+The first report should start with `Verilator 5.048`. The second points to the runtime directory containing `include/verilated_config.h`. Check `command -v verilator` if a different version appears. Keep the PATH change in your shell profile if you use the local copy.
+
+The installer uses a Debian package on x86-64 Linux with glibc 2.38 or newer and `dpkg-deb`. It builds the [upstream release](https://github.com/verilator/verilator/releases/tag/v5.048) from source on other Linux systems and macOS. Use WSL on Windows. Have curl, Perl, Python 3, GNU Make and a C++ compiler available. For the source build, install Autoconf, Flex and Bison as well. On macOS put a recent Bison on PATH ahead of the system version.
+
 ## Add native simulation
 
 The first command builds the native RTL interpreter. The second adds gate-level simulation.

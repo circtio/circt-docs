@@ -34,7 +34,7 @@ With the tab bar focused, use the left and right arrow keys to switch views. **H
 | [Game Boy](https://circt.io/simulator/?runner=gameboy) | Verilator | Interpreter, Compiler, Arcilator |
 | [AO486 full system with MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos) | Verilator | — |
 | [AO486 CPU only with MS-DOS](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu) | Verilator | — |
-| [SPARC64 dual core](https://circt.io/simulator/?runner=sparc64&demo=squares) | Verilator | — |
+| [SPARC64 dual-core triangle](https://circt.io/simulator/?runner=sparc64&demo=triangle) | Verilator | — |
 | [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Interpreter | — |
 | [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Compiler | Interpreter, Arcilator, Verilator |
 
