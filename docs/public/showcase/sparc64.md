@@ -6,11 +6,15 @@ tags:
   - sparc64
 ---
 
-The imported W1 system contains two physical OpenSPARC cores. A bare-metal program gives each core four inputs. It checks that each core can compute a partial sum, read the other core's result and agree on a final answer through shared RAM.
+[Run the Sierpiński triangle](https://circt.io/simulator/?runner=sparc64&demo=triangle) to see two physical OpenSPARC cores share a framebuffer. Core 0 draws even rows in cyan. Core 1 draws odd rows in purple. Both use the same 64-bit Wishbone bus. The activity strip shows which part of RAM changed between samples.
+
+The drawing starts with a single lit cell. Each cell in the next row lights up when exactly one of its two diagonal neighbors above is lit. This is **Rule 90**. Apply it twice and the contributions from the center cancel. Each core can therefore jump ahead by two rows with shifts and XOR, working independently until the final check.
+
+The display reads 4 KiB of shared memory at `$2000–$2FFF`. Each bit is one pixel. Four 64-bit stores make a row. A fifth store updates the checksum, then the core publishes its row count. The display uses that count to avoid showing a partially written row. Choose **Run** after completion to replay the guest.
 
 ## Check the workload before building the machine
 
-Run this as `bundle exec ruby workload.rb` from the [configured workspace](../installation/dev-environment.md). This reads the actual program description and checks its expected result against ordinary Ruby arithmetic. It requires the workspace fixture files. The expensive hardware run is separate.
+Run this as `bundle exec ruby workload.rb` from the [configured workspace](../installation/dev-environment.md). It checks the declared dimensions and counts the lit cells with a one-row-at-a-time reference. The web simulator runs the [assembly program](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/firmware/dual_core_triangle.s) on both W1 cores.
 
 <!-- test:compiled -->
 ```ruby
@@ -19,16 +23,20 @@ root = ENV.fetch('CIRCT_WORKSPACE', Dir.pwd)
 require File.join(root, 'examples/sparc64/utilities/integration/programs')
 
 board = CIRCT::Examples::SPARC64
-program = board::Integration::Programs.fetch(:dual_core_sum_squares)
-partial = [[2, 3, 5, 7], [11, 13, 17, 19]].map do |batch|
-  batch.sum { |number| number * number }
-end
+program = board::Integration::Programs.fetch(:dual_core_triangle)
 raise 'wrong core count' unless program.cores == 2
-raise 'unexpected result' unless partial.sum == program.expected_value
-p [board::Import::SystemImporter::DEFAULT_TOP, partial, partial.sum]
+raise 'unexpected row count' unless program.expected_value == 128
+lit = [0, 0]
+row = 1 << 128
+program.expected_value.times do |y|
+  lit[y % 2] += row.to_s(2).count('1')
+  row = (row << 1) ^ (row >> 1)
+end
+raise 'unexpected triangle' unless lit == [729, 1458]
+p [board::Import::SystemImporter::DEFAULT_TOP, lit, lit.sum]
 ```
 
-The partial sums are 87 and 940. Both reductions should produce **1,027**. Single-worker programs use a lock and park the second worker. The [multicore workload](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/utilities/integration/programs.rb) explicitly enables both cores. Hardware strands 0 and 4 run in the fast-boot configuration. Host simulator thread count is an independent setting.
+The completed 256 × 128 triangle contains **2,187 lit cells**. Hardware strands 0 and 4 run in the fast-boot configuration. The number of host simulation threads is a separate setting.
 
 ## Import W1
 
@@ -49,11 +57,11 @@ The fast-boot reset vector reaches DRAM at `$10000`. The guest records big-endia
 
 | Guest address | Meaning |
 | --- | --- |
-| `$1040`, `$1048`, `$1050` | Core 0 identity, partial sum and reduction |
-| `$1060`, `$1068`, `$1070` | Core 1 identity, partial sum and reduction |
-| `$1008` | Final result, stored before completion |
+| `$1040` through `$105F` | Core 0 identity, completed rows, running XOR and verified rows |
+| `$1060` through `$107F` | Core 1 identity, completed rows, running XOR and verified rows |
+| `$1008` | Total verified rows, written by core 0 after both checks |
 | `$1000` | Status. Zero is pending, one is success and all ones is guest failure. |
 
-Require the right identities, both partial sums, peer reads, both reductions and the final status. Also check timeout and unmapped accesses. This run covers two active strands, shared RAM and the Wishbone bridge. Broader claims about operating-system boot or cache coherence need their own workloads. See the [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) for backend selection and the memory protocol.
+The triangle completes on clock 94,039 with 22,859 acknowledged transfers. The cores and bridge run as HDL. The C++ runtime supplies shared RAM and runs in WebAssembly in the browser. This workload checks memory transactions and synchronization. It does not model DDR timing. See the [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) for backend selection and the separate native arithmetic checks.
 
 **Reference** · [Import and regeneration](../reference/import.md) · [Command-line options](../reference/cli.md)
