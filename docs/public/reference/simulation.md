@@ -263,6 +263,11 @@ ensure
 end
 ```
 
+```text
+PC $8002, X $41
+PC $8003, X $42
+```
+
 This shows that the registers agree after each instruction. It doesn't show that the hardware read memory in the right order in between. If that matters, look at the [bus activity](../showcase/building-a-6502.md#jump-through-a-pointer) as well.
 
 <a id="parity-and-performance"></a>

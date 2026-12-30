@@ -112,7 +112,12 @@ board.run_steps(12)
 raise 'RAM' unless [board.read(0x427), board.read(0x428)] == [0xc1, 0xc1]
 screen = board.read_screen
 raise 'layout' unless screen[0][39] == 'A' && screen[8][0] == 'A'
-p board.cpu_state
+state = board.cpu_state
+puts format('PC $%04X, A $%02X', state[:pc], state[:a])
+```
+
+```text
+PC $0808, A $C1
 ```
 
 `run_steps(1)` runs one processor cycle, which is 14 cycles of the main clock. To run a single one, use `run_14m_cycle`.

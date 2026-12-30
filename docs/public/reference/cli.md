@@ -82,6 +82,12 @@ require 'circt/cli'
 end
 ```
 
+```text
+sequential/register_16bit d:16 clk:1 rst:1 en:1
+gates/and_gate_3input a0:1 a1:1
+memory/ram_64k clk:1 we:1 addr:8 din:8
+```
+
 ## Terminal debugger
 
 ```sh

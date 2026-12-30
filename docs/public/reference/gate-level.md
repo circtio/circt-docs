@@ -34,6 +34,10 @@ raise 'lost output' unless copy.outputs.fetch(:'Select.y') == [gate.output]
 p [copy.name, copy.net_count, copy.schedule]
 ```
 
+```text
+["route", 4, [0]]
+```
+
 Every connection between gates is a numbered **net** that carries one bit. `inputs` and `outputs` list the net numbers for each pin, starting with bit 0. Even a one-bit pin has a list.
 
 Names combine the `top:` from the design with the pin, such as `Select.a`. The `name:` you pass is only a label for the netlist.

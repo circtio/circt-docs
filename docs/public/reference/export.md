@@ -55,6 +55,10 @@ raise 'incomplete schedule' unless copy.schedule.sort == (0...copy.gates.size).t
 p [design.top_name, copy.dffs.size, copy.gates.size]
 ```
 
+```text
+["Sample12", 12, 37]
+```
+
 Open `Sample12.v` to see the result. Three things to know about the Verilog:
 
 - A one-bit port has no range, so only `d` and `q` have `[11:0]`.

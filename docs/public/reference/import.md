@@ -71,6 +71,11 @@ abort files.diagnostics.map(&:message).join("\n") unless files.success?
 puts files.files_written
 ```
 
+```text
+reusable
+build/echo/echo.rb
+```
+
 If your source uses include files or macros, pass `include_dirs: ['rtl/include']` and `defines: { 'USE_FIFO' => '1' }`.
 
 ### FIRRTL and CHIRRTL
@@ -259,6 +264,10 @@ raise 'missing top accepted' if report.success?
 raise 'lost library' unless report.modules.map(&:name) == ['Count']
 raise 'unexpected failure' unless report.diagnostics.map(&:op) == ['import.closure']
 report.diagnostics.each { |item| puts item.message }
+```
+
+```text
+Top module 'Missing' not found in CIRCT package
 ```
 
 | Option | What it does | Default |

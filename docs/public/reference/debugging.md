@@ -48,6 +48,27 @@ sim.run(1)
 raise 'failed to advance' unless q.current_value == 4
 ```
 
+```text
+=== Simulation State ===
+Time: 2  Cycle: 2  Paused: true
+
+count:
+  Inputs:
+    clk: 1 (0b1)
+    rst: 0 (0b0)
+    en: 1 (0b1)
+    up: 1 (0b1)
+    load: 0 (0b0)
+    d: 0x00 (0)
+  Outputs:
+    q: 0x03 (3)
+    tc: 0 (0b0)
+    zero: 0 (0b0)
+
+Breakpoints: 1
+  #1: count.q == 3 (enabled, hits: 1)
+```
+
 A breakpoint doesn't stop the simulation by itself. It calls your `on_break` handler, and `pause` is what stops `run`. To continue, the program first finishes the current cycle with `step_half_cycle`, so that the clock is low again. `resume` only allows the simulator to run again and doesn't run anything.
 
 <a id="scheduler-and-signal-lookup"></a>

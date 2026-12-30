@@ -27,6 +27,11 @@ raise 'product' unless mul.outputs.fetch(:product).width == 24
 puts mul.parameter_values.map { |name, value| "#{name} #{value}" }
 ```
 
+```text
+width 12
+product_width 24
+```
+
 | Component | Parameters | Default |
 | --- | --- | --- |
 | Muxes and demuxes | `width:` | 1 |

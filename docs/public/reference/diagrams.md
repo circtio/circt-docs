@@ -90,6 +90,11 @@ File.write('adder-gates.dot', graph.to_dot)
 File.write('adder-graph.json', graph.to_json)
 ```
 
+```text
+["FullAdder\nadder"]
+["OR", "Add.cout"]
+```
+
 | Field | What it contains |
 | --- | --- |
 | `name` | The name of the graph |
@@ -158,6 +163,11 @@ carry = drawing.fetch(:nets).find { |net| net[:name] == 'cout' }
 pins = drawing.fetch(:pins).to_h { |pin| [pin.fetch(:id), pin] }
 p carry.fetch(:live_name)
 p carry.fetch(:endpoint_pin_ids).map { |id| pins.fetch(id).fetch(:symbol_id) }
+```
+
+```text
+"cout"
+["sym:top:io:cout", "sym:top:op:assign:2", "sym:top:self"]
 ```
 
 | Part of a schematic | What it describes |
