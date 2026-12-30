@@ -255,6 +255,11 @@ behavior do
 end
 ```
 
+Labels are compared to the selector as unsigned integer values. For a
+two-bit selector, a label of `4` cannot match any input. A grouped label
+such as `[0, 2]` selects the same expression for either value. The first
+matching label wins. If no label matches, the result comes from `default:`.
+
 ### Literals with Explicit Width
 
 ```ruby
@@ -286,6 +291,11 @@ end
 ```
 
 ### Bit Selection and Slicing
+
+Two dots include both endpoints. Three dots exclude the last endpoint
+in either direction. Both `a[7...4]` and `a[5...8]` select bits 7 through
+5, with bit 7 as the most significant bit. For `a = 0x80`, both return
+`4`. An empty range such as `a[3...3]` raises `ArgumentError`.
 
 ```ruby
 behavior do
