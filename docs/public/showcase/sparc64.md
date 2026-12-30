@@ -30,18 +30,39 @@ p [board::Import::SystemImporter::DEFAULT_TOP, partial, partial.sum]
 
 The partial sums are 87 and 940. Both reductions should produce **1,027**. Single-worker programs use a lock and park the second worker. The [multicore workload](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/utilities/integration/programs.rb) explicitly enables both cores. Hardware strands 0 and 4 run in the fast-boot configuration. Host simulator thread count is an independent setting.
 
-## Import W1
+## Inspect the hardware
 
-Prepare the reference tree and [compiler](../installation/dev-environment.md). The staging logic uses the mixed import path. For the guest checks, install Arcilator, a C++ compiler, `llc`, SPARCV9-capable `llvm-mc`, `ld.lld` and `llvm-objcopy`. Build native engines before comparing native execution. Use a fresh output directory because the importer cleans its destination by default.
+The guest runs on [s1_top](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb), a hierarchy of 490 Ruby classes. [W1](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/Top/w1.rb) uses those same files and adds the Wishbone interconnect, for 493 classes. Edit a CPU component once to change both profiles. The W1 profile exposes device interfaces at the bus boundary. FPGA pins, the physical DDR controller and peripheral implementations remain outside that boundary.
+
+Start with [a scan-disabled register](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb). The `SIZE` parameter sets the port widths. Variants of the same cell inherit its ports and call the same `define_logic` method. Changing the shared body changes every width. Modules with configuration-specific wiring carry a fixed label. Each profile's report records source locations, uninitialized registers and explicit bindings for disabled signals.
+
+## Regenerate the two profiles
+
+Install the [pinned compiler and host](../installation/dev-environment.md) and the system `patch` command. Python and Slang are only required for the Verilog reader. Both profiles use the same pinned RTL and fast-boot settings. The [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) detail the FPGA memory models, disabled scan pins, audited invalid results and write-forwarding patch.
 
 ```sh
-git submodule update --init --recursive -- examples/sparc64/reference
-bundle exec circt examples sparc64 import --out build/w1 --keep-workspace
-bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb
-INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/multicore_spec.rb
+git submodule update --init examples/sparc64/reference
+python3 -m venv .venv
+.venv/bin/python -m pip install pyslang==10.0.0
+export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
+bundle exec ruby packages/circt-workspace/verify_imports.rb s1_top W1
 ```
 
-The [system importer](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-sparc64/lib/circt/examples/sparc64/utilities/import/system_importer.rb) starts from `Top/W1.v`. Override `--reference-root`, `--top-file` and `--top` together when supplying a different tree. Strict mode is enabled by default. The runner specs exercise their own staging and build paths.
+The check compares each complete tree in a temporary directory, including its manifest. To keep another editable copy use `bundle exec circt examples sparc64 import --top W1 --out tmp/w1`.
+
+## Compare program execution
+
+Install the native engines, Verilator, Arcilator, a C++ compiler, `llc`, SPARCV9-capable `llvm-mc`, `ld.lld` and `llvm-objcopy`. The following tests start with the checked-in Ruby files. The independent baseline compiles staged RTL directly in Verilator.
+
+```sh
+bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+  spec/examples/sparc64/integration/{multicore,runtime_parity,w1}_spec.rb
+```
+
+The tests compare the cycle, address, byte enables and data of each acknowledged Wishbone transfer on Rust, Arcilator and Verilator. Besides the dual-core workload, they run Life, a prime sieve and Mandelbrot. Corrupting an input must produce the guest's error status. Holding either core back must prevent completion.
+
+The [W1 test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/integration/w1_spec.rb) also runs the dual-core program through the board interconnect on Arcilator. Only the RAM and boot PROM respond. The resulting transfers must agree with the processor trace, including the cycles in which memory acknowledges each request.
 
 ## Interpret the mailbox
 

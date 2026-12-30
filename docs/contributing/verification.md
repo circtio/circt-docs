@@ -27,13 +27,13 @@ test verifies the digest before executing it.
 
 The workspace tracks the upstream hardware and operating systems separately
 from `packages/`. For a single board, pass only its path after `--`.
-The integration tests use the four reference designs and xv6.
+The integration tests use five reference designs and xv6.
 
 ```bash
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/gameboy/reference \
   examples/ao486/reference examples/sparc64/reference \
-  examples/riscv/software/xv6
+  examples/riscv_mini/reference examples/riscv/software/xv6
 ```
 
 The [Linux build](./boards-risc-v.md#linux-build) also needs
@@ -88,7 +88,7 @@ whole level just to run that example.
 
 Omit the bracketed scope to run a level across the repository. The
 available scopes are `all`, `lib`, `hdl`, `ao486`, `gameboy`, `mos6502`,
-`apple2`, `riscv` and `sparc64`. Each level supports `spec` for a single
+`apple2`, `riscv`, `riscv_mini` and `sparc64`. Each level supports `spec` for a single
 process and `pspec` for parallel workers. Bare `bundle exec rake`,
 `bundle exec rake spec` and `bundle exec rake pspec` default to short.
 The [browser suite](./tools-web.md#browser-tests) uses the same level names.
@@ -202,44 +202,51 @@ each saved state, controller polling and subsequent LCD output. The
 [Chromium benchmark](../public/reference/performance.md#game-boy-presentation-timing) compares
 the shipped backends under the same browser workload.
 
-The AO486 runners import one CPU per process. Verilator compiles
-firtool's output from the normalized core, and Arcilator compiles its
-MLIR. The AO486 Arcilator build uses Clang to optimize the LLVM IR and
-`llc` to generate the object file. Put the `bin` directory installed by
-`deps:circt` first on `PATH` to use the matching LLVM tools. The native
-runner independently raises that MLIR into Ruby,
-regenerates the hierarchy with `fresh: true`, then runs CIRCT
-canonicalization and common subexpression elimination before compilation.
-The DOS tests boot the chip and check keyboard input at the guest prompt.
-The [FreeDOS check](https://github.com/circtio/circt-workspace/blob/main/prd/2026_03_09_ao486_cpu_top_dos_runner_prd.md#repeating-the-long-freedos-check)
+The AO486 and SPARC64 candidates load the checked-in Ruby source. Each
+test compiles fresh FIRRTL and checks the module origins. The independent
+reference builds the original staged Verilog in Verilator. Run the same
+checks from a workspace checkout. The full hardware tests compile large
+circuits and can take considerably longer than the normal suite. To run
+the cold comparisons in GitHub Actions, choose **Test Suite**, then **Run
+workflow**, and enable **Run the cold ao486 and SPARC64 reference comparisons**.
+Pull requests regenerate all editable imports and check both riscv-mini
+configurations even when this longer comparison is off.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pyslang==10.0.0
+export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
+bundle exec ruby packages/circt-workspace/verify_imports.rb
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/import
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+  spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
+```
+
+The verifier regenerates the CPU, two-core bridge and W1
+interconnect in temporary directories and checks all files and metadata.
+The AO486 tests check exact bus outputs after reset, instruction fetches
+and writes. Icarus compares the RAM models and signed products at widths
+other than the defaults. The DOS checks cover boot and keyboard input
+at the guest prompt. The [FreeDOS check](https://github.com/circtio/circt-workspace/blob/main/prd/2026_03_09_ao486_cpu_top_dos_runner_prd.md#repeating-the-long-freedos-check)
 also exercises the boot menu and compares CPU and interrupt traces.
 
-The SPARC64 tests compare each acknowledged Wishbone transaction for
-Mandelbrot, Game of Life and the prime sieve with a staged Verilator run.
-The other paths use staged HDL through Arcilator, the native compiler,
-RHDL-generated MLIR through Arcilator and RHDL-generated Verilog through
-Verilator. Each run must also reach the expected mailbox result without
-unmapped accesses. To check the provenance of the generated inputs alone,
-run the following command.
+The [riscv-mini example](https://github.com/circtio/circt-workspace/tree/main/examples/riscv_mini)
+needs Java 17, Coursier (`cs`) and Maven Central on first use.
+Regenerate both elaborated Chisel configurations and compare each with
+an independently compiled SystemVerilog CPU on all 41 upstream programs.
 
-```bash
-INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/raised_source_spec.rb
+```sh
+bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 ```
 
-This test elaborates an isolated copy of the generated Ruby hierarchy
-and compares it with the actual Arcilator input and the MLIR sent to
-firtool. In the dual-core tests, `:imported_ir_compiler` runs a Rust plan
-compiled from the original CIRCT import. The separate
-`:rhdl_ir_compiler` test copies only the generated Ruby files and
-compiles a fresh projection of the RHDL design. Both runs compare
-every acknowledged Wishbone transfer with staged Verilog on Verilator.
-
-```bash
-INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/multicore_spec.rb
-```
-
-When `:rhdl_mlir` is requested, the runner needs the raised MLIR.
-Reimport the design if the normalized file is missing or aliases the raw input.
+SPARC64 runs Game of Life, Mandelbrot, the prime sieve and a dual-core
+program on the Rust compiler, Arcilator and Verilator. Each acknowledged
+Wishbone transfer must match the baseline, including the cycle, address,
+data and selected byte lanes. The loaders start each program with a clean
+program and stack region while a plain reset preserves memory.
+The W1 integration test inserts the raised arbiter and interconnect
+between the two cores and the RAM and PROM models. It compares the
+resulting transfers against the same independent staged CPU.
 
 The [SPARC64 dual-core guest](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) runs a
 sum of squares on two physical cores. Each core records its hardware

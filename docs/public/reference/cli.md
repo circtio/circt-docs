@@ -23,11 +23,25 @@ Each command accepts `--help`. Board import options have a second level, for exa
 | [`tui`](#terminal-debugger) | Probe a Ruby component in the terminal. |
 | [`diagram`](./diagrams.md#cli-output-and-paths) | Draw a component, hierarchy, instance netlist or synthesized gate graph. Choose a single file or a catalog build. |
 | [`export`](./export.md#single-and-batch-exports) | Emit Verilog or [FIRRTL](./export.md#firrtl-export) for a class, configured instance or library. |
-| [`import`](./export.md#import-modes-and-outputs) | Translate source to MLIR, optionally raise Ruby definitions and inspect the [report](./export.md#import-report). |
+| [`import`](./export.md#import-modes-and-outputs) | Read [source structure](./import.md) into editable Ruby, or lower to MLIR and inspect the [report](./export.md#import-report). |
 | [`gates`](#gate-batches) | Count gates and state elements or serialize the selected gate netlists. |
 | [`examples`](#runner-modes) | Run a system or import its [reference hardware](#reference-imports). |
 | [`disk`](#disk-images) | Extract Apple II sectors, convert a disk image or capture memory after boot. |
 | [`generate`, `clean`, `regenerate`, `hygiene`](#generated-files-and-cleanup) | Manage generated artifacts and check the checkout. |
+
+### Editable source imports
+
+```sh
+bundle exec circt import --mode verilog --source-aware --top Echo \
+  --input Echo.sv --parameter WIDTH=12 --out build/echo
+bundle exec circt import --mode firrtl --top Core \
+  --input Core.fir --out build/core
+```
+
+The first command matches Slang declarations to the CIRCT Moore hierarchy.
+Set `CIRCT_SLANG_PYTHON` to the interpreter containing `pyslang==10.0.0`.
+The second command reads elaborated FIRRTL or CHIRRTL directly from a file.
+See [the import guide](./import.md) for the example inputs and supported constructs.
 
 ## Component references
 
@@ -92,7 +106,7 @@ The syntax is `examples BOARD [options] [program]`. A board can include several 
 | [`gameboy`](#game-boy) | `ir` with `compile` | `ruby`, `verilog`, `circt`. Source flags select the RTL used for the latter two modes. |
 | [`riscv`](#risc-v) | `ir` with `compile` and `--core single` | `ruby`, `verilog`, `circt`. The [runner](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/utilities/runners/headless_runner.rb) warns and runs IR for `netlist`. Verilator and Arcilator force the single-cycle core. |
 | [`ao486`](#ao486) | `ir` with `compile` | `verilog`, `circt`. Use the [import commands](#reference-imports) for regeneration and comparison. |
-| `sparc64` | [Import only](#reference-imports) | Use the [SPARC64 guide](../showcase/sparc64.md) for execution after import. |
+| `sparc64` | [Import](#reference-imports) | See the [SPARC64 guide](../showcase/sparc64.md) for execution directly from the checked-in Ruby. |
 
 `verilog` selects Verilator. `circt` as a **mode** selects Arcilator. Native IR and gate paths default to `compile`. When measuring throughput, distinguish clock cycles from a runner's instruction steps. `--speed` or `-s` sets the amount of work per frame or chunk. `--debug` or `-d` enables the board's debug display.
 
@@ -171,15 +185,15 @@ bundle exec circt examples gameboy import --out build/gameboy \
   --workspace build/gameboy-work --keep-workspace
 ```
 
-**Choose a dedicated output directory.** All three wrappers clean its contents by default. `--no-clean-output` or `--no-clean` disables that preparation, though files of the same name can still be replaced. `--keep-structure` is on by default. `--no-keep-structure` flattens generated paths. `--workspace DIR` sets the intermediate directory and `--keep-workspace` retains it. `--top NAME` selects a module in the source tree.
+**Use a separate output directory for regeneration.** `--workspace DIR` names the intermediate directory and `--keep-workspace` retains staged sources. Verilog source imports for AO486 and SPARC64 require `pyslang==10.0.0` in the interpreter selected by `CIRCT_SLANG_PYTHON`. Running the generated Ruby requires only the [compiler and simulation tools](../installation/dev-environment.md) for your chosen backend.
 
 | Board | Input and output | Options and guardrails |
 | --- | --- | --- |
 | `gameboy` | Requires `--out DIR`. The source top is `gb` in `reference/rtl/gb.v`. | `--reference-root DIR`, `--qip FILE` and `--top-file FILE` override discovery. `--strategy mixed` is the supported strategy. Strict checks default on. `--auto-stub-modules` opts into substitutions for disabled savestate and extra-sprite paths. |
-| `ao486` | Requires `--out DIR`. The default top is `ao486` in `reference/rtl/ao486/ao486.v`. | `--source FILE` replaces the entry point. `--strategy tree` is the default. `--strategy stubbed` selects a top-level baseline. `--fallback` permits a tree failure to fall back to that baseline. Fallback, `--strict` and `--format` default off. `--report FILE` captures the report. |
-| `sparc64` | Defaults to `examples/sparc64/import`. The source top is `W1` in `reference/Top/W1.v`. | `--reference-root DIR` and `--top-file FILE` override the tree and entry point. Strict checks default on. Select `--top sparc` with the corresponding `reference/T1-CPU/rtl/sparc.v` to target one core. |
+| `ao486` | Requires `--out DIR`. Defaults to `ao486` in `reference/rtl/ao486/ao486.v`. | `--source FILE` selects a source path. `--report FILE` copies the report, which is included in the output. The separate `--top system` FPGA project requires explicit `--model NAME=FILE` bindings and remains unverified. |
+| `sparc64` | The default `s1_top` is the two-core processor and bridge. `--top W1` adds the interconnect. Defaults to `examples/sparc64/import/TOP`. Set `--out DIR` for another directory. | `--reference-root DIR` and `--top-file FILE` override inputs. Fast boot is enabled by default. `--no-fast-boot` retains the original reset timing. `--clean` replaces only an earlier import of the same top. The tracked `raised/` trees are protected. |
 
-Use `--strict` or `--no-strict` explicitly in reproducible runs. Record any substitutions. `examples ao486 parity` compares a bounded run under Verilator with the raised hierarchy. `examples ao486 verify` includes the importer, parity and import-path checks.
+`examples ao486 parity` compares the CPU against staged Verilator RTL. `examples ao486 verify` also checks import and regeneration. From a workspace checkout, run `bundle exec ruby packages/circt-workspace/verify_imports.rb` to regenerate AO486 and both SPARC64 profiles in temporary directories and check every file.
 
 ## Disk images
 
