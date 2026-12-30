@@ -63,6 +63,24 @@ Use `?runner=ID` to open a packaged board. The URL selects a built-in runner. An
 | [`riscv`](https://circt.io/simulator/?runner=riscv) | xv6 kernel and filesystem with UART I/O. The kernel and initial PC are at `0x80000000`. | Compiler by default, Interpreter, Arcilator, Verilator |
 | [`riscv_linux`](https://circt.io/simulator/?runner=riscv_linux) | Linux bootstrap, kernel, initramfs and device tree with UART I/O. Initial PC `0x803FF000`. | Compiler by default, Interpreter, Arcilator, Verilator |
 
+The AO486 and SPARC64 WebAssembly models start from the editable Ruby
+in the workspace. The builds run the [54 AO486 modules](https://github.com/circtio/circt-workspace/tree/main/examples/ao486/raised)
+and [490 SPARC64 modules](https://github.com/circtio/circt-workspace/tree/main/examples/sparc64/raised/s1_top)
+through FIRRTL, CIRCT and Verilator. The browser uses the SPARC64 CPU and
+bridge (`s1_top`). The [W1 integration test](../showcase/sparc64.md)
+adds the board interconnect and arbiter.
+
+To check which sources produced a model, open its
+[AO486 build record](https://github.com/circtio/circt-web/blob/main/assets/ao486/provenance.json)
+or [SPARC64 build record](https://github.com/circtio/circt-web/blob/main/assets/sparc64/provenance.json).
+Each records the source digest, module count and the hashes of the FIRRTL,
+MLIR and emitted SystemVerilog. From the matching workspace checkout,
+compare those hashes and the component tree with a fresh Ruby compilation.
+
+```sh
+bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
+```
+
 **Compiler (AOT)** loads a precompiled module for the board. An explicit backend choice can carry over to a new runner if it supports that engine. Check the selected backend after switching. Tracing starts disabled on the supplied presets.
 
 The RISC-V assets live under `assets/fixtures/riscv/software/bin/`. The xv6 preset uses `xv6_kernel.bin` and `xv6_fs.img`. Linux loads `linux_kernel.bin` at `0x80400000`, `linux_initramfs.cpio` at `0x84000000`, `linux_virt.dtb` at `0x87F00000` and `linux_bootstrap.bin` at the initial PC. A preset can remain selectable in a build without the guest images. In **System**, expand **Runner signals and event log** to check for load failures.

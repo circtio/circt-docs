@@ -217,6 +217,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install pyslang==10.0.0
 export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
 bundle exec ruby packages/circt-workspace/verify_imports.rb
+bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
 INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/import
 INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
   spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
@@ -226,14 +227,25 @@ INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao48
 
 The verifier regenerates the CPU, two-core bridge and W1
 interconnect in temporary directories and checks all files and metadata.
+The `--fresh` command compiles the checked-in Ruby in a clean process.
+It matches the FIRRTL, MLIR, SystemVerilog and explorer hierarchy to
+the two web build records. It does not require Emscripten.
+On pushes and cold comparison runs, CI also builds the embedded Ruby
+terminal with Emscripten 4.0.12 and runs the packaged simulator in
+Chromium. It checks vector lengths and derived widths after parameter
+overrides in the terminal, boots DOS and runs the dual-core SPARC64 guest.
+
 For the full W1 inventory and individual Verilator comparisons, run
 `INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit`.
 The per-module tests preserve the original boot sequence. The checked-in
 board uses the fast-boot patches for guest programs.
 
 The AO486 tests check exact bus outputs after reset, instruction fetches
-and writes. Icarus compares the RAM models and signed products at widths
-other than the defaults. The DOS checks cover boot and keyboard input
+and writes. Icarus compares every known output bit, including RAM model
+outputs and signed products at widths other than the defaults. Unknown bits
+are allowed only before the first reset edge, during a measured pipeline
+warmup or on an inactive payload. Those bits must still match the two-state
+reference. Unexpected X values and all high-impedance outputs fail the test. The DOS checks cover boot and keyboard input
 at the guest prompt. The [FreeDOS check](https://github.com/circtio/circt-workspace/blob/main/prd/2026_03_09_ao486_cpu_top_dos_runner_prd.md#repeating-the-long-freedos-check)
 also exercises the boot menu and compares CPU and interrupt traces.
 
