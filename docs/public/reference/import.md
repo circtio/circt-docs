@@ -60,7 +60,38 @@ abort files.diagnostics.map(&:message).join("\n") unless files.success?
 puts files.files_written
 ```
 
-Pass `include_dirs: ['rtl/include']` and `defines: { 'USE_FIFO' => '1' }` for designs with headers or conditional compilation. Confirm the configuration and parameter information in the report before varying a binding. For reusable RTL, check a second width against the original source and run the generated Ruby through fresh elaboration. The execution target uses two-state logic. Review uninitialized values and wait for valid outputs before comparing startup cycles. Source behavior that relies on X or Z needs an explicit design decision.
+Pass `include_dirs: ['rtl/include']` and `defines: { 'USE_FIFO' => '1' }` for designs with headers or conditional compilation.
+
+#### Reusable widths and signedness
+
+Check `report.metadata.dig('modules', 'Echo', 'configuration')` before changing a parameter. A `reusable` class recomputes widths when you instantiate it. A `fixed` class represents the selected elaboration, for example one branch of a conditional `generate`. Import the original source again to change that configuration.
+
+```systemverilog
+module Mix #(parameter WIDTH = 4) (
+  input signed [3:0] a,
+  input [3:0] u,
+  output [WIDTH-1:0] copied, mixed
+);
+  assign copied = a;
+  assign mixed = ~a + u;
+endmodule
+```
+
+With `a = 4'hf` and `u = 1`, the raised `Mix` class at `WIDTH: 9` gives `copied = 9'h1ff` and `mixed = 9'h1f1`. The copy sign-extends −1. In the sum, the unsigned `u` makes `a` zero-extend to nine bits before inversion.
+
+A `$signed` or `$unsigned` cast keeps the width of its argument. For a four-bit `u = 7`, `$signed(u + u)` computes `4'he` first and then sign-extends it to `8'hfe` on an eight-bit output. The count in `a >>> count` keeps its full unsigned value even when it is wider than `a`.
+
+Compare a second width against the original RTL. The [width tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_verilog_spec.rb) recompile with `fresh: true` and check widths up to 65 bits, including expressions with unsized literals such as `a + 1`.
+
+#### Packed selections
+
+For `input [3:0][7:0] lanes` holding `32'h12345678`, `lanes[1]` reads `8'h56` and `lanes[2 -: 2]` reads `16'h3456`. The range counts elements. With an ascending outer range `[0:3]`, index 1 reads `8'h34`.
+
+[Packed reads and writes](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_packed_spec.rb) support variable indices and fixed-length indexed ranges. Use a procedural assignment for a dynamic destination. The importer rejects continuous assignments such as `assign y[idx] = word;` when `idx` varies at runtime. Constant indices outside the declared range also fail.
+
+#### Two-state limits
+
+Wait for valid outputs before comparing uninitialized registers. The importer rejects logic that depends on X or Z, even when constant folding produces a known value. For example, `1'bx === 1'bx` in a selected parameter, generate condition or range bound produces a diagnostic with a source location and no Ruby output. Uninstantiated branches are skipped.
 
 ### FIRRTL and CHIRRTL
 
