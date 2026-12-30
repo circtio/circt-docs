@@ -11,9 +11,11 @@ The [browser simulator](https://circt.io/simulator/) opens on the Apple II in th
 
 Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. Boot can take a few minutes. Look for DDR requests and VGA frames while the screen is blank. The sector count advances when the BIOS reads the floppy. The [board](../showcase/ao486.md#boot-the-board) sends a single Backspace to skip the DOS startup wait. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
 
-Choose **AO486 · Full system** to watch each controller work. In **System**, numbers count events since reset and bars show the last six seconds of running time. Select a block to see what drives its counter. Try **Floppy** and **DMA** during boot, then **PS/2** while typing. Choose **Explore** to see the block in the schematic. **AO486 · CPU only** runs the same DOS image with simulated PC devices and a shorter boot sequence.
+Choose **AO486 · Full system** to watch each controller work. In **System**, numbers count events since reset and bars show the last six seconds of running time. Select a block to see what drives its counter. Try **Floppy** and **DMA** during boot, then **PS/2** while typing. Open the device to inspect its blocks and signals, then choose **Show in schematic** for the wiring. **AO486 · CPU only** runs the same DOS image with simulated PC devices and a shorter boot sequence.
 
-Select a block on the system map to see what it does. **Explore** opens its schematic or highlights its hardware interface. The running display stays visible in an inset. Choose **← System** to return. **Activity** samples changes between batches, so it can miss short pulses. **Share** copies a link that starts a fresh run with the same view and speed. Typed input and memory contents stay in the current tab.
+In **System**, choose any combination of **Diagram**, **Schematic**, **Memory** and **Waveforms**. **Controller**, **Display** and **Sound** have separate switches where the machine supports them. Try the [486 display, diagram and memory](https://circt.io/simulator/?runner=ao486&demo=dos&panels=display,diagram,memory). All panels share one machine. Expanding a panel keeps the same clock position. With the display enabled, opening the diagram or schematic keeps a live display inset. Choose **← System** to return.
+
+**Activity** and compact waveforms sample changes between batches, so they can miss short pulses. Use **Waveforms** and **Trace settings** for a recording. **Share** copies a link that starts a fresh run with the selected panels, view and speed. Source edits, breakpoints, typed input and memory contents stay in this tab.
 
 ## Runner controls and settings
 
@@ -64,9 +66,11 @@ The worker checks breakpoints during execution, so it can stop between screen re
 
 ## Schematic navigation
 
-In **Components**, select a module in the hierarchy to see its signals and available Ruby or Verilog source. In **Schematic**, enter a module or signal name in the search field and select **Find**.
+Start in [Hierarchy on the full 486](https://circt.io/simulator/?runner=ao486&view=hierarchy). Follow **AO486 CPU → Pipeline → Execute → Shift**. Select a parent in the path to go back up. Search the whole model for an instance, module or signal. The **Signals** panel shows sampled values where a binding exists. **Source** opens the selected component's definition or the point where its parent instantiates it. Some components have both a Ruby file and a Verilog or SystemVerilog file. A host device may expose only its hardware interface.
 
-Select a wire or pin to highlight its route and inspect the bus width and current value. Selecting a routed name in **Live Signals** centers its wire. **Center** returns to the selection. **Start trace** enables wire activity during a step or run. **Stop trace** restores static colors.
+Choose **Show in schematic** to see the wires. In **Schematic**, switch **Group outlines** on. Use **System component** and **Microarchitecture** to control the two layers independently. Circuits stay grouped even when the outlines are hidden. Enter a module or signal name and select **Find**.
+
+Select a wire or pin to highlight its route and inspect the bus width and current value. Selecting a routed name in **Live Signals** centers its wire. **Center** returns to the selection. Wire colors follow sampled activity even with recording off. **Start trace** and **Stop trace** control VCD capture.
 
 Double-click a child module or select it and choose **Open module**. Use **Up** to return to the parent and **Top** to return to the root. Drag to pan, use the mouse wheel or pinch to zoom, or move through a large diagram with the overview at the lower right.
 
@@ -100,6 +104,17 @@ bundle exec rake web:start
 ```
 
 Use the URL printed by the server. `WEB_WATCH=0` disables live rebuilding. `SKIP_WEB_BUNDLE=1` serves an existing production bundle. If the worker fails to start, verify the selected runner's plan, model ID, WebAssembly binary and guest assets together. A stale build can pair valid files from different revisions. See [desktop packaging](../tools/desktop.md) for the full verifier and [embedding](../tools/embedding.md) for a single interactive circuit.
+
+## Follow a program and stop at a line
+
+1. Open the [Apple II program editor](https://circt.io/simulator/?runner=apple2&view=editor). The example copies a message to screen memory. Replace `HELLO, CIRCT!` with your own text.
+2. Choose **Build .bin**, then **Load into memory**. This replaces the software on the simulated machine and leaves the clock paused. You can download the source, binary and line map by selecting their filenames.
+3. Click the line number beside `sta $0400,x` or put the caret there and press **F9**. Select **Run**. The clock stops on that instruction. Open **System** and choose **Run** again. Look for the first character on the display and select the breakpoint notice to return to the source.
+4. Clear **Follow source** to read another part of the program while it runs. Re-enable it to scroll to the executing line without moving the caret. **Memory → Follow PC** has its own setting. **Clear stops** removes the program's line breakpoints.
+5. Choose **Next instruction** or press **F10** in the source to see which instruction runs next. Open **Memory**, enable **Source** and compare the lines with their bytes in memory.
+6. Edit the source and build and load again to bind the new line addresses. **Load** in the header restores the preset. The page retains one draft per machine until you reload it.
+
+All ten built-in machines have an assembly example. Generic IR lacks a defined instruction set. These programs run directly on the target hardware. See the [program limits and source maps](../reference/web-simulator.md#machine-programs-and-source-maps) before porting an existing program.
 
 ## Run a Ruby regression in the editor
 

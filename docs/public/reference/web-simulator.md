@@ -123,11 +123,11 @@ In a sampled-pin trace, `#N` is a sample index. The default `1ns` timescale give
 
 ## Schematics and signal identity
 
-Select a module in **Components → Component hierarchy**. The **Signals** table shows live values. Source bundles can include the Ruby definition and generated Verilog. The [schematic bundle](./diagrams.md#interactive-schematic-format) maps each instance path and local net to a runtime `live_name` where possible. On Apple II, the CPU's local `debug_pc` output appears as `cpu__debug_pc` in the flattened signal list. The board exposes `pc_debug` at its boundary.
+**System → Diagram** and **Hierarchy** share the block model. Select a device and follow nested blocks, or search by instance path, signal or module. The **Signals** panel shows sampled values. **Source** can open the definition and the instance in its parent, including Ruby and generated HDL where available. A selected signal takes you to its declaration or assignment. **Show in schematic** opens the corresponding wiring. The [schematic bundle](./diagrams.md#interactive-schematic-format) maps each instance path and local net to a runtime `live_name` where possible. On Apple II, the CPU's local `debug_pc` output appears as `cpu__debug_pc` in the flattened signal list. The board exposes `pc_debug` at its boundary.
 
 In **Schematic**, search for a local signal or module name, or an exact compiled signal name. Repeat a partial search to cycle through matches. Selecting a wire or pin highlights the route. A routed entry in **Live Signals** recenters it. Read the selected width and value, then inspect **Wire & port connections** for source and target pins. A missing runtime binding can leave a visible route without a measured value.
 
-**Fit** shows the complete graph. **Center** returns to the selection. **Reset** in the schematic toolbar restores the initial viewport. The header **Reset** acts on the circuit. Open a child by double-clicking it or selecting **Open module**. **Up** and **Top** return to the parent or root. The [navigation guide](../simulation/browser-simulation.md#schematic-navigation) lists keyboard and touch controls.
+**Group outlines** shows system and microarchitecture boundaries on the canvas and minimap. The two layers have individual switches. Hiding them leaves the circuit positions and routing intact. **Fit** shows the complete graph. **Center** returns to the selection. **Reset** in the schematic toolbar restores the initial viewport. The header **Reset** acts on the circuit. Open a child by double-clicking it or selecting **Open module**. **Up** and **Top** return to the parent or root. The [navigation guide](../simulation/browser-simulation.md#schematic-navigation) lists keyboard and touch controls.
 
 To distinguish the instruction address from an active data transfer, compare these observations from the bundled Apple II program with **Compiler (AOT)**. At both points the next opcode is `AD 62 C0`, a load from `$C062`. The preceding store still owns the bus at the first point.
 
@@ -174,13 +174,36 @@ Open **Terminal** in the header. Enter one command per line. Quote arguments con
 | `io hires on`, `io color on`, `io sound on` | Change Apple II display or audio settings. Also accepts `off` and `toggle`. |
 | `key A`, `key enter`, `key backspace` | Queue one Apple II character or special key. Game Boy accepts button names, for example `key right`. |
 | `terminal uart on` | Send keyboard input to a UART guest. `Ctrl+U` exits passthrough. Other actions are `off`, `toggle` and `status`. |
-| `tab NAME` | Select `io`, `vcd`, `memory`, `components` or `schematic`. The panel ID `editorTab` opens the editor. |
+| `tab NAME` | Select `system`, `hierarchy`, `schematic`, `memory`, `waveforms` or `editor`. Aliases include `io`, `components` and `vcd`. |
 | `config show`, `terminal show` | Open the sidebar or command drawer. Both accept `hide` and `toggle`. `terminal clear` clears the output. |
 | `theme shenzhen`, `theme original` | Select Dark or Light respectively. The browser stores the theme and desktop sidebar preference locally. |
 | `set ID VALUE`, `click ID` | Update a named UI input or trigger a control by element ID. IDs can change between builds. |
 | `mirb`, `mirb CODE`, `irb CODE` | Start an interactive Ruby session or evaluate a one-shot expression. Type `exit` to leave the interactive session. |
 
 For the Apple II transaction above, start with a fresh board and enter `watch add cpu_addr`, `watch add cpu_we` and `bp add pc_debug 0xB7EF`. Enter `trace start`, then `run`. Wait for the pause at cycle 65. Use `step 1` and `trace save` to retain the transition.
+
+## Machine programs and source maps
+
+**Editor → Program** builds a flat image in the browser. Choose **Build .bin** or press Ctrl/⌘+Enter. The built-in assemblers accept a single file and up to 65,536 bytes of output, subject to each machine's memory limits. They cover a subset of the target instruction sets. Includes, macros and an external linker are unavailable. Select the filenames to download the source, binary and JSON line map. See the [assembly syntax](https://github.com/circtio/circt-web/blob/main/app/components/editor/assembler/README.md) and the [Apple II walkthrough](../simulation/browser-simulation.md#follow-a-program-and-stop-at-a-line).
+
+| Machine | Example entry | Output |
+| --- | --- | --- |
+| CPU8 | `$0020` | Text page |
+| MOS 6502 and Apple II | `$0800` | Text page at `$0400` |
+| Game Boy | `$0150` | Cartridge program and LCD |
+| RV32, Linux and five-stage pipeline | `0x80000000` | UART at `0x10000000` |
+| SPARC64 W1 | `0x10000` | Both cores write to the shared framebuffer |
+| AO486 system and CPU | `2000:0100` | VGA text at `B800:0000` |
+
+**Load into memory** starts a fresh, paused machine with the assembled bytes. These are bare-metal programs. The RISC-V images replace the guest OS and the 486 uses a separate real-mode startup without DOS services. The stock demo media stay unchanged.
+
+Each map row records a one-based line, zero-based byte offset, physical address, size and kind. For example, the first 486 instruction is at physical address `0x20100`. A line can emit multiple instructions. Click a line number or use **F9** to stop on an instruction. Data, labels and padding alone cannot trigger a stop. The worker checks instruction addresses within a batch and pauses the whole machine even when another tab is visible. A stop on either W1 core pauses both. Resume with **Run**. Editing disconnects the old mapping until the source and loaded bytes match again.
+
+**Next instruction** or **F10** in the source advances to the next mapped instruction on any core. It pauses after 8,192 clocks if no instruction is reached. A loop or a pseudo-instruction can land on the same line again. The main **Step** button still advances the clock.
+
+**Memory → Source** pairs live bytes with the source that emitted them. Changed bytes are marked. With the stock xv6 image the same control displays the available C source.
+
+**Follow source** scrolls the program to the sampled instruction. This is independent of **Memory → Follow PC**. Program stops and signal breakpoints can both be armed. VCD recording is optional.
 
 ## Editor and Ruby runtime
 
@@ -241,7 +264,7 @@ The [application entry point](https://github.com/circtio/circt-web/blob/main/app
 | Layout worker | The first diagram loads the ELK layout engine. It places symbols and pins and routes connections. A diagram change cancels pending layout. Viewport and activity changes reuse the current geometry. |
 | [Drawing worker](https://github.com/circtio/circt-web/blob/main/app/components/explorer/workers/schematic_render_worker.ts) | Receives a canvas when OffscreenCanvas is supported. Keeps geometry and consumes viewport, palette and activity changes. [The visualizer](https://github.com/circtio/circt-visualizer/blob/main/src/index.ts) shares its render list between WebGL 2 and Canvas 2D. |
 
-A hidden panel can stop rendering while the circuit continues. Reopening **System** requests a fresh screen even while paused. An unchanged paused waveform requires no new draw. **Components** reads live signal values regardless of tracing. The schematic legend distinguishes high or nonzero values, changes and the selected route.
+A hidden panel can stop rendering while the circuit continues. Reopening **System** requests a fresh screen even while paused. An unchanged paused waveform requires no new draw. **Hierarchy** reads live signal values regardless of tracing. The **Sound** panel estimates mono playback from speaker transitions on supported machines. Game Boy shows left and right pin levels without playing audio. The schematic legend distinguishes high or nonzero values, changes and the selected route.
 
 ### Artifact compatibility
 
