@@ -73,9 +73,15 @@ adds the board interconnect and arbiter.
 To check which sources produced a model, open its
 [AO486 build record](https://github.com/circtio/circt-web/blob/main/assets/ao486/provenance.json)
 or [SPARC64 build record](https://github.com/circtio/circt-web/blob/main/assets/sparc64/provenance.json).
-Each records the source digest, module count and the hashes of the FIRRTL,
-MLIR and emitted SystemVerilog. From the matching workspace checkout,
-compare those hashes and the component tree with a fresh Ruby compilation.
+Each record identifies the Ruby sources and module count, the FIRRTL, MLIR
+and emitted SystemVerilog, and the C++ code that connects the CPU pins to
+the browser. A change to that adapter can affect the keyboard or memory
+bus even when the CPU is unchanged.
+
+From the matching workspace checkout, compare the hardware and component
+tree with a fresh Ruby compilation. This also regenerates and checks the
+pin tables and Verilator wrappers. Omit `--fresh` for a tool-free check
+of the source files, build inputs and shipped pins.
 
 ```sh
 bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh

@@ -228,8 +228,10 @@ INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao48
 The verifier regenerates the CPU, two-core bridge and W1
 interconnect in temporary directories and checks all files and metadata.
 The `--fresh` command compiles the checked-in Ruby in a clean process.
-It matches the FIRRTL, MLIR, SystemVerilog and explorer hierarchy to
-the two web build records. It does not require Emscripten.
+It compares the FIRRTL, MLIR, SystemVerilog and explorer hierarchy with
+the two web builds. It also regenerates the pin tables and C++ wrappers,
+then checks the hardware adapters, build scripts and compatibility code
+against each build record. It does not require Emscripten.
 On pushes and cold comparison runs, CI also builds the embedded Ruby
 terminal with Emscripten 4.0.12 and runs the packaged simulator in
 Chromium. It checks vector lengths and derived widths after parameter
