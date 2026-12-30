@@ -60,7 +60,7 @@ bundle exec circt examples sparc-t1 export --out build/t1-export
 
 The generated top exposes eight writeback-valid bits, eight thread identifiers, 48-bit virtual PCs and 40-bit physical PCs. The monitor samples after the delayed local clock edge. It identifies a strand by multiplying the core number by four and adding the local thread number.
 
-To replay Sun's diagnostics, install the [diagnostic toolchain](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md#linux-setup) and select the included Verilator 5.032. Use a fresh output directory for each build.
+To replay Sun's diagnostics, install the [diagnostic toolchain](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md#linux-setup) and [Verilator 5.048](../installation/dev-environment.md#install-verilator-5048). Use a fresh output directory for each build.
 
 ```sh
 bundle exec circt examples sparc-t1 compare --out build/t1-check --jobs 2

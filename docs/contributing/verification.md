@@ -5,7 +5,7 @@ Use [test levels](#test-levels) to choose the narrowest check for a change. See 
 ## Dependencies
 
 Start in the [workspace](../public/installation/getting-started.md#get-the-workspace). The HDL checks use
-Verilator, GHDL, Arcilator, LLVM and a C++ compiler. For SPARC64, put
+[Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048), GHDL, Arcilator, LLVM and a C++ compiler. For SPARC64, put
 `llvm-objcopy`, `ld.lld` and a SPARCV9-capable `llvm-mc` on `PATH`.
 The image builder checks assemblers in path order and skips host-only
 copies such as the one in the Linux CIRCT distribution. Use Rust stable
@@ -15,7 +15,9 @@ Python 3.12 for the reader.
 
 ```bash
 bundle exec rake deps:install
-export PATH="$HOME/.local/bin:$PATH"
+unset VERILATOR_ROOT VERILATOR_BIN
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$HOME/.local/bin:$PATH"
+verilator --version
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 bundle exec rake build:circt_host native:build native:check
 python3 -m venv .venv
@@ -244,8 +246,8 @@ that both AO486 boards use the same CPU. This needs no Emscripten build.
 Start with `bundle exec rake 'spec:short[sparc_t1]'` for import, build
 and trace checks. The Rake scope uses `sparc_t1` and the CLI uses `sparc-t1`.
 For the slow tests on x86-64 Linux, install the [Sun diagnostic tools](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md#linux-setup)
-in a fresh directory. CI selects the private Verilator 5.032 only for T1.
-Ubuntu 24.04's Verilator 5.020 takes much longer to simulate timed reset.
+in a fresh directory. Chip8 uses the same Verilator 5.048 installation as
+the other processors. Keep the compiler and runtime headers on that release.
 
 ```bash
 t1=$(mktemp -d)
@@ -253,8 +255,6 @@ export CIRCT_T1_TOOLS="$t1/tools"
 examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
 (
   set -e
-  unset VERILATOR_ROOT VERILATOR_BIN
-  export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
   verilator --version
   bundle exec ruby exe/rhdl examples sparc-t1 export --out "$t1/export"
   ruby examples/sparc_t1/tools/verify-wrappers "$t1/export/OpenSPARCT1.sv"
@@ -267,8 +267,7 @@ in place of the last RSpec command. The whole-chip comparison is a separate
 command. Run it in the same shell after setup.
 
 ```bash
-env -u VERILATOR_ROOT -u VERILATOR_BIN PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH" \
-  bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$t1/chip8" --jobs 2
+bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$t1/chip8" --jobs 2
 ```
 
 The timed Sun RTL and the Ruby export run `red_pcr_pic:chip8_mini` on
