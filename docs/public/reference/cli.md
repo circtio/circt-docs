@@ -107,6 +107,8 @@ The syntax is `examples BOARD [options] [program]`. A board can include several 
 | [`riscv`](#risc-v) | `ir` with `compile` and `--core single` | `ruby`, `verilog`, `circt`. The [runner](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/utilities/runners/headless_runner.rb) warns and runs IR for `netlist`. Verilator and Arcilator force the single-cycle core. |
 | [`ao486`](#ao486) | `ir` with `compile` | `verilog`, `circt`. Use the [import commands](#reference-imports) for regeneration and comparison. |
 | `sparc64` | [Import](#reference-imports) | See the [SPARC64 guide](../showcase/sparc64.md) for execution directly from the checked-in Ruby. |
+| `sparc-t1` | [Sun chip8](../showcase/open-sparc-t1.md) | Use `verify` for regeneration and `compare --out DIR` for the two Verilator builds and Sun programs. |
+| `riscv-mini` | [Chisel import](../showcase/riscv-mini.md) | Use `check` to regenerate or `verify --suite isa --backend all` to compare both elaborations. |
 
 `verilog` selects Verilator. `circt` as a **mode** selects Arcilator. Native IR and gate paths default to `compile`. When measuring throughput, distinguish clock cycles from a runner's instruction steps. `--speed` or `-s` sets the amount of work per frame or chunk. `--debug` or `-d` enables the board's debug display.
 
@@ -185,7 +187,7 @@ bundle exec circt examples gameboy import --out build/gameboy \
   --workspace build/gameboy-work --keep-workspace
 ```
 
-**Use a separate output directory for regeneration.** `--workspace DIR` names the intermediate directory and `--keep-workspace` retains staged sources. Verilog source imports for AO486 and SPARC64 require `pyslang==10.0.0` in the interpreter selected by `CIRCT_SLANG_PYTHON`. Running the generated Ruby requires only the [compiler and simulation tools](../installation/dev-environment.md) for your chosen backend.
+**Use a separate output directory for regeneration.** `--workspace DIR` names the intermediate directory and `--keep-workspace` retains staged sources. Verilog source imports for AO486, SPARC64 and OpenSPARC T1 require `pyslang==10.0.0` in the interpreter selected by `CIRCT_SLANG_PYTHON`. Running the generated Ruby requires only the [compiler and simulation tools](../installation/dev-environment.md) for your chosen backend.
 
 | Board | Input and output | Options and guardrails |
 | --- | --- | --- |
@@ -193,7 +195,9 @@ bundle exec circt examples gameboy import --out build/gameboy \
 | `ao486` | Requires `--out DIR`. Defaults to `ao486` in `reference/rtl/ao486/ao486.v`. | `--source FILE` selects a source path. `--report FILE` copies the report, which is included in the output. The separate `--top system` FPGA project requires explicit `--model NAME=FILE` bindings and remains unverified. |
 | `sparc64` | The default `s1_top` is the two-core processor and bridge. `--top W1` adds the interconnect. Defaults to `examples/sparc64/import/TOP`. Set `--out DIR` for another directory. | `--reference-root DIR` and `--top-file FILE` override inputs. Fast boot is enabled by default. `--no-fast-boot` retains the original reset timing. `--clean` replaces only an earlier import of the same top. The tracked `raised/` trees are protected. |
 
-`examples ao486 parity` compares the CPU against staged Verilator RTL. `examples ao486 verify` also checks import and regeneration. From a workspace checkout, run `bundle exec ruby packages/circt-workspace/verify_imports.rb` to regenerate AO486 and both SPARC64 profiles in temporary directories and check every file.
+`examples ao486 parity` compares the CPU against staged Verilator RTL. `examples ao486 verify` also checks import and regeneration. From a workspace checkout, run `bundle exec ruby packages/circt-workspace/verify_imports.rb` to regenerate AO486, both SPARC64 profiles and the full OpenSPARC T1 in temporary directories and check every file.
+
+`examples sparc-t1 import --out DIR` creates a separate chip8 tree. Use `examples sparc-t1 export --input DIR --out BUILD` to translate that tree to FIRRTL, HW MLIR and SystemVerilog. The CPU simulations use `build --out DIR` followed by `replay --build DIR --out RUNS`. Add `--diagnostic red_pcr_pic:chip8_mini` for the one-strand counter check or `--diagnostic tso_fs8cvs:chip8` for the 32-strand program. These two run by default. Use `--diagnostic red_tlb:chip8_mini` for a longer test of all 64 entries in both TLBs. For signed integer conversions, pass `--diagnostic fitod_rnd_near:chip8_full --diagnostic fitos_rnd_near:chip8_full`. Both `compare` and `replay` accept multiple targets in order. A clean comparison assembles all selected programs before compiling the chip. Rebuild after changing Ruby.
 
 ## Disk images
 

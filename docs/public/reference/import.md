@@ -64,7 +64,11 @@ Pass `include_dirs: ['rtl/include']` and `defines: { 'USE_FIFO' => '1' }` for de
 
 #### Reusable widths and signedness
 
-Check `report.metadata.dig('modules', 'Echo', 'configuration')` before changing a parameter. A `reusable` class recomputes widths when you instantiate it. A `fixed` class represents the selected elaboration, for example one branch of a conditional `generate`. Import the original source again to change that configuration.
+Check `report.metadata.dig('modules', 'Echo', 'configuration')` before changing a parameter. A `reusable` class recomputes widths when you instantiate it. Its Ruby defaults reproduce the imported instance. For example, the ao486 multiplier uses 33, 33 and 66 bits. The source defaults of 1, 1 and 2 bits remain in `declared_defaults`. Use `SimpleMult.new('product', widtha: 3, widthb: 5, widthp: 8)` to try another configuration. A `fixed` class represents the selected elaboration, for example one branch of a conditional `generate`. Import the original source again to change that configuration.
+
+Choose the width on the Ruby class before compiling it. The emitted FIRRTL, HW MLIR and SystemVerilog represent one elaboration. A parameter annotation in that output records the selected value. Changing it in the exported file alone will leave the elaborated port widths and operations unchanged.
+
+For fixed modules that take parameters, `fixed_reason` reports the first check that prevented the importer from generating a reusable class. Its `code` describes the constraint and `source`, `line` and `column` locate it in the imported file. For example, `bit_select` can identify `data[7]`, which would be invalid if the new width were four. `child_instance` means the importer kept an elaborated child connection. Modules with no parameters have no `fixed_reason`.
 
 ```systemverilog
 module Mix #(parameter WIDTH = 4) (
@@ -81,7 +85,17 @@ With `a = 4'hf` and `u = 1`, the raised `Mix` class at `WIDTH: 9` gives `copied 
 
 A `$signed` or `$unsigned` cast keeps the width of its argument. For a four-bit `u = 7`, `$signed(u + u)` computes `4'he` first and then sign-extends it to `8'hfe` on an eight-bit output. The count in `a >>> count` keeps its full unsigned value even when it is wider than `a`.
 
+The importer follows local aliases such as `typedef logic [WIDTH-1:0] word_t` when a wire or variable uses that width. A `type(expr)` alias that obscures a changing range stays fixed. Packed and narrow typed parameters also stay fixed because Verilog can truncate the override. For example, assigning 9 to a three-bit width parameter selects a one-bit word. Look for `named_type` or `typed_parameter` in the module's `fixed_reason`.
+
+Package constants keep their own values even when a module parameter has the same name. A conditional used as a shift count keeps the wider of its two value operands.
+
 Compare a second width against the original RTL. The [width tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_verilog_spec.rb) recompile with `fresh: true` and check widths up to 65 bits, including expressions with unsized literals such as `a + 1`.
+
+#### Passing a width to a child
+
+For a wrapper that connects entire words, the importer can preserve a direct parameter override. For example, `Leaf #(.N(WIDTH)) u(.d(x), .q(y));` becomes `instance :u, Leaf, N: :WIDTH`. Changing `WIDTH` then resizes both the wrapper and the leaf. The [wrapper tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_wrapper_spec.rb) check named and positional overrides and repeat the comparison with the original SystemVerilog at 1, 5 and 67 bits.
+
+This case requires one untyped width parameter on each side, a reusable leaf, whole words with matching ranges, and scalar controls. A computed override such as `WIDTH + 1`, a partial connection or a conditional instance keeps the wrapper fixed. Its `fixed_reason` entry gives the first constraint and source location.
 
 #### Packed selections
 
@@ -92,6 +106,16 @@ For `input [3:0][7:0] lanes` holding `32'h12345678`, `lanes[1]` reads `8'h56` an
 #### Two-state limits
 
 Wait for valid outputs before comparing uninitialized registers. The importer rejects logic that depends on X or Z, even when constant folding produces a known value. For example, `1'bx === 1'bx` in a selected parameter, generate condition or range bound produces a diagnostic with a source location and no Ruby output. Uninstantiated branches are skipped.
+
+For `casez` and `casex`, fixed-width literal patterns can contain wildcard positions. The importer builds a mask for each arm and preserves priority. A `?` in a pattern can mean “ignore this bit.” A runtime selector, data value or output that depends on unknown or high-impedance behavior is unsupported. An X bit in a `casez` pattern is also an error.
+
+#### Clock phases and memories
+
+Use `always_comb` or `always @*` for combinational logic. An explicit sensitivity list must cover every signal and slice used by the result, including reads through functions and blocking temporaries. For example, `always @(clk) q = d;` samples only when the clock changes. The importer rejects this spelling because turning it into a wire would make `q` track `d` between edges.
+
+Use `always_latch` for an intentional transparent hold. The report lists the signal in `level_sensitive` and `startup_unknown`. Test the transparent phase first and then vary the input with the latch closed. Partial latch writes, latch initializers and incomplete assignments in ordinary combinational blocks are rejected. The FIRRTL validator checks the local feedback and the combinational paths through child ports. A synchronous memory read breaks such a path, while an asynchronous read can carry feedback.
+
+A blocking memory write can supply a later read of the same word in the same process. When two guards match, the later blocking write wins. Nonblocking writes commit at the edge. An explicit zero-filled power-up image is preserved even when the Ruby interpreter would otherwise show the same zeros. See the [eight-core OpenSPARC T1 example](../showcase/open-sparc-t1.md) for a register-window transfer that needs this ordering.
 
 ### FIRRTL and CHIRRTL
 
@@ -118,6 +142,21 @@ abort files.diagnostics.map(&:message).join("\n") unless files.success?
 ```
 
 For the corresponding commands and the JSON report, see [source import options](./export.md#import-modes-and-outputs).
+
+## How much of a design stays parameterized?
+
+The [workspace verifier](https://github.com/circtio/circt-workspace/blob/main/packages/circt-workspace/verify_imports.rb) regenerates the Verilog examples, compares every file and reports the following counts. The first four columns after the project name count generated Ruby classes. One source definition can produce several width specializations. The last column counts parameterized Verilog definitions that yielded at least one reusable class. W1 includes S1, so the rows overlap.
+
+| Project | Reusable widths | Fixed parameters | No parameters | Total classes | Reusable definitions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [ao486](../showcase/ao486.md) | 1 | 8 | 45 | 54 | 1 of 4 |
+| [SPARC64 S1](../showcase/sparc64.md) | 264 | 12 | 214 | 490 | 17 of 26 |
+| [SPARC64 W1](../showcase/sparc64.md) | 264 | 14 | 215 | 493 | 17 of 28 |
+| [OpenSPARC T1](../showcase/open-sparc-t1.md) | 474 | 83 | 812 | 1,369 | 26 of 86 |
+
+All three groups have editable Ruby logic. For example, the ao486 multiplier accepts independent operand and product widths. Its FIFO and RAM models keep the parameters used by the CPU. On T1, the 26 reusable definitions account for 55,787 instances. Child connections that the importer cannot resize safely account for 68 of its 83 fixed classes. The verifier groups the remaining cases by the first limiting construct. Use the reported `fixed_reason` to find the corresponding line in the staged RTL.
+
+[Berkeley riscv-mini](../showcase/riscv-mini.md) starts with Chisel FIRRTL. The area and simple configurations each produce eight fixed classes. Each configuration runs 41 upstream programs against the corresponding Chisel RTL.
 
 ## Inspect a translation unit
 

@@ -6,7 +6,7 @@ tags:
   - sparc64
 ---
 
-The W1 FPGA design uses two physical [OpenSPARC T1](https://www.oracle.com/servers/technologies/opensparc-t1-page.html) cores. The [Ruby implementation](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb) pairs them with a shared floating-point unit and a Wishbone bridge. Sun's original T1 chip used eight cores, a crossbar and a shared L2 cache.
+The W1 FPGA design uses two physical [OpenSPARC T1](https://www.oracle.com/servers/technologies/opensparc-t1-page.html) cores. The [Ruby implementation](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb) pairs them with a shared floating-point unit and a Wishbone bridge. The separate [original T1 project](./open-sparc-t1.md) includes eight cores, the crossbar and a shared L2 cache.
 
 The fast-boot configuration starts thread zero on each core. A bare-metal program gives each core four inputs. It checks that each core can compute a partial sum, read the other core's result and agree on a final answer through shared RAM.
 

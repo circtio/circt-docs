@@ -22,7 +22,7 @@ bank = RegFile.new
 bank.set_input(:io_raddr1, 5)
 bank.set_input(:io_raddr2, 0)
 bank.set_input(:io_wen, 1)
-[[5, 42], [0, 17]].each do |address, value|
+[[5, 42, 42], [0, 17, 42]].each do |address, value, expected_x5|
   bank.set_input(:io_waddr, address)
   bank.set_input(:io_wdata, value)
   [0, 1].each do |level|
@@ -30,12 +30,12 @@ bank.set_input(:io_wen, 1)
     bank.propagate
   end
   pair = [:io_rdata1, :io_rdata2].map { |port| bank.get_output(port) }
-  raise 'unexpected register contents' unless pair == [42, 0]
+  raise 'unexpected register contents' unless pair == [expected_x5, 0]
   p pair
 end
 ```
 
-The first rising edge stores 42. The second attempts to write 17 to register zero. Find `regs_MPORT_en` in the Ruby file. A reduction OR on the write address disables writes to zero. A mux on each read path guarantees that a read from zero returns zero. Change the second write address to 5 to observe a real overwrite.
+The first rising edge stores 42. The second attempts to write 17 to register zero. Find `regs_MPORT_en` in the Ruby file. A reduction OR on the write address disables writes to zero. A mux on each read path guarantees that a read from zero returns zero. Each row specifies the write address, write data and expected value in register 5. Change the second row to `[5, 17, 17]` and rerun the example. The second read now returns `[17, 0]`.
 
 ## Trace the configuration back to Chisel
 

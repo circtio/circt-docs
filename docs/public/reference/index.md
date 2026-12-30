@@ -47,4 +47,4 @@ Use these pages to check a pin, a clock edge, a command option or a compiler bou
 | Game Boy | [SM83, cartridge bus and peripherals](./game-boy.md) | [Tile data to LCD](https://circt.io/blog/series/game-boy/) |
 | RISC-V | [RV32 cores, ISA and platform](./risc-v.md) | [Serial I/O and xv6](https://circt.io/blog/series/risc-v/) |
 
-For imported designs, see [AO486](../showcase/ao486.md), [SPARC64](../showcase/sparc64.md) and [Chisel riscv-mini](../showcase/riscv-mini.md). Each guide identifies the source preparation, top module and checks for that design.
+For imported designs, see [AO486](../showcase/ao486.md), [SPARC64](../showcase/sparc64.md), [OpenSPARC T1](../showcase/open-sparc-t1.md) and [Chisel riscv-mini](../showcase/riscv-mini.md). Each guide identifies the source preparation, top module and checks for that design.
