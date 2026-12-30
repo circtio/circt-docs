@@ -125,7 +125,7 @@ bundle exec circt import --mode firrtl --input Top.fir --out build/compiled --no
 
 The first two commands write Ruby files and a report. The third skips Ruby and writes `build/compiled/Top.core.mlir`. Give each import its own directory so that the results don't mix.
 
-In the report, `source_import.modules` lists the configuration of every module. Before you change a width in the generated Ruby, read about [signed arithmetic](../reference/import.md#reusable-widths-and-signedness) and [selecting parts of a signal](../reference/import.md#packed-selections).
+In the report, `source_import.modules` lists the configuration of every module. Before you change a width in the generated Ruby, read about [signed arithmetic](../reference/import.md#which-parameters-stay-adjustable) and [selecting parts of a signal](../reference/import.md#arrays-of-bits).
 
 <a id="stage-vhdl-and-mixed-sources"></a>
 

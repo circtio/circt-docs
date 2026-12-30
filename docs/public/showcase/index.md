@@ -23,7 +23,7 @@ The [source code](https://github.com/circtio/circt-rb-examples) of these five de
 | [Game Boy](./game-boy-implementation.md) | How bytes become pixels, and how a button wakes the processor | [Changing the palette with the joypad](https://circt.io/blog/series/game-boy/) |
 | [RISC-V](./risc-v-rv32i.md) | Branches, pipelines, virtual memory and booting an operating system | [Serial echo and the xv6 shell](https://circt.io/blog/series/risc-v/) |
 
-You can load a single board with the [Ruby SDK](../installation/ruby-sdk.md#board-packages), or run one in the [browser simulator](../simulation/browser-simulation.md). Clock numbers in these guides belong to the program being shown, so they won't match a different program on the same board.
+You can load a single board with the [Ruby SDK](../installation/ruby-sdk.md#install-the-example-boards), or run one in the [browser simulator](../simulation/browser-simulation.md). Clock numbers in these guides belong to the program being shown, so they won't match a different program on the same board.
 
 <a id="imported-reference-designs"></a>
 

@@ -1,34 +1,53 @@
 ---
-title: "CPU8 instruction set and bus cycles"
+title: "CPU8 reference"
 tags:
   - reference
   - cpu8
   - ruby
 ---
 
-CPU8 is the [accumulator machine](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb) in `circt-cpu8`. Instructions and data share one byte-wide port into a 64 KiB address space. An instruction takes several clocks because fetch, operand reads and stores all compete for that port. See [CPU8 instruction timing](../showcase/8bit-cpu.md) for the first program and the [interactive block diagram](https://circt.io/blog/series/cpu8/) for connections to the implementing Ruby classes.
+CPU8 is a small eight-bit processor that comes with the examples. It has one main register, the **accumulator** (ACC), and one connection to memory for both instructions and data. Because everything shares that connection, an instruction takes several clock cycles.
 
-## Processor interface
+This page lists its pins, instructions and timing. To see it run first, read [CPU8: an 8-bit processor](../showcase/8bit-cpu.md). The [series on CPU8](https://circt.io/blog/series/cpu8/) has an interactive diagram of its parts.
 
-`require 'circt/examples/cpu8'` exposes `CIRCT::Examples::CPU8`. Its `CPU` class describes the hardware. Its `Harness` class connects the memory port to RAM and drives the clock.
+<a id="processor-interface"></a>
+
+## Pins
+
+Load the example with `require 'circt/examples/cpu8'`. In `CIRCT::Examples::CPU8`, the class [`CPU`](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb) is the processor, and `Harness` connects it to memory and runs the clock.
 
 | Pin | Direction and width | Meaning |
 | --- | --- | --- |
-| `clk`, `rst` | In, 1 each | Rising edge and active-high reset |
-| `mem_addr` | Out, 16 | Byte address selected by the controller |
-| `mem_read_en`, `mem_write_en` | Out, 1 each | Valid transfer in the current state |
-| `mem_data_in` | In, 8 | Read data, stable before the rising edge |
-| `mem_data_out` | Out, 8 | Accumulator on a store or return address on a call |
+| `clk`, `rst` | In, 1 each | Clock and reset. Reset is active when 1. |
+| `mem_addr` | Out, 16 | Memory address |
+| `mem_read_en`, `mem_write_en` | Out, 1 each | A read or a write is happening in this cycle |
+| `mem_data_in` | In, 8 | The byte read from memory. It must be ready before the clock rises. |
+| `mem_data_out` | Out, 8 | The byte to write: ACC, or a return address during a call |
 | `pc_out`, `acc_out`, `sp_out` | Out, 16, 8, 8 | Program counter, accumulator and stack pointer |
-| `state_out`, `zero_flag_out`, `halted` | Out, 8, 1, 1 | Control state, stored zero flag and halt indication |
+| `state_out`, `zero_flag_out`, `halted` | Out, 8, 1, 1 | [State](#states), zero flag, and whether the processor has stopped |
 
-The [datapath](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L184-L279) captures the opcode in one register and up to two operand bytes in separate registers. A memory read can fill a data latch or one of two indirect address latches. The ALU combines the data latch with ACC. Loads bypass the ALU. The PC selects the sequential address, a short target, a concatenated target or the return byte.
+After a reset, PC and ACC are 0, SP is `$FF`, the zero flag is clear and the state is `00`. The first clock cycle after that only leaves the reset state.
 
-To drive the pins yourself, assert reset, propagate a low and a high clock, then lower the clock and release reset. The initial control state is `$00`, PC and ACC are zero, SP is `$FF` and the stored zero flag is clear. A subsequent clock enters fetch. At each transfer, sample the request **before** advancing the clock. The [Ruby harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/harness.rb#L393-L433) commits a pending write, drives read data from the selected address, then propagates low and high. Its RAM responds combinationally. There is no wait-state input.
+### Connect your own memory
 
-## Byte encodings
+The harness does this for you. If you drive the pins yourself, do the following in each cycle:
 
-The [decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/instruction_decoder.rb) takes an opcode byte and the stored zero flag. In the table each pair of hex digits represents one byte. `n` is the low nibble of the opcode. `aa` is a separate unsigned address byte and `vv` a literal. `M[x]` denotes a byte at address `x`.
+1. With the clock low, call `propagate` and read `mem_addr` and the two enables.
+2. For a read, set `mem_data_in`. For a write, store `mem_data_out`.
+3. Raise the clock and call `propagate`.
+
+The memory has to answer within the same cycle, because there is no way to make the processor wait.
+
+<a id="byte-encodings"></a>
+
+## Instructions
+
+In this table, two hexadecimal digits are one byte.
+
+- `n` is the second digit of the first byte. It's a number or an address from 0 to 15.
+- `aa` is an address from 0 to 255, and `vv` is a value.
+- `M[x]` is the byte in memory at address `x`.
+- **Z** is the zero flag.
 
 | Bytes | Operation | Result | Clocks |
 | --- | --- | --- | ---: |
@@ -55,52 +74,76 @@ The [decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-
 | `F8 hi lo`, `FA hi lo` | JZ_LONG, JNZ_LONG | Conditional jump to 256 × hi + lo | 5 |
 | `F9 hi lo` | JMP_LONG | PC ← 256 × hi + lo | 5 |
 
-Clock counts run from fetch to the next fetch or halt. Add one clock to leave reset on the first instruction. The counts assume a valid stack operation. Both outcomes of a conditional jump cost the same number of clocks.
+Clock cycles are counted from reading one instruction to reading the next. Add one for the first instruction after a reset. A conditional jump takes the same time whether or not it jumps.
 
-A result written to ACC replaces Z with the zero test of that byte. CMP uses the [ALU subtraction path](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb) without enabling ACC. Arithmetic wraps modulo 256. Division by zero selects a zero result. The CPU stores only Z, so software cannot branch on the ALU carry, signed overflow or divide-by-zero output. Stores and jumps preserve Z.
+### The zero flag
 
-### Address formation
+An instruction that changes ACC also sets Z if the result is 0, and clears it otherwise. CMP sets Z without changing ACC. Stores and jumps leave Z alone.
 
-- A short branch uses an **absolute** low address. `8A` taken at `$4020` goes to `$000A`. The same branch with Z clear continues at `$4021`. Address arithmetic wraps at 16 bits.
-- The first byte fetched after a long jump opcode is the **high** byte, even though the datapath names that register `operand_lo`. The [address selector](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L291-L357) concatenates it with the next byte in fetch order.
-- The two bytes after `10` or `20` are **addresses of pointer bytes**. With `M[$0E] = $08` and `M[$0F] = $10`, `20 0E 0F` stores to `$0810`. The two pointer cells may be anywhere in page zero and need not be adjacent.
-- CALL writes the low eight bits of PC plus instruction length to `M[SP]` and then decrements SP. RET reads `M[SP+1]`, increments SP and zero-extends the byte to the PC width. A call at `$0320` therefore returns to page zero. The [stack pointer](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/sequential/stack_pointer.rb) reports empty at `$FF` and full at `$00`. An empty return or a call on a full stack halts the core.
+Arithmetic wraps around at 256, and dividing by zero gives 0. Z is the only flag, so a program can't test for a carry or an overflow.
 
-## Control signals and state codes
+<a id="address-formation"></a>
 
-`instr_length` and `pc_src` each use two bits. Source 0 adds the instruction length, 1 selects the short operand and 2 selects the long address. `branch`, `jump`, `call`, `ret` and `halt` classify the transfer. `alu_op` selects the four-bit ALU function. `is_lda` enables the load bypass and `alu_src` selects the immediate for LDI. `reg_write` requests an ACC write. `mem_read` and `mem_write` describe the operation, while the externally visible enables describe **one bus cycle**. The flags `lda_indirect` and `sta_indirect` insert pointer reads.
+### Addresses that can surprise you
 
-| `state_out` | Bus or register action |
+- **Short jumps go to an address, not a distance.** `8A` always jumps to `$000A`, even from `$4020`. Only the first 16 bytes can be reached this way. Use the long jumps for everything else.
+- **Long jumps store the high byte first**, unlike the 6502.
+- **Indirect loads and stores use the addresses of two pointer bytes.** If `M[$0E]` is `$08` and `M[$0F]` is `$10`, then `20 0E 0F` stores to `$0810`. The two bytes don't have to be next to each other.
+- **A call saves only the low byte of the return address.** Calling from `$0320` therefore returns to somewhere below `$0100`. Use CALL and RET only in the first 256 bytes.
+- **The stack is empty at `$FF` and full at `$00`.** Returning with an empty stack or calling with a full one stops the processor.
+
+<a id="control-signals-and-state-codes"></a>
+
+## States
+
+`state_out` shows what the processor is doing in the current cycle.
+
+| `state_out` | What happens |
 | --- | --- |
-| `00` | RESET advances to FETCH |
-| `01` | FETCH reads the opcode at PC |
-| `02` | DECODE selects the path, checks halt and stack conditions |
-| `03`, `04` | FETCH_OP1 and FETCH_OP2 read PC + 1 and PC + 2 |
-| `05` | READ_MEM latches data from the zero-extended operand address |
-| `06` | EXECUTE performs enabled register and flag writes or resolves the transfer |
-| `07` | WRITE_MEM commits a short or direct store |
-| `08`, `09` | CALL_PUSH writes the return address or RET_POP latches the saved byte |
-| `0A`, `0B` | READ_PTR_HI and READ_PTR_LO read the two pointer cells |
-| `0C`, `0D` | WRITE_INDIRECT stores ACC or READ_INDIRECT latches data |
-| `FF` | HALT holds until reset |
+| `00` | Leaves the reset state |
+| `01` | Reads the first byte of an instruction |
+| `02` | Decides what to do, and checks for a halt or a stack problem |
+| `03`, `04` | Reads the second and third bytes |
+| `05` | Reads a value from memory |
+| `06` | Calculates, and writes ACC and Z, or jumps |
+| `07` | Writes to memory |
+| `08`, `09` | Saves or restores a return address |
+| `0A`, `0B` | Reads the two pointer bytes |
+| `0C`, `0D` | Writes or reads through the pointer |
+| `FF` | Stopped, until the next reset |
 
-The [controller](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb#L133-L205) returns from either store directly to FETCH. An ordinary sequential instruction can advance PC as early as DECODE or its last operand fetch. A change in PC alone does not prove a store has reached memory. Check `mem_write_en` and the address in the same sample, then check memory after the edge.
+After a store, the processor goes straight to the next instruction. PC may already have moved on before the store has reached memory, so to check a store, look at `mem_write_en` and `mem_addr`, and read the memory after the clock edge.
 
-## Program loading and stepping
+If you're reading the source code, these signals connect the [decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/instruction_decoder.rb) with the [controller](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb#L133-L205) and the [rest of the processor](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/cpu.rb#L184-L279).
 
-Run each Ruby block from an [initialized workspace](../installation/getting-started.md) using `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb`. Each block is independent.
-
-| Ruby harness operation | Behavior |
+| Signal | What it chooses |
 | --- | --- |
-| `load_program(bytes, address)` | Copy into zero-initialized RAM, wrapping addresses at 64 KiB. Set `pc=` separately. |
-| `memory.read(address)`, `memory.write(address, value)` | Inspect or set a byte. `read_memory` and `write_memory` are harness shortcuts. |
-| `reset` | Reset CPU, halt state and count. RAM survives. |
-| `clock_cycle` | Advance the bus one clock. This low-level method leaves `cycle_count` unchanged. |
-| `step` | Starting at reset or fetch, complete one instruction and count the clocks. |
-| `run(limit)` | Run for at most that many clocks and return the number consumed. Check `halted` separately. |
-| `pc`, `sp`, `acc`, `zero_flag`, `state` | Sample architectural state. `cpu.get_output(:mem_addr)` accesses an individual output. |
+| `alu_op`, `alu_src` | The operation, and whether it uses a value from the instruction |
+| `is_lda` | A load, which goes to ACC without passing through the ALU |
+| `reg_write` | Whether ACC changes |
+| `mem_read`, `mem_write` | Whether the instruction uses memory at some point |
+| `lda_indirect`, `sta_indirect` | Whether pointer bytes have to be read first |
+| `instr_length` | The number of bytes |
+| `pc_src` | The next address: 0 for the following instruction, 1 for a short jump, 2 for a long one |
+| `branch`, `jump`, `call`, `ret`, `halt` | The kind of jump |
 
-This test records both the pushed address and the state after the return. The subroutine adds ten to the initial five.
+<a id="program-loading-and-stepping"></a>
+
+## Run a program from Ruby
+
+[Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code on this page.
+
+| Harness method | What it does |
+| --- | --- |
+| `load_program(bytes, address)` | Copies a program into memory. It doesn't set the starting address, so use `pc=` if that isn't 0. |
+| `read_memory(address)`, `write_memory(address, value)` | Reads or changes a byte. `memory.read` and `memory.write` do the same. |
+| `reset` | Resets the processor and the cycle count. Memory keeps its contents. |
+| `step` | Runs one instruction |
+| `run(limit)` | Runs until the program stops, or for at most `limit` cycles. Returns the number of cycles. Check `halted` to see which it was. |
+| `clock_cycle` | Runs one clock cycle. It isn't included in `cycle_count`. |
+| `pc`, `sp`, `acc`, `zero_flag`, `state` | The current values. For any other pin, use `cpu.get_output(:mem_addr)`. |
+
+This program loads 5, calls a subroutine that adds 10 and stops. The test checks the saved return address and the final result.
 
 ```ruby
 require 'circt/examples/cpu8'
@@ -116,13 +159,26 @@ raise 'halt' unless board.run(2) == 2 && board.halted
 puts board.cycle_count
 ```
 
-The result is 19 clocks, including reset exit. For a [native run](../installation/dev-environment.md#add-native-simulation), use `CIRCT::Examples::CPU8::FastHarness.new(nil, sim: :compile)`, load through `memory.load` and use `run` or `run_cycles`. The [ArcToGPU parity test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/8bit/hdl/cpu/arcilator_gpu_parity_spec.rb) documents the optional GPU runner and host prerequisites. There is no CPU8 CLI subcommand.
+It prints the number of cycles, including the one after the reset:
 
-## Assembler and loops
+```text
+19
+```
 
-The [workspace assembler](https://github.com/circtio/circt-workspace/blob/main/spec/support/cpu_assembler.rb) resolves a label to a byte offset plus the base passed to `Assembler.build`. The base affects encoding. Load the emitted array at the same address. The assembler always emits two bytes for CALL. For LDA and STA, integers 2 through 15 select the compact encoding. An array `[high_cell, low_cell]` requests indirect addressing. Use long jump mnemonics for targets outside the first 16 bytes. The hardware has no extended address byte for ADD, SUB or the other nibble-only operations.
+For a much faster run, use the [native compiler](../installation/dev-environment.md#build-the-native-simulation-engines) with `CIRCT::Examples::CPU8::FastHarness.new(nil, sim: :compile)`. Load programs with `memory.load` and run them with `run` or `run_cycles`. An [experimental version](https://github.com/circtio/circt-workspace/blob/main/spec/examples/8bit/hdl/cpu/arcilator_gpu_parity_spec.rb) runs on a GPU. There is no `circt examples` command for CPU8.
 
-Here a countdown multiplies an eight-bit product by each successive value of N. Code starts at `$0300`, so both jumps need a full address. The loop multiplies before it decrements, with a separate zero check to handle 0! correctly.
+<a id="assembler-and-loops"></a>
+
+## Write programs with the assembler
+
+The workspace includes an [assembler](https://github.com/circtio/circt-workspace/blob/main/spec/support/cpu_assembler.rb), so that you can use instruction names and labels. Keep these points in mind:
+
+- Pass the address where the program will be loaded to `Assembler.build`, and load it at that same address. Otherwise the jumps are wrong.
+- Use the names ending in `_LONG` to jump anywhere beyond the first 16 bytes.
+- For an indirect LDA or STA, pass the addresses of both pointer bytes as `[high, low]`.
+- ADD, SUB and the other short instructions can only reach the first 16 bytes of memory.
+
+This program calculates the factorial of the number at address 14 and leaves the result at 15. It checks for zero before multiplying, so that 0! correctly gives 1.
 
 ```ruby
 require 'circt/examples/cpu8'
@@ -149,22 +205,31 @@ end
   board.memory.load([1, n, 1], 13)
   board.run(500)
   raise "factorial #{n}" unless board.halted && board.read_memory(15) == expected
+  puts "#{n}! = #{board.read_memory(15)}"
 end
 ```
 
-Six factorial is 720. The stored result is 208, the low byte. For direct addition and explicit wraparound, use the [six-instruction trace](../showcase/8bit-cpu.md#run-the-cpu8-harness-in-ruby).
+```text
+0! = 1
+5! = 120
+6! = 208
+```
 
-## Memory and display conventions
+6! is really 720, which doesn't fit in a byte. The lowest eight bits are 208.
 
-The harness provides one flat memory. The [browser runner](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/config.json) assigns roles to parts of it.
+<a id="memory-and-display-conventions"></a>
 
-| Byte addresses | Use |
+## Memory layout
+
+All 64 KiB of memory are the same to the processor. The [browser version](https://circt.io/simulator/?runner=cpu) uses some addresses for its keyboard and screen.
+
+| Addresses | Use |
 | --- | --- |
-| `$0000–$000F` | Nibble-addressable scratch cells and short jump targets |
-| `$0000–$00FF` | Direct data, pointers and the downward-growing return stack |
-| `$00FE–$00FF` | Browser keyboard data and strobe. These alias the first two stack locations. |
-| `$0800–$0F7F` | 80 × 24 text display, linear rows of 80 bytes |
+| `$0000–$000F` | The only bytes that short instructions can reach |
+| `$0000–$00FF` | Direct addresses, pointers and the stack, which grows down from `$00FF` |
+| `$00FE–$00FF` | Keyboard in the browser. The stack uses the same two bytes, so a program can't use both. |
+| `$0800–$0F7F` | Text screen in the browser, with 24 rows of 80 characters |
 
-For row `r` and column `c` starting at zero, store at `$0800 + 80 × r + c`. The renderer displays ASCII 32 through 126. The [X program](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/asm/print_x_row10_col10.asm) puts `$58` at `$0B2A`. A calculation done entirely in ACC loses high bits of the row offset starting at row 4. Compute the address as two bytes. The [display chapter](https://circt.io/blog/cpu8-display/#machine) probes both pointer reads and the resulting write.
+To show a character, store its ASCII code (32 to 126) at `$0800 + 80 × row + column`, where both count from 0. From row 4 on, `80 × row` no longer fits in a byte, so calculate the address in two parts. The [display article](https://circt.io/blog/cpu8-display/#machine) shows how, and there is a [short example](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/asm/print_x_row10_col10.asm).
 
-The [browser CPU8 runner](https://circt.io/simulator/?runner=cpu) loads the Conway program at zero and starts at `$0020`. Load address and entry point are independent. See the [software catalog](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/programs.json) for other images and the [instruction tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/8bit/hdl/cpu/hdl_cpu_instructions_spec.rb) for core behavior.
+In the browser, the program Conway's Game of Life is loaded at address 0 and starts at `$0020`. The [catalog](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/programs.json) lists the other programs, and the [tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/8bit/hdl/cpu/hdl_cpu_instructions_spec.rb) check every instruction.

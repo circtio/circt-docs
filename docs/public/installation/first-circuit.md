@@ -87,7 +87,7 @@ The last two rows are the interesting ones. In row three, `d` changes to `0xFF` 
 
 This simulator uses the register from the component library. Turn writes off, change `d` and step the clock, and the output keeps its previous value. Turn writes on and step again to load `d`.
 
-<div data-lab="register"></div>
+<div data-lab="register"><a hidden href="https://circt.io/embed/v1/index.html?demo=register&view=inspect">Open this circuit on circt.io</a></div>
 
 The library register differs from yours in one way. Its reset takes effect immediately, while `ByteRegister` waits for the next clock edge. [Registers, counters and clock edges](../components/sequential-logic.md) shows how to test the difference.
 
@@ -95,7 +95,7 @@ The library register differs from yours in one way. Its reset takes effect immed
 
 ## Export the register as Verilog
 
-This step is optional. [Install the compiler](./dev-environment.md#install-the-pinned-compiler), save `byte_register.rb` at the workspace root and print its Verilog.
+This step is optional. [Install the compiler](./dev-environment.md#install-the-compiler), save `byte_register.rb` at the workspace root and print its Verilog.
 
 ```sh
 bundle exec ruby -r./byte_register -e 'puts ByteRegister.to_verilog(top_name: "ByteRegister")'

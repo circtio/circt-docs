@@ -22,7 +22,7 @@ Compiling a design can produce several kinds of file. This page explains which o
 
 ## Build and save a model
 
-This program builds a model of a five-bit inverter in `build/models` and writes its location to `invert.path`. [Build the native interpreter](../installation/dev-environment.md#add-native-simulation) first, then save it as `build_model.rb` and run `bundle exec ruby build_model.rb`.
+This program builds a model of a five-bit inverter in `build/models` and writes its location to `invert.path`. [Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) first, then save it as `build_model.rb` and run `bundle exec ruby build_model.rb`.
 
 <!-- test:native -->
 ```ruby

@@ -1,11 +1,13 @@
 ---
-title: "CLI options and board runners"
+title: "Command-line reference"
 tags:
   - reference
   - cli
 ---
 
-Use the `circt` executable from the [Ruby SDK](../installation/ruby-sdk.md) for component inspection. Use `bundle exec circt` in the [development workspace](../installation/dev-environment.md) for the board scripts, guest images and import tools. A bundle selects the SDK versions from the workspace.
+This page lists every `circt` command and its options. For the common ones with examples, see the [Command-line guide](../tools/cli.md).
+
+Run the commands with `bundle exec circt` in the [workspace](../installation/dev-environment.md), which includes the example systems, their software and the import tools. If you installed only the [Ruby SDK](../installation/ruby-sdk.md), use plain `circt`. You can then look at components, but most of the rest isn't available.
 
 ```sh
 bundle exec circt --version
@@ -14,22 +16,26 @@ bundle exec circt tui --list
 bundle exec circt examples riscv --help
 ```
 
-Each command accepts `--help`. Board import options have a second level, for example `bundle exec circt examples gameboy import --help`. The [CLI guide](../tools/cli.md) gives short invocations. The rest of this page uses command names relative to `bundle exec circt`.
+Every command accepts `--help`, including the ones inside others, such as `bundle exec circt examples gameboy import --help`. From here on, this page leaves out `bundle exec circt` when it mentions a command in the text.
 
-## Command index
+<a id="command-index"></a>
 
-| Command | Inputs and results |
+## Commands
+
+| Command | What it does |
 | --- | --- |
-| [`tui`](#terminal-debugger) | Probe a Ruby component in the terminal. |
-| [`diagram`](./diagrams.md#cli-output-and-paths) | Draw a component, hierarchy, instance netlist or synthesized gate graph. Choose a single file or a catalog build. |
-| [`export`](./export.md#single-and-batch-exports) | Emit Verilog or [FIRRTL](./export.md#firrtl-export) for a class, configured instance or library. |
-| [`import`](./export.md#import-modes-and-outputs) | Read [source structure](./import.md) into editable Ruby, or lower to MLIR and inspect the [report](./export.md#import-report). |
-| [`gates`](#gate-batches) | Count gates and state elements or serialize the selected gate netlists. |
-| [`examples`](#runner-modes) | Run a system or import its [reference hardware](#reference-imports). |
-| [`disk`](#disk-images) | Extract Apple II sectors, convert a disk image or capture memory after boot. |
-| [`generate`, `clean`, `regenerate`, `hygiene`](#generated-files-and-cleanup) | Manage generated artifacts and check the checkout. |
+| [`tui`](#terminal-debugger) | Shows a component in the terminal debugger |
+| [`diagram`](./diagrams.md#draw-from-the-command-line) | Draws a component |
+| [`export`](./export.md#export-from-the-command-line) | Converts components to Verilog or FIRRTL |
+| [`import`](./export.md#import-from-the-command-line) | Converts Verilog, VHDL, FIRRTL or MLIR to Ruby |
+| [`gates`](#count-or-save-gates) | Counts the gates in the library components, or saves them as netlists |
+| [`examples`](#run-an-example-system) | Runs an example system, or [imports its original hardware](#import-an-examples-original-hardware) |
+| [`disk`](#disk-images) | Works with Apple II disk images |
+| [`generate`, `clean`, `regenerate`, `hygiene`](#generated-files-and-cleanup) | Create, delete and check generated files |
 
-### Editable source imports
+<a id="editable-source-imports"></a>
+
+### Import source code as Ruby
 
 ```sh
 bundle exec circt import --mode verilog --source-aware --top Echo \
@@ -38,16 +44,18 @@ bundle exec circt import --mode firrtl --top Core \
   --input Core.fir --out build/core
 ```
 
-The first command matches Slang declarations to the CIRCT Moore hierarchy.
-Set `CIRCT_SLANG_PYTHON` to the interpreter containing `pyslang==10.0.0`.
-The second command reads elaborated FIRRTL or CHIRRTL directly from a file.
-See [the import guide](./import.md) for the example inputs and supported constructs.
+The first command reads SystemVerilog and keeps the parameter `WIDTH` adjustable where it can. It needs the Python package `pyslang==10.0.0`, and `CIRCT_SLANG_PYTHON` must name the Python that has it. The second reads FIRRTL. [Importing HDL as Ruby](./import.md) has the example files, the setup and the supported features.
 
-## Component references
+<a id="component-references"></a>
 
-A path such as `arithmetic/alu_16bit` calls a configured factory. A class such as `CIRCT::HDL::ALU` uses the class defaults. This distinction matters when comparing widths. The same class can appear more than once in the catalog. For example, `sequential/register_8bit` and `sequential/register_16bit` bind the width to 8 and 16 respectively.
+## Component names
 
-Join a category and a name with `/`. This table covers the factories in `tui --list` with the CPU8 example installed. Check the [component interfaces](./components.md) for ports and the [factory definitions](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/config.rb) for parameter bindings. The diagram batch and gate synthesis have their own subsets.
+Commands that work on a component accept either of these:
+
+- **A path** such as `arithmetic/alu_16bit`, made of a category and a name from the table below. Paths come with a size. `sequential/register_8bit` and `sequential/register_16bit` are the same class with different widths.
+- **A Ruby class** such as `CIRCT::HDL::ALU`, which uses the default sizes.
+
+The table lists everything that `tui --list` shows when the CPU8 example is installed. The [source code](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/config.rb) defines the size of each.
 
 | Category | Names |
 | --- | --- |
@@ -56,9 +64,12 @@ Join a category and a name with `/`. This table covers the factories in `tui --l
 | `arithmetic` | `addsub`, `alu_16bit`, `alu_8bit`, `comparator`, `divider`, `full_adder`, `half_adder`, `incdec`, `multiplier`, `ripple_carry_adder`, `subtractor` |
 | `combinational` | `barrel_shifter`, `bit_reverse`, `decoder_2to4`, `decoder_3to8`, `demux2`, `demux4`, `encoder_4to2`, `encoder_8to3`, `lzcount`, `mux2`, `mux4`, `mux8`, `popcount`, `sign_extend`, `zero_detect`, `zero_extend` |
 | `memory` | `dual_port_ram`, `fifo`, `ram`, `ram_64k`, `register_file`, `rom`, `stack` |
-| `cpu` | `accumulator`, `cpu`, `instruction_decoder`. Requires `circt-cpu8`. Use the [CPU8 harness](./cpu8.md) to run a program. |
+| `cpu` | `accumulator`, `cpu`, `instruction_decoder`. These need the `circt-cpu8` gem. To run a program, use the [CPU8 harness](./cpu8.md). |
 
-Verify the constructed interface before choosing stimulus. In the current catalog, the factory named `gates/and_gate_3input` still exposes only `a0` and `a1`, and `memory/ram_64k` still exposes an eight-bit `addr`. The library fixes these pins in its declarations. See [scalar gates](./components.md#scalar-gates) and [parameter handling](./components.md#parameters-and-fixed-widths) for alternatives.
+> [!WARNING]
+> Two names are misleading. `gates/and_gate_3input` has only two inputs, and `memory/ram_64k` stores only 256 bytes. For more inputs or memory, see [Single-bit gates](./components.md#single-bit-gates) and [Parameters and fixed widths](./components.md#parameters-and-fixed-widths).
+
+This program prints the real width of each input.
 
 <!-- test:compiled -->
 ```ruby
@@ -66,7 +77,8 @@ require 'circt/cli'
 
 %w[sequential/register_16bit gates/and_gate_3input memory/ram_64k].each do |path|
   component = CIRCT::CLI::Config.create_component(path)
-  p [path, component.inputs.transform_values(&:width)]
+  widths = component.inputs.map { |name, wire| "#{name}:#{wire.width}" }
+  puts "#{path} #{widths.join(' ')}"
 end
 ```
 
@@ -76,68 +88,94 @@ end
 bundle exec circt tui sequential/counter --signals clk,rst,en,up,load,d,q
 ```
 
-`--list` prints installed factories and exits. Without it, supply one component. `--signals all` is the default. Use `inputs`, `outputs` or comma-separated local port names. The launcher silently skips unknown names. Use `q` in the selector even when the panel displays `counter.q`.
+This opens a component in the [terminal debugger](./debugging.md#terminal-controls), which has a page of its own for keys and commands. Opened this way, it shows the signals but doesn't run a clock.
 
-The parser accepts `--format auto`, `binary`, `hex`, `decimal` or `signed`. The current [launcher](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/tui_task.rb) passes only the signal selection to the display. Supplying a format has no display effect here.
-
-The standalone launcher attaches wire probes. Named commands and scheduled stimulus require a component registered with the debug simulator. See [terminal controls](./debugging.md#terminal-controls) for the interactive keys, command syntax, breakpoint behavior and a registered circuit.
-
-## Gate batches
-
-The gate batch lowers the configured synthesis catalog. Use [single-design lowering](./export.md#gate-netlist-export) when you need a specific top or output path.
-
-| Invocation | Effect |
+| Option | What it does |
 | --- | --- |
-| `gates` or `gates --export` | Write `export/gates/<category>/<name>.json` and a text summary beside it. Includes CPU and decoder entries when available. |
-| `gates --stats` | Print per-component gate, DFF and net counts ordered by descending gate count. Totals include the gates and DFFs of successful lowerings. |
-| `gates --simcpu` | Write four JSON files under `export/gates/cpu/`. `pc` is a 16-bit program counter, `acc` an 8-bit register, `alu` an 8-bit ALU and `decoder` the CPU8 instruction decoder. |
-| `gates --clean` | Remove the complete `export/gates/` tree. |
+| `--list` | Lists the components you can open, then exits |
+| `--signals` | Chooses the signals to show: `all` (the default), `inputs`, `outputs` or a list of names separated by commas. Write `q` and not `counter.q`. |
+| `--format` | Accepts `auto`, `binary`, `hex`, `decimal` or `signed`, but currently has no effect |
 
-Options select a single action in priority order, starting with cleanup, then statistics, then the CPU subset, then the full batch. Inspect `ERROR` lines and the exported count. The task catches individual lowering failures and can exit successfully after reporting errors. [Gate evaluation](./gate-level.md) requires the selected native runtime. File generation requires the compiler.
+> [!NOTE]
+> A misspelled name in `--signals` is skipped without a message.
 
-## Runner modes
+<a id="gate-batches"></a>
 
-The syntax is `examples BOARD [options] [program]`. A board can include several simulation models. `--mode` or `-m` selects the model. `--sim` selects an engine where the model supports it. CLI spellings `interpret`, `jit` and `compile` correspond to Ruby backend symbols `:interpreter`, `:jit` and `:compiler`. See [execution backends](./performance.md#execution-backends) for startup and measurement costs.
+## Count or save gates
 
-| Board | Default | Additional paths and restrictions |
+`gates` converts a [fixed list of library components](./gate-level.md#gate-counts-for-the-library) to gates. To convert a design of your own, see [Create a netlist](./export.md#create-a-netlist). Both need the compiler.
+
+| Command | What it does |
+| --- | --- |
+| `gates` or `gates --export` | Writes a netlist and a text summary for each component to `export/gates/<category>/` |
+| `gates --stats` | Prints the number of gates, flip-flops and connections in each, with the largest first |
+| `gates --simcpu` | Writes the four main parts of an eight-bit processor to `export/gates/cpu/`: program counter, accumulator, ALU and decoder |
+| `gates --clean` | Deletes `export/gates/` completely |
+
+Give only one of these options at a time.
+
+> [!WARNING]
+> This command can report success even if some components failed. In a script, search its output for `ERROR` and check the number of files. Don't rely on the exit status.
+
+<a id="runner-modes"></a>
+
+## Run an example system
+
+The form of the command is `examples SYSTEM [options] [program]`. Most systems can run in more than one way:
+
+- `--mode` or `-m` chooses the kind of simulation. `verilog` means Verilator and `circt` means Arcilator. `ir` means the native engines.
+- `--sim` then chooses between the native engines: `interpret`, `jit` or `compile`. Note that the Ruby API calls these `:interpreter`, `:jit` and `:compiler`.
+
+[Simulation performance](./performance.md#choose-an-engine) helps you choose. Two more options work with most systems: `--speed` or `-s` sets how much work is done between screen updates, and `--debug` or `-d` shows the state of the processor.
+
+| System | Default | Other modes and limits |
 | --- | --- | --- |
-| [`mos6502`](#mos-6502) | `isa`, native if available with Ruby fallback | `ruby`, `ir` and `verilog`. The parser accepts `netlist`, but the runner raises an unimplemented-mode error. |
-| [`apple2`](#apple-ii) | `ruby` | `ir`, `netlist`, `verilog`, `circt`. The legacy `hdl` mode chooses IR with a native `--sim` and Ruby otherwise. |
-| [`gameboy`](#game-boy) | `ir` with `compile` | `ruby`, `verilog`, `circt`. Source flags select the RTL used for the latter two modes. |
-| [`riscv`](#risc-v) | `ir` with `compile` and `--core single` | `ruby`, `verilog`, `circt`. The [runner](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/utilities/runners/headless_runner.rb) warns and runs IR for `netlist`. Verilator and Arcilator force the single-cycle core. |
-| [`ao486`](#ao486) | `ir` with `compile` | `verilog`, `circt`. Use the [import commands](#reference-imports) for regeneration and comparison. |
-| `sparc64` | [Import](#reference-imports) | See the [SPARC64 guide](../showcase/sparc64.md) for execution directly from the checked-in Ruby. |
-| `sparc-t1` | [Sun chip8](../showcase/open-sparc-t1.md) | Use `verify` for regeneration and `compare --out DIR` for the two Verilator builds and Sun programs. |
-| `riscv-mini` | [Chisel import](../showcase/riscv-mini.md) | Use `check` to regenerate or `verify --suite isa --backend all` to compare both elaborations. |
-
-`verilog` selects Verilator. `circt` as a **mode** selects Arcilator. Native IR and gate paths default to `compile`. When measuring throughput, distinguish clock cycles from a runner's instruction steps. `--speed` or `-s` sets the amount of work per frame or chunk. `--debug` or `-d` enables the board's debug display.
+| [`mos6502`](#mos-6502) | `isa`, which emulates instructions without simulating hardware | `ruby`, `ir`, `verilog`. `netlist` is accepted but stops with an error. |
+| [`apple2`](#apple-ii) | `ruby` | `ir`, `netlist`, `verilog`, `circt`. `hdl` is an old name that chooses `ir` or `ruby` for you. |
+| [`gameboy`](#game-boy) | `ir` with `compile` | `ruby`, `verilog`, `circt` |
+| [`riscv`](#risc-v) | `ir` with `compile` and `--core single` | `ruby`, `verilog`, `circt`. The last two always use the single-cycle core. `netlist` prints a warning and runs `ir`. |
+| [`ao486`](#ao486) | `ir` with `compile` | `verilog`, `circt` |
+| `sparc64` | Only [imports](#import-an-examples-original-hardware) | To run it, see the [SPARC64 guide](../showcase/sparc64.md) |
+| `sparc-t1` | See the [OpenSPARC T1 guide](../showcase/open-sparc-t1.md) | `verify` generates it again, and `compare --out DIR` compares it with the original |
+| `riscv-mini` | See the [riscv-mini guide](../showcase/riscv-mini.md) | `check` generates it again, and `verify --suite isa --backend all` compares both versions |
 
 ### MOS 6502
 
-`examples mos6502 --demo` starts the built-in program. In ISA mode the runner supports `--sim native` and `--sim ruby`. The [6502 runner](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/bin/mos6502) also accepts a positional program file.
+`examples mos6502 --demo` starts the built-in program. To run your own, give the file at the end. In the default `isa` mode, `--sim` can be `native` or `ruby`. All addresses are hexadecimal.
 
-| Option | Scope |
+| Option | What it does |
 | --- | --- |
-| `--address ADDR`, `--entry ADDR` | Program load address, default `0800`, and entry point, defaulting to that address. Both are hexadecimal. |
-| `--rom FILE`, `--rom-address ADDR` | Load a ROM at a specified hexadecimal base. `--appleiigo` selects the example ROM. |
-| `--disk FILE`, `--disk2 FILE` | Attach drive 1 and drive 2 images. |
-| `--hires`, `--hires-width N`, `--init-hires` | Enable the renderer, set its terminal width and initialize the high-resolution soft switches. |
-| `--green`, `--no-audio` | Select the green display or disable audio. |
-| `--build`, `--run`, `--clean` | Build the mini monitor at `F800`, optionally run it, or remove `export/roms/`. The builder requires `examples/mos6502/software/roms/mini_monitor.asm`, which is absent from the current checkout. Use `--demo` without that source. |
+| `--address ADDR` | Loads the program at this address. The default is `0800`. |
+| `--entry ADDR` | Starts at this address. The default is the address where the program was loaded. |
+| `--rom FILE`, `--rom-address ADDR` | Load a ROM at an address |
+| `--appleiigo` | Uses the example ROM |
+| `--karateka` | Loads a game that has already been started, if you have the file |
+| `--disk FILE`, `--disk2 FILE` | Insert disks in drives 1 and 2 |
+| `--hires`, `--hires-width N` | Show high-resolution graphics, and set their width in the terminal |
+| `--init-hires` | Turns on high-resolution mode at the start |
+| `--green`, `--no-audio` | Use a green screen, or turn the sound off |
+| `--build`, `--run`, `--clean` | Build a small monitor program, run it, or delete `export/roms/` |
+
+`--build` needs `examples/mos6502/software/roms/mini_monitor.asm`, which isn't in the workspace at the moment.
 
 ### Apple II
 
-`examples apple2 --demo` runs the built-in workload. Choose `--mode ir --sim jit` for a native run. Use `--sub-cycles 14` for the full clock subdivision. Reducing this value changes the timing model and can change peripheral behavior. Keep it fixed when comparing [Apple II](./apple-ii.md) traces.
+`examples apple2 --demo` runs the built-in program. The default Ruby mode is slow, so add `--mode ir --sim jit` for longer runs.
 
-| Option | Scope |
+| Option | What it does |
 | --- | --- |
-| `--rom FILE`, `--appleiigo` | Supply a ROM or select the AppleIIGo ROM from the examples tree. |
-| `--address ADDR`, `--pc ADDR` | Hexadecimal program load address, default `0800`, and initial program counter. |
-| `--memdump FILE`, `--disk FILE` | Restore RAM beginning at `0000` or attach a disk to the controller. |
-| `--hires`, `--color`, `--hires-width N` | Enable graphics, select NTSC artifact colors or override terminal width. Color implies high resolution. |
-| `--green`, `--audio` | Select a green display or enable speaker output. |
+| `--rom FILE`, `--appleiigo` | Use your own ROM, or the AppleIIGo ROM from the examples |
+| `--address ADDR` | Loads the program at this hexadecimal address. The default is `0800`. |
+| `--pc ADDR` | Starts at this hexadecimal address |
+| `--memdump FILE` | Fills memory from a saved file, beginning at address `0000` |
+| `--karateka` | Loads a game that has already been started, if you have the file |
+| `--disk FILE` | Inserts a disk |
+| `--hires`, `--hires-width N` | Show high-resolution graphics, and set their width in the terminal |
+| `--color` | Shows the colors of an NTSC television. This also turns on high resolution. |
+| `--green`, `--audio` | Use a green screen, or turn the sound on |
+| `--sub-cycles N` | Sets how many steps of the main clock are simulated for each processor cycle. 14 is accurate. |
 
-Both 6502 launchers recognize `--karateka` for a preloaded memory image when available. External software and firmware must be available locally.
+A lower `--sub-cycles` is faster but less accurate, and devices such as the disk may behave differently. Use the same value for both runs when you compare [Apple II](./apple-ii.md) results.
 
 ### Game Boy
 
@@ -145,45 +183,82 @@ Both 6502 launchers recognize `--karateka` for a preloaded memory image when ava
 bundle exec circt examples gameboy --demo --mode ruby --headless --cycles 64
 ```
 
-This bounded run prints the final PC, accumulator and cycle count. For a longer run, pass a local cartridge file or `--demo`. `--pop` selects the runner's named cartridge fixture when available. `--speed` defaults to 1,000 cycles per frame. `--color` is the default renderer. `--braille`, `--lcd-width N`, `--green` and `--audio` control presentation. Use `--no-debug` to hide the CPU view.
+This runs 64 cycles without a display and prints the final state of the processor. For a real run, leave out `--headless` and `--cycles`, and give a cartridge file or `--demo`.
 
-`--source DIR` selects the handwritten or imported tree. `--top NAME` selects an imported runtime component, default `Gameboy`. For imported Verilator or Arcilator runs choose at most one source flag.
-
-| Flag | What runs |
+| Option | What it does |
 | --- | --- |
-| `--use-staged-source` | Staged import input, the default for imported RTL runs. |
-| `--use-normalized-source` | Verilog generated from the intermediate representation. |
-| `--use-rhdl-source` | A fresh export of the Ruby top. |
+| `--demo`, `--pop` | Run the built-in demo, or the game file that the tests use, if you have it |
+| `--color` | Shows the screen in color. This is the default. |
+| `--braille`, `--green`, `--lcd-width N` | Draw with braille characters, use green, or set the width in the terminal |
+| `--audio`, `--no-debug` | Turn the sound on, or hide the state of the processor |
+| `--source DIR` | Uses the hardware in this directory, which can be handwritten or imported |
+| `--top NAME` | Chooses the main component of imported hardware. The default is `Gameboy`. |
 
-Keep the source selection, top and cycle count with a trace. A staged run and a freshly exported run exercise different steps of the [Game Boy](./game-boy.md) import pipeline.
+If you run *imported* hardware on Verilator or Arcilator, you can also choose at which step of the [import](./game-boy.md) to take it. Use only one of these.
+
+| Option | What runs |
+| --- | --- |
+| `--use-staged-source` (default) | The original source, prepared for import |
+| `--use-normalized-source` | Verilog written from the compiler's internal form |
+| `--use-rhdl-source` | Verilog exported again from the Ruby code |
 
 ### RISC-V
 
-Select one positional binary, `--xv6` or `--linux`. `--core single` and `--core pipeline` select the implementation. `--headless --cycles N` runs a bounded chunk and emits the selected console. With `--headless` alone, the cycle count defaults to `--speed`. Use decimal or `0x`-prefixed addresses.
+Give one program: a binary file, `--xv6` or `--linux`. Write addresses in decimal, or in hexadecimal with `0x`.
 
-| Input | Options and defaults |
-| --- | --- |
-| Binary | `--address ADDR` defaults to zero. `--pc ADDR` chooses the initial PC. |
-| Text or serial output | `--io mmap` uses `--mmap-start 0`, `--mmap-width 80`, `--mmap-height 24` and `--mmap-stride 80`. `--io uart` selects serial output. |
-| `--xv6` | Forces UART. `--kernel FILE` and `--fs FILE` default to `xv6_kernel.bin` and `xv6_fs.img`. The default initial PC is `0x80000000`. |
-| `--linux` | Forces UART. `--kernel FILE`, `--initramfs FILE` and `--dtb FILE` default to `linux_kernel.bin`, `linux_initramfs.cpio` and `linux_virt.dtb`. |
-| Linux placement | `--kernel-addr 0x80400000`, `--initramfs-addr 0x84000000` and `--dtb-addr 0x87f00000` are the default load addresses. |
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--core` | `single` for the single-cycle processor or `pipeline` for the five-stage one | `single` |
+| `--headless --cycles N` | Runs `N` cycles without a display, then prints the output | `--speed` cycles |
+| `--address ADDR`, `--pc ADDR` | Where to load a binary, and where to start | `0` |
+| `--io uart` or `--io mmap` | Shows serial output, or treats an area of memory as a text screen. Both operating systems always use `uart`. | `mmap` |
+| `--mmap-start`, `--mmap-width`, `--mmap-height`, `--mmap-stride` | Position and size of that text screen | `0`, `80`, `24`, `80` |
 
-Guest files resolve under `examples/riscv/software/bin/`. Use a [RISC-V runner](./risc-v.md) with the required memory and device support for a guest OS. A short successful run can stop before the first UART byte.
+The files for the operating systems are in `examples/riscv/software/bin/`. You can replace them with your own.
+
+| Option | xv6 | Linux |
+| --- | --- | --- |
+| `--kernel FILE` | `xv6_kernel.bin` | `linux_kernel.bin` |
+| `--fs FILE` | `xv6_fs.img` | – |
+| `--initramfs FILE` | – | `linux_initramfs.cpio` |
+| `--dtb FILE` | – | `linux_virt.dtb` |
+| `--kernel-addr` | – | `0x80400000` |
+| `--initramfs-addr` | – | `0x84000000` |
+| `--dtb-addr` | – | `0x87f00000` |
+
+Starting an operating system takes millions of cycles. A short run can finish successfully before anything is printed. See [RISC-V devices and operating systems](./risc-v-systems.md#boot-an-operating-system).
 
 ### AO486
 
-In the workspace, `examples ao486 system` builds and runs the [full HDL board](../showcase/ao486.md#boot-the-board) with native Verilator. The build combines the CPU compiled from Ruby with MiSTer's HDL peripherals. It needs the [pinned compiler](../installation/dev-environment.md#install-the-pinned-compiler), the `examples/ao486/reference` checkout and GHDL. It boots the supplied MS-DOS 6.22 floppy from reset. Use `--cycles N` to limit system clocks or `--benchmark` to report boot milestones and check two commands. For a baseline with the original Quartus CPU, run `bundle exec circt examples ao486 system --reference-cpu --benchmark`. Use `--software DIR` to select a local tree with the same ROM and disk layout. Add `--pgo` to train an optimized build with the selected firmware. This requires Clang, its profiling runtime and the matching `llvm-profdata`.
+There are two ways to run it, and both can start MS-DOS 6.22.
 
-`examples ao486 --dos` boots the CPU runner with the bundled firmware and MS-DOS 6.22 disk. Use `--bios` alone to load the firmware without DOS. Explicit `--dos-disk1 FILE` and `--dos-disk2 FILE` override the default disk selection and populate floppy slots 0 and 1. `--hdd [FILE]` mounts a hard disk image, defaulting to `fs.img`. The host supplies disk, timer interrupts and I/O ports. Keyboard input reaches the BIOS service and controller port `60h` through a shared queue. Consuming a key through either interface removes it.
+**The processor alone.** `examples ao486 --dos` simulates only the processor in hardware. Your computer plays the part of the disk, timer and keyboard.
 
-The full board and all three CPU backends send a single Backspace during the bundled DOS startup wait. `--no-startup-key` preserves the wait. A key that you type before the shortcut cancels it for that boot.
+| Option | What it does |
+| --- | --- |
+| `--dos` | Starts DOS from the supplied disk |
+| `--bios` | Loads only the firmware |
+| `--dos-disk1 FILE`, `--dos-disk2 FILE` | Insert your own floppy disks |
+| `--hdd [FILE]` | Adds a hard disk. The default file is `fs.img`. |
+| `--headless --cycles N` | Stops after a number of cycles |
 
-For the CPU runner, specify `--headless --cycles N` for a bounded test. With `-m verilog` or `-m circt`, the CPU and its PC devices run together in native batches. With no cycle or speed limit the launcher can wait for the DOS prompt to stabilize between chunks. Use `--debug` to inspect guest state. See [AO486 parity](../showcase/ao486.md#interpret-a-parity-result) for the verification boundary.
+**The whole board.** `examples ao486 system` also simulates the original peripherals, using Verilator. It needs the [compiler](../installation/dev-environment.md#install-the-compiler), GHDL and the `examples/ao486/reference` submodule. See [Boot DOS in your browser](../showcase/ao486.md#boot-dos-in-your-browser).
 
-## Reference imports
+| Option | What it does |
+| --- | --- |
+| `--cycles N` | Stops after a number of clock cycles |
+| `--benchmark` | Reports how long each step of the startup takes, and checks two DOS commands |
+| `--reference-cpu` | Uses the original processor instead of the one compiled from Ruby, for comparison |
+| `--software DIR` | Uses ROMs and disks from another directory with the same layout |
+| `--pgo` | Makes a faster build by first measuring a test run. Needs Clang with its profiling library, and `llvm-profdata`. |
 
-`examples BOARD import` is a board-specific wrapper for source discovery, translation and generation. Initialize the matching reference submodule first. For instance, a Game Boy import uses the following paths.
+To save time, both send one Backspace while DOS is waiting for a key at startup. `--no-startup-key` turns this off, and so does pressing a key yourself.
+
+<a id="reference-imports"></a>
+
+## Import an example's original hardware
+
+Several examples are generated from existing hardware projects. `examples SYSTEM import` generates them again. First download the original source, which is a Git submodule. This example does it for the Game Boy.
 
 ```sh
 git submodule update --init --recursive -- examples/gameboy/reference
@@ -191,45 +266,127 @@ bundle exec circt examples gameboy import --out build/gameboy \
   --workspace build/gameboy-work --keep-workspace
 ```
 
-**Use a separate output directory for regeneration.** `--workspace DIR` names the intermediate directory and `--keep-workspace` retains staged sources. Verilog source imports for AO486, SPARC64 and OpenSPARC T1 require `pyslang==10.0.0` in the interpreter selected by `CIRCT_SLANG_PYTHON`. Running the generated Ruby requires only the [compiler and simulation tools](../installation/dev-environment.md) for your chosen backend.
+> [!NOTE]
+> Write to a new directory and compare it with the existing files, so that you don't overwrite the version that comes with the workspace.
 
-| Board | Input and output | Options and guardrails |
-| --- | --- | --- |
-| `gameboy` | Requires `--out DIR`. The source top is `gb` in `reference/rtl/gb.v`. | `--reference-root DIR`, `--qip FILE` and `--top-file FILE` override discovery. `--strategy mixed` is the supported strategy. Strict checks default on. `--auto-stub-modules` opts into substitutions for disabled savestate and extra-sprite paths. |
-| `ao486` | Requires `--out DIR`. Defaults to `ao486` in `reference/rtl/ao486/ao486.v`. | `--source FILE` selects a source path. `--report FILE` copies the report, which is included in the output. `import --top system` attempts to translate the entire FPGA project to Ruby. It requires explicit `--model NAME=FILE` bindings and still fails strict import. Use `examples ao486 system` to run the mixed-language board. |
-| `sparc64` | The default `s1_top` is the two-core processor and bridge. `--top W1` adds the interconnect. Defaults to `examples/sparc64/import/TOP`. Set `--out DIR` for another directory. | `--reference-root DIR` and `--top-file FILE` override inputs. Fast boot is enabled by default. `--no-fast-boot` retains the original reset timing. `--clean` replaces only an earlier import of the same top. The tracked `raised/` trees are protected. |
+These options work with the imports in this section.
 
-`examples ao486 parity` compares the CPU against staged Verilator RTL. `examples ao486 verify` also checks import and regeneration. From a workspace checkout, run `bundle exec ruby packages/circt-workspace/verify_imports.rb` to regenerate AO486, both SPARC64 profiles and the full OpenSPARC T1 in temporary directories and check every file.
+| Option | What it does |
+| --- | --- |
+| `--out DIR` | Chooses where to write the Ruby files |
+| `--workspace DIR` | Chooses where to put temporary files |
+| `--keep-workspace` | Keeps the temporary files, so that you can look into a problem |
 
-`examples sparc-t1 import --out DIR` creates a separate chip8 tree. Use `examples sparc-t1 export --input DIR --out BUILD` to translate that tree to FIRRTL, HW MLIR and SystemVerilog. The whole-chip comparisons use `build --out DIR` followed by `replay --build DIR --out RUNS`. Add `--diagnostic red_pcr_pic:chip8_mini` for the one-strand counter check or `--diagnostic tso_fs8cvs:chip8` for the 32-strand program. These two run by default. Use `--diagnostic red_tlb:chip8_mini` for a longer test of all 64 entries in both TLBs. For signed integer conversions, pass `--diagnostic fitod_rnd_near:chip8_full --diagnostic fitos_rnd_near:chip8_full`. Both `compare` and `replay` accept multiple targets in order. A clean comparison assembles all selected programs before compiling the chip. Rebuild after changing Ruby.
+AO486, SPARC64 and OpenSPARC T1 also need the Python package `pyslang==10.0.0`. See [the setup](./import.md#verilog-and-systemverilog). You don't need it to run the generated code.
+
+### Import the Game Boy
+
+This reads the module `gb` from `reference/rtl/gb.v`. `--out` is required.
+
+| Option | What it does |
+| --- | --- |
+| `--reference-root DIR`, `--qip FILE`, `--top-file FILE` | Use another copy of the source, project file or main file |
+| `--strategy mixed` | The only supported strategy |
+| `--auto-stub-modules` | Replaces two features that aren't used, saved states and extra sprites, with empty modules |
+
+### Import AO486
+
+This reads the processor from `reference/rtl/ao486/ao486.v`. `--out` is required.
+
+| Option | What it does |
+| --- | --- |
+| `--source FILE` | Reads another source file |
+| `--report FILE` | Saves a second copy of the import report |
+| `--top system` | Tries to import the whole board. This doesn't succeed yet. To run the whole board, use `examples ao486 system`. |
+
+`examples ao486 parity` compares the processor with the original. `examples ao486 verify` does that and also repeats the import.
+
+### Import SPARC64
+
+This writes to `examples/sparc64/import/` unless you give `--out`.
+
+| Option | What it does |
+| --- | --- |
+| `--top s1_top` (default) | Imports the two processor cores |
+| `--top W1` | Also imports the interconnect |
+| `--reference-root DIR`, `--top-file FILE` | Use another copy of the source or main file |
+| `--no-fast-boot` | Keeps the original, slower reset |
+| `--clean` | Replaces an earlier import of the same `--top`. It never touches the versions that come with the workspace. |
+
+### Import and compare OpenSPARC T1
+
+| Command after `examples sparc-t1` | What it does |
+| --- | --- |
+| `import --out DIR` | Generates the Ruby files |
+| `export --input DIR --out BUILD` | Converts them to FIRRTL, MLIR and SystemVerilog |
+| `build --out DIR` | Builds simulators for the original and the Ruby version. Build again after changing the Ruby code. |
+| `replay --build DIR --out RUNS` | Runs Sun's test programs on both |
+| `compare --out DIR` | Builds and runs in one step |
+
+Both `compare` and `replay` accept `--diagnostic NAME`, as often as you like, to choose the test programs.
+
+| `--diagnostic` | What it tests |
+| --- | --- |
+| `red_pcr_pic:chip8_mini` | Performance counters, on one thread. Runs by default. |
+| `tso_fs8cvs:chip8` | Memory ordering with 32 threads. Runs by default. |
+| `red_tlb:chip8_mini` | All 64 entries of both address translation tables. This one takes longer. |
+| `fitod_rnd_near:chip8_full`, `fitos_rnd_near:chip8_full` | Conversion of signed integers to floating point |
+
+### Check all the imports
+
+`bundle exec ruby packages/circt-workspace/verify_imports.rb` imports AO486, both versions of SPARC64 and OpenSPARC T1 into temporary directories, and compares every file with the ones in the workspace.
 
 ## Disk images
 
-`disk ACTION [options] FILE` accepts Apple II images. Extractors expect exactly 143,360 bytes, composed of 35 tracks, 16 sectors per track and 256 bytes per sector. Use a separate `--output FILE` ending in lowercase `.bin`. Default paths come from replacing a `.dsk` suffix. Other input extensions can leave the input and output paths identical. The memory dump also replaces a `.bin` suffix when creating its metadata file.
+`disk ACTION [options] FILE` works with Apple II disk images of exactly 143,360 bytes, which is 35 tracks of 16 sectors with 256 bytes each.
 
-| Action | Result |
+> [!WARNING]
+> Always give `--output FILE`, with a name ending in `.bin`. Without it, the name is made by replacing `.dsk` in the name of the input. If your file has a different extension, the output can have the same name and overwrite your disk image.
+
+| Action | What it does |
 | --- | --- |
-| `info` | Print file size, format information, boot-sector details and available volume metadata. |
-| `boot` | Extract track 0, sector 0. The result contains 256 bytes. |
-| `tracks` | Copy complete tracks, defaulting to tracks 0 through 2 inclusive for 12,288 bytes. |
-| `convert` | Reorder sectors into a fixed-size memory window. Defaults to tracks 0 through 34 and the inclusive hexadecimal range `0800` through `BFFF`, or 47,104 bytes. Excess input is truncated and unused output bytes stay zero. |
-| `memdump` | Boot with `--rom FILE` and write memory plus `_meta.txt` holding the PC, registers, cycle count and video state. Default range `0000` through `BFFF`. `--max-cycles` defaults to 200,000,000. Boot checks occur in batches of 100,000 steps. |
+| `info` | Shows the format, size and boot sector |
+| `boot` | Extracts the boot sector, which is 256 bytes |
+| `tracks` | Copies whole tracks. The default is tracks 0 to 2. |
+| `convert` | Arranges the disk's contents as they would appear in memory, from `0800` to `BFFF` unless you choose another range |
+| `memdump` | Starts the computer from the disk, then saves its memory and a `_meta.txt` file with the registers and video mode. Needs `--rom FILE`. |
 
-`--start-track` and `--end-track` are inclusive for `tracks` and `convert`. Both use DOS 3.3 sector ordering unless `--prodos` is given. `--base-addr` and `--end-addr` are hexadecimal for `convert` and `memdump`. A conversion creates a byte sequence. A dump captures guest state after execution. To start a dump at the recorded address, supply `--memdump` and `--pc` to the Apple II runner.
+| Option | Used by | What it does |
+| --- | --- | --- |
+| `--start-track N`, `--end-track N` | `tracks`, `convert` | First and last track to read |
+| `--prodos` | `tracks`, `convert` | Uses the sector order of ProDOS instead of DOS 3.3 |
+| `--base-addr ADDR`, `--end-addr ADDR` | `convert`, `memdump` | First and last address to write, in hexadecimal |
+| `--max-cycles N` | `memdump` | Stops waiting for the disk to start after this many cycles. The default is 200,000,000. |
+
+To continue from a saved memory file, pass it to `examples apple2` with `--memdump`, and use `--pc` for the address in `_meta.txt`.
 
 ## Generated files and cleanup
 
-`generate` runs the batch diagrams and Verilog export. `clean` runs the diagram, Verilog, FIRRTL and gate cleanup tasks. `regenerate` runs cleanup before generation. A fresh generation does **not** repopulate `export/gates/`. Run `gates --export` separately if needed.
+| Command | What it does |
+| --- | --- |
+| `generate` | Draws all diagrams and exports Verilog for all components |
+| `clean` | Deletes generated diagrams, Verilog, FIRRTL and gates |
+| `regenerate` | Runs `clean`, then `generate`. This deletes the gate files but doesn't create them again. Use `gates --export` for that. |
+| `hygiene` | Checks submodules, ignored files, symlinks and temporary files that were committed by mistake |
 
-The [cleanup task](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/generate_task.rb) also has a development path when the workspace's native build task is loaded. That path can clear native builds, local Verilator and Arcilator directories, `.hdl_build`, `web/dist`, `web/build` outputs, `web/test-results`, `tmp` and `.tmp`. Keep inputs and saved experiments outside generated directories.
+> [!CAUTION]
+> In the workspace, `clean` and `regenerate` can delete much more than exported files. Move anything you want to keep out of these places first:
+>
+> - `tmp` and `.tmp`
+> - `.hdl_build`, and the local Verilator and Arcilator directories
+> - `web/dist`, the outputs in `web/build`, and `web/test-results`
+> - the native engines, which you then have to build again
 
-`hygiene` checks repository submodules, ignore rules, tracked temporary files and shared symlinks. See [verification](../tools/verification.md) for scoped build and test commands.
+For building and testing single parts, see [Regression and compatibility tests](../tools/verification.md).
 
 ## Environment variables
 
-| Variable | Applies to |
+| Variable | What it does |
 | --- | --- |
-| `CIRCT_WORKSPACE_ROOT` | Base for configured outputs. Defaults to the detected development checkout or the caller's working directory for an installed SDK. |
-| `CIRCT_EXAMPLES_ROOT` | Directory containing `apple2/`, `gameboy/` and peer projects. Defaults to `examples/` under the workspace root. |
-| `RHDL_DUMP_NETLIST=1` | Save each lowering to [`tmp/netlists/`](./export.md#gate-netlist-export) relative to the working directory. |
-| `RHDL_BENCH_LANES`, `RHDL_BENCH_CYCLES` | Set lane and cycle counts for the [gate benchmark](./performance.md#benchmarks), defaulting to 64 and 100,000. These settings apply to that Rake task. |
+| `CIRCT_WORKSPACE_ROOT` | Sets the directory for output files. The default is the workspace, or the current directory if you installed only the SDK. |
+| `CIRCT_EXAMPLES_ROOT` | Sets the directory that contains `apple2/`, `gameboy/` and the other examples. The default is `examples/` in the workspace. |
+| `CIRCT_SLANG_PYTHON` | Names the Python program that has `pyslang`, for [importing SystemVerilog](./import.md#verilog-and-systemverilog) |
+| `RHDL_DUMP_NETLIST=1` | Saves every netlist to [`tmp/netlists/`](./export.md#create-a-netlist) in the current directory |
+| `RHDL_BENCH_LANES`, `RHDL_BENCH_CYCLES` | Set the size of the [gate benchmark](./performance.md#run-the-benchmarks). The defaults are 64 and 100,000. |
+
+Some names begin with `RHDL` because that was the [project's earlier name](../introduction/migration.md).

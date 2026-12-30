@@ -58,7 +58,7 @@ end
 
 The last case adds three ones. The answer is 3, or `11` in binary, so both the sum and the carry are 1. You can check that case in the simulator: set A and B to 1, then switch the carry input `cin` on and off. The sum follows `cin` while the carry output stays high.
 
-<div data-lab="adder"></div>
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
 
 <a id="vector-fields-and-clock-semantics"></a>
 

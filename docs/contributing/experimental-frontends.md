@@ -40,7 +40,7 @@ checkout and can run offline once the native tools are installed.
 
 ## External emitter and backend
 
-Run the following check from the workspace root after [building native extensions](../public/installation/dev-environment.md#add-native-simulation). It registers a process-local emitter and execution backend.
+Run the following check from the workspace root after [building native extensions](../public/installation/dev-environment.md#build-the-native-simulation-engines). It registers a process-local emitter and execution backend.
 
 Try the [JavaScript adder](https://github.com/circtio/circt-workspace/blob/main/examples/frontends/adder.mjs) with the
 [truth table backend](https://github.com/circtio/circt-workspace/blob/main/examples/backends/truth_table.rb) from the checkout.

@@ -15,7 +15,7 @@ You will still see the old name in places. Environment variables such as `RHDL_M
 
 If you used the `0.0.1.pre.1` verifier, update your Gemfile to the [full SDK](../installation/ruby-sdk.md) at `0.1.0.pre.1` and install matching board gems. The `rhdl` gem on RubyGems belongs to a different project, so don't install it. For source builds, use the [pinned workspace](../installation/getting-started.md#get-the-workspace) and its local Gemfile to keep all packages on compatible revisions.
 
-`require 'rhdl'` still works for existing code. In new code, load only what you need: `circt/dsl` to write components, `circt/components` for the component library, or a single board such as `circt/examples/cpu8`. The [Ruby SDK page](../installation/ruby-sdk.md#ruby-entry-points) lists every entry point.
+`require 'rhdl'` still works for existing code. In new code, load only what you need: `circt/dsl` to write components, `circt/components` for the component library, or a single board such as `circt/examples/cpu8`. The [Ruby SDK page](../installation/ruby-sdk.md#what-each-package-provides) lists every entry point.
 
 Before changing any compilation code, run this short check with the Ruby interpreter.
 

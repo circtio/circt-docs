@@ -10,7 +10,7 @@ A simulation spends time in two places: preparing the model, and running it. Pre
 
 ## Measure a repeatable workload
 
-This program builds a counter, warms up with 32 cycles and then times 1,000 cycles, five times over. After each one it checks the counter's final value, so a fast but wrong run can't go unnoticed. Save it as `measure.rb` and run `bundle exec ruby measure.rb` after [building the native engines](../installation/dev-environment.md#add-native-simulation).
+This program builds a counter, warms up with 32 cycles and then times 1,000 cycles, five times over. After each one it checks the counter's final value, so a fast but wrong run can't go unnoticed. Save it as `measure.rb` and run `bundle exec ruby measure.rb` after [building the native engines](../installation/dev-environment.md#build-the-native-simulation-engines).
 
 <!-- test:native -->
 ```ruby

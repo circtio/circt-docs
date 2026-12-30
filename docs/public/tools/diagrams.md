@@ -84,7 +84,7 @@ A drawing shows how things are connected, but not what is happening on the wires
 2. Set `a` and `b` to 1 and switch `cin` on and off. The two operands produce a carry by themselves, so `cout` stays high.
 3. Clear `b` and switch `cin` again. Now `cout` follows `cin`, because the carry is only passing through.
 
-<div data-lab="adder"></div>
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
 
 Choose **Mark** to compare two moments, or **Ruby** to see the source code. To put a circuit like this in your own page, see [Embedding circuits in a web page](./embedding.md).
 

@@ -53,7 +53,7 @@ puts "#{results.size} cases passed"
 
 You can see both cases in the simulator. Set both operands to 1 and switch the carry input: the carry output stays high, because it was generated. Now clear one operand and switch the carry input again: this time the carry output follows it.
 
-<div data-lab="adder"></div>
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
 
 ## Select an operation
 
@@ -102,7 +102,7 @@ Two of those flags are easy to confuse, because each one says that the answer di
 
 Try it here. Select ADD with a carry input of zero, then add 1 to 127 and afterwards 1 to 255. The first sets only `overflow`, and the second sets only `cout`.
 
-<div data-lab="alu"></div>
+<div data-lab="alu"><a hidden href="https://circt.io/embed/v1/index.html?demo=alu&view=inspect">Open this circuit on circt.io</a></div>
 
 This program checks four additions that cover every combination of the two flags. It works out each expected flag with ordinary Ruby arithmetic. Save it as `flags.rb` and run `ruby flags.rb`.
 

@@ -1,37 +1,48 @@
 ---
-title: "Compiler API and source maps"
+title: "Compiler API"
 tags:
   - reference
   - compiler
   - ruby
 ---
 
-`CIRCT.compile(input, frontend:, top: nil, **options)` selects a frontend, verifies a hardware translation unit and returns an immutable `CIRCT::Design`. The design fixes the top module, parameters, connections and initial memory contents. A simulation session owns the changing register values. Open separate sessions to run independent tests against one design.
+`CIRCT.compile(input, frontend:, top: nil, **options)` turns a circuit into a `CIRCT::Design`. It accepts Ruby classes, [FIRRTL](./glossary.md#firrtl), [MLIR](./glossary.md#mlir), Verilog and VHDL. You can then simulate the design, export it or turn it into gates.
 
-Load `circt/core` for the compiler and `circt/components` for the library parts used here. Follow the [compiler setup](../installation/dev-environment.md) before running the examples with `bundle exec ruby`.
+A design never changes. Its parameters, connections and starting memory contents are fixed. The values that change while a circuit runs belong to a [simulation session](./simulation.md#session-methods), so you can open several sessions on one design and they won't affect each other.
+
+All the examples on this page need the [compiler](../installation/dev-environment.md). Run them with `bundle exec ruby`. [Run the examples](../installation/getting-started.md#run-the-examples) has the details.
 
 ## Inputs
 
 | `frontend:` | First argument | Options and behavior |
 | --- | --- | --- |
-| `:ruby` | Component class | `parameters:` specializes the hardware. `top:` supplies the emitted module name. `fresh: true` rebuilds Ruby declarations. |
-| `:ruby` | Elaborated instance | Captures its parameters and initialized memories, including those of declared children. Use `top:` to name the module or `fresh: true` to rebuild. Parameters stay fixed. |
-| `:firrtl` | FIRRTL text in a Ruby string | Defaults to the declared circuit. Pass `top:` to select another public module. See [latch validation](#what-survives-lowering). |
-| `:mlir` | Text or bytecode in a Ruby string | `files:` lists source paths to hash. `provenance:` carries JSON-compatible metadata. `hints:` supplies a saved operation map. |
-| `:verilog`, `:systemverilog` | Source file path | `tool_args:` forwards frontend flags, `out_dir:` keeps the intermediate files and `wired_or:` declares specific resolved buses. |
-| `:mixed`, `:vhdl` | Source or manifest path | Load `circt/import`. Staging processes the sources before the shared Verilog frontend. The same three options apply. |
+| `:ruby` | A component class | `parameters:` sets its parameters and `top:` names the module. `fresh: true` ignores any earlier imported version and compiles the Ruby code. |
+| `:ruby` | A component object | Uses the object's parameters and the current contents of its memories. `top:` and `fresh:` work as above. |
+| `:firrtl` | The FIRRTL text | `top:` selects another public module. `allow_latches: true` permits [latches](#latches). |
+| `:mlir` | MLIR text or bytecode | `files:` lists source files to record. `provenance:` stores your own notes with the design. `hints:` supplies [names](#give-a-regenerated-signal-a-better-name). |
+| `:verilog`, `:systemverilog` | The path of a file | `tool_args:` passes options to the importer, `out_dir:` keeps intermediate files and `wired_or:` names buses with several drivers. |
+| `:mixed`, `:vhdl` | The path of a source file or manifest | The same three options. Load `circt/import` first. |
 
-Read saved MLIR with `File.binread`, even when it may be text. Passing a path string to `:mlir` asks the verifier to parse the path itself. For HDL dependencies and restrictions see [import and regeneration](./import.md).
+> [!NOTE]
+> `:firrtl` and `:mlir` take the *contents* of a file, while the Verilog and VHDL frontends take its *path*. Read a saved design with `File.binread`, which works for both text and bytecode.
 
-Compiling an instance is equivalent to `CIRCT::Design.from_instance(instance, top_name: name)`. Load each ROM before capture. Two instances of the same class with distinct images can require separate module definitions. Recompile after changing an image. Changing a live input only requires a simulation step.
+For what Verilog and VHDL support, see [Importing HDL as Ruby](./import.md).
+
+If you compile an object, load its ROM contents first. A design keeps the contents it was compiled with, so compile again if they change. `CIRCT::Design.from_instance(instance, top_name: name)` does the same thing.
 
 ## Compile FIRRTL
 
-Use the [source checkout](../installation/dev-environment.md) for these examples. The RubyGems release `0.1.0.pre.1` predates this frontend.
+> [!WARNING]
+> This needs the [workspace](../installation/dev-environment.md). The gem on RubyGems, `0.1.0.pre.1`, is older than the FIRRTL frontend and doesn't have it.
 
-After Ruby binds the parameters, child instances and loaded memories, it emits the complete circuit as FIRRTL 5.1 with source locations. CIRCT's `firtool` infers types and widths, lowers the circuit and emits hardware MLIR. The SDK excludes separate emission files and object metadata from the execution copy. Its typed host restores properties such as register presets before `circt-opt` verifies the HW, Comb and Seq operations.
+Ruby designs are translated to FIRRTL 5.1 on the way to hardware:
 
-Inspect the compiler input and replay it through the same frontend. In this half adder, the XOR and AND operations drive the sum and carry in both compilations.
+1. Ruby fixes the parameters, creates the inner components and writes the whole circuit as FIRRTL, with source locations.
+2. LLVM CIRCT's `firtool` works out the remaining types and widths and converts the circuit to MLIR.
+3. The toolkit restores details that FIRRTL can't express, such as the power-on values of registers.
+4. `circt-opt` checks the result.
+
+This example prints both forms of a half adder. It then compiles the FIRRTL again and checks that the hardware is the same.
 
 <!-- test:compiled -->
 ```ruby
@@ -44,7 +55,7 @@ replay = CIRCT.compile(design.firrtl, frontend: :firrtl)
 raise 'Hardware changed' unless replay.bytecode == design.bytecode
 ```
 
-Another frontend can supply FIRRTL directly. Pass a string or read a file with `File.read('board.fir')`. This circuit declares an eight-bit inverter with a source location on its result.
+You can also write FIRRTL yourself, or get it from another tool such as Chisel. Pass the text as a string, or read a file with `File.read('board.fir')`. This circuit inverts eight bits. The `@[inverter.rb 8:1]` at the end is a source location, which survives compilation.
 
 <!-- test:compiled -->
 ```ruby
@@ -65,21 +76,39 @@ raise 'source lost' unless design.debug_map.resolve(:result).any? { |span| span.
 puts CIRCT::Codegen.verilog(design)
 ```
 
-`Design#firrtl` retains the exact immutable circuit text for the Ruby and FIRRTL frontends. For a design loaded from hardware MLIR alone, it reconstructs FIRRTL from typed operations. This requires bound modules. An external declaration can survive in the original text, but the SDK cannot reconstruct an unbound hardware black box. Keep `design.bytecode` for the original verified operations.
+`design.firrtl` returns the original text for designs that came from Ruby or FIRRTL. For a design loaded from MLIR, it writes new FIRRTL from the hardware. That isn't possible if a module is missing, so save `design.bytecode` as well if you need an exact copy.
 
-### What survives lowering
+<a id="what-survives-lowering"></a>
 
-- Bit vectors keep their declared widths. Signed operations use explicit casts. Overflow, large shifts and division by zero follow the [two-state Ruby rules](./ruby-dsl.md#operators-and-widths).
-- Vectors, bundles and flipped fields retain their shape in FIRRTL. The simulation interface exposes individual pins such as `data_0` and `stream_ready`. Each specialized child keeps its definition.
-- Clock edges, enables and reset events are distinct from power-on presets. A clocked memory read concurrent with a write sees the old word. Writable memory with initial contents requires a single write clock.
-- SDK annotations carry specialized parameters, register presets and named ROMs. Replay the circuit with `CIRCT.compile` to restore them. Standalone `firtool` omits that step. The HW view shows integer parameters as unsigned bit patterns. Read the Ruby instance's `parameter_values` for signed bindings.
-- The Ruby frontend recognizes level-sensitive holds such as `CIRCT::HDL::SRLatch`. To replay this FIRRTL explicitly, supply `allow_latches: true`. The compiler still checks the typed graph and rejects unrecognized feedback. Individual backends can impose further state restrictions.
+### How FIRRTL represents a Ruby design
 
-When testing [regenerated Ruby](./import.md#wrapping-and-source-reuse), pass `fresh: true` on the class or instance. This rebuilds every reachable Ruby definition through FIRRTL and bypasses stored imports. Check `design.provenance` to inspect the compilation path.
+| Feature | In FIRRTL |
+| --- | --- |
+| Widths and arithmetic | Widths stay as you declared them. Overflow, large shifts and division by zero follow the [Ruby rules](./ruby-dsl.md#operators-and-widths). |
+| Vectors and bundles | They stay grouped in FIRRTL, but a simulator shows one pin for each part, such as `data_0` or `stream_ready`. |
+| Inner components | Each combination of a component and its parameters is a separate module. |
+| Clocks and resets | A reset is separate from the value at power-on. |
+| Memories | A synchronous read on the same edge as a write returns the old value. A writable memory with starting contents can have only one write clock. |
+| Negative parameters | They appear as unsigned numbers. Read `parameter_values` in Ruby for the original value. |
 
-## Top selection and verified views
+> [!WARNING]
+> Parameters, power-on values and named ROMs are stored as notes that only this toolkit understands. Compile a saved `.fir` file with `CIRCT.compile`. If you run `firtool` on it yourself, those details are lost.
 
-An explicit `top:` selects an exact symbol in an imported unit. For hardware MLIR without an explicit top, the compiler removes referenced child symbols from the set of non-external definitions. Exactly one root must remain. A library can be valid for [inspection](./import.md#inspect-a-translation-unit) and have no unambiguous entry point for execution. Call `design.executable!` to catch reachable unbound external modules before building a model. A backend can still reject an unsupported operation.
+### Latches
+
+A latch keeps its value without a clock, as `CIRCT::HDL::SRLatch` does. The Ruby frontend handles known latches by itself. To compile their FIRRTL again, pass `allow_latches: true`. Any other logic that feeds back into itself is still an error, and some simulators don't support latches at all.
+
+### Compile regenerated Ruby
+
+Classes [created from an imported design](./import.md#compile-generated-classes) remember where they came from. Pass `fresh: true` to compile their Ruby code instead of the stored original. `design.provenance` shows which one was used.
+
+<a id="top-selection-and-verified-views"></a>
+
+## Choose the top module
+
+If a file contains several modules, `top:` says which one to use. Without it, the compiler looks for the one module that no other module uses, and stops with an error if there isn't exactly one. You can still [look inside](./import.md#look-inside-a-file) a file like that.
+
+This example compiles a five-bit inverter, saves it and loads it again. `design.executable!` raises an error if a module needed by the design is missing. A simulator can still reject an operation that it doesn't support.
 
 <!-- test:compiled -->
 ```ruby
@@ -100,31 +129,49 @@ raise 'lost definition' unless copy.hierarchy.key?('Invert5')
 puts copy.mlir
 ```
 
-| Reader | Scope |
+## Read a design
+
+A `CIRCT::Design` has these methods.
+
+| Method | What it returns |
 | --- | --- |
-| `firrtl` | [Input circuit or a reconstructed FIRRTL representation](#compile-firrtl). |
-| `mlir`, `bytecode` | Complete unit as assembly or verified bytecode. Binary input is projected to text for `mlir`. |
-| `definitions` | Definitions indexed by symbol, including independent modules. |
-| `hierarchy`, `runtime_mlir` | Reachable symbols and the corresponding assembly for the selected top. |
-| `interface`, `operations` | Declared ports and operations of the top definition. |
-| `top`, `modules` | Typed Ruby module views for code generation and inspection. |
-| `flat(prefix: '')` | Connected projection with instance paths resolved to physical names. |
-| `component_names`, `source_map` | Elaboration names and per-module origin, including definitions regenerated from Ruby. |
-| `provenance` | Frontend-supplied build metadata, such as the command and normalization passes. |
+| `interface` | The pins of the top module |
+| `operations` | The operations inside the top module |
+| `top`, `modules` | Ruby objects for the top module, or for all of them |
+| `hierarchy` | The modules that the top module uses, directly or indirectly |
+| `definitions` | Every module in the file, used or not |
+| `mlir`, `bytecode` | The whole design as MLIR text or in the compact binary form |
+| `runtime_mlir` | MLIR text for only the modules in `hierarchy` |
+| `firrtl` | [FIRRTL text](#compile-firrtl) |
+| `flat(prefix: '')` | The design with all its modules merged into one |
+| `component_names`, `source_map` | The Ruby name and the source file of each module |
+| `provenance` | How the design was made, such as the command that was run |
 
-Pass the same design to [export](./export.md), [schematic generation](./diagrams.md) and [simulation](./simulation.md). The [class-level text exports](../introduction/migration.md#api-migration-table) include their child definitions. Use `design.top` to inspect just one module.
+You can pass a design to [export](./export.md), [diagrams](./diagrams.md) and [simulation](./simulation.md). Component classes also have [their own export methods](./ruby-dsl.md#compilation-and-export).
 
-## Emitter contract
+<a id="emitter-contract"></a>
 
-`CIRCT.compile` creates a compiler for one invocation. For a custom frontend, retain a `CIRCT::Compiler.new` instance and [register an emitter](../architecture/custom-frontends.md). Each name is local to the instance. Registration without a block or registration of a duplicate name raises `ArgumentError`.
+## Add a frontend
 
-The block receives the input, `top:` and the remaining keywords. A string supplies hardware MLIR assembly or bytecode. A `CIRCT::Compiler::Emission` adds `top`, `files`, `provenance` and `hints` alongside the required `mlir` string. An explicit caller selection overrides a suggested top. Every listed file must be readable when the compiler records its digest. A block can also return a verified design, for example `CIRCT.compile(text, frontend: :firrtl, top: top)` for a FIRRTL emitter. Its selected top must match the caller's request.
+To support another input language, create a `CIRCT::Compiler.new`, keep it and [register your frontend](../architecture/custom-frontends.md) on it. Your block receives the input, `top:` and any other keywords, and can return one of three things.
 
-`CIRCT::FrontendError` identifies an unknown frontend, invalid return type, mismatched cached top, attempted instance reconfiguration or failed tool invocation. Check frontend diagnostics before investigating backend errors. For incomplete libraries, use an import report to inspect definitions and diagnostics together.
+| Return value | When to use it |
+| --- | --- |
+| A string of MLIR text or bytecode | You have nothing else to report |
+| A `CIRCT::Compiler::Emission` | You also want to supply `top`, `files`, `provenance` or `hints`. If the caller chose a `top:`, theirs is used. |
+| A `CIRCT::Design` | You produce another format and compile it yourself, for example with `CIRCT.compile(text, frontend: :firrtl, top: top)`. Its top module must be the one the caller asked for. |
 
-## Operation source maps
+Registering a name twice, or without a block, raises `ArgumentError`.
 
-`design.debug_map.resolve(signal)` looks up the source spans of a driver. A fused location can identify multiple origins. The following check follows the output of a five-bit inverter from port to operation to Ruby source and verifies that the map is still applicable after reloading bytecode.
+`CIRCT::FrontendError` means that something went wrong before simulation: an unknown frontend, a return value of the wrong type, the wrong top module or a tool that failed. Read its message before looking for problems in a simulator.
+
+<a id="operation-source-maps"></a>
+
+## Find the source of a signal
+
+`design.debug_map.resolve(signal)` returns the places in the source code that produce a signal. There can be more than one.
+
+This example finds the Ruby line behind the output of a five-bit inverter. It then reloads the design and checks that the map still belongs to it.
 
 <!-- test:compiled -->
 ```ruby
@@ -144,16 +191,20 @@ raise 'map mismatch' unless saved.debug_map.to_h.fetch('fingerprint') ==
                             map.fetch('fingerprint')
 ```
 
-Version 1 includes the top, file digests, operations and a signal index. Operation IDs have the form `module/index`. Records include kinds, operands, typed results and origins. The map fingerprint hashes verified bytecode. `design.fingerprint` also identifies the original compiler input, so text and bytecode can have different build identities.
+The map lists every operation with its inputs, results and source locations. An operation is identified by its module and position, such as `Invert5/0`. The `fingerprint` is calculated from the design, so a map can't be used with a different one by mistake. (`design.fingerprint` is something else. It also covers the original input, so it can change when the map's doesn't.)
 
-Use the physical signal name shown by the flat projection or the schematic's `live_name`. An existing top-level input `u__y` reserves that spelling. The identically named path to port `y` of instance `u` becomes `u__y_2`, or `u__y_3` if the first suffix is already in use. Identity modules trace back to the original input driver, including forward references. A terminator's location is recorded separately and cannot rename a port.
+A signal inside another component has a name made of the instance and the pin, such as `u__y` for the pin `y` of instance `u`. If that name is already taken, a number is added, as in `u__y_2`. Take names from `design.flat` or the `live_name` in a [schematic](./diagrams.md#schematic-format), and don't guess them.
 
-To recover a name during [raising](./import.md#regenerate-ruby), add `'hints' => [{ 'operation' => 'Select/0', 'name' => 'selected_word' }]` to a copy of a matching map. Pass it as `hints:` with the source files to `:mlir`. The raiser accepts a single safe name for an exactly matching `comb.mux` when the digests agree. It ignores stale or conflicting hints. Hints cannot change logic.
+### Give a regenerated signal a better name
 
-## Model identity and compatibility
+When you [turn a design into Ruby](./import.md#create-ruby-from-a-design), signals without a name get a made-up one. You can suggest a better name for the output of a multiplexer. Take a copy of the design's map, add `'hints' => [{ 'operation' => 'Select/0', 'name' => 'selected_word' }]` and pass it as `hints:` when you compile the MLIR. A hint is ignored if the design has changed or the name conflicts with another. It can never change the logic.
 
-`design.model_key(backend, target: RUBY_PLATFORM, abi: 1, **options)` includes the input fingerprint, selected top, hardware profile, verifier release, backend, target, ABI and canonicalized options. Building with `debug: true` saves `sources.json` for `model.origins(signal)`. See [cache layout and reload](../architecture/artifacts.md) for the manifest and the checks performed when opening a saved model.
+<a id="model-identity-and-compatibility"></a>
 
-`design.runtime_json` and `component.to_circt_runtime_json` support older consumers. Large integers beyond 64-bit JSON capacity use decimal strings. A legacy payload can lack asynchronous reset metadata. Recompile from source before testing a reset pulse between edges. See [native format tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb) and the [plan tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/plan_spec.rb).
+## Saved models and older formats
+
+A saved model is reused only if everything about it is the same: the design, the engine, the platform, the tool versions and the build options. `design.model_key(backend, target: RUBY_PLATFORM, abi: 1, **options)` calculates the identifier. If you build with `debug: true`, `model.origins(signal)` returns source locations. See [Compiled models and other build files](../architecture/artifacts.md).
+
+`design.runtime_json` and `component.to_circt_runtime_json` produce an older format for programs that still need it. Files made by earlier versions may not record asynchronous resets, so compile again if you rely on one. See the [native format tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb) and the [plan tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/plan_spec.rb).
 
 [Compiler implementation](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/circt/compiler.rb) · [Design implementation](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/circt/design.rb)

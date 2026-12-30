@@ -1,16 +1,20 @@
 ---
-title: "Gate netlists and parallel simulation"
+title: "Gate netlists and simulation"
 tags:
   - reference
   - synthesis
   - simulation
 ---
 
-`CIRCT::Synth::Lower` turns a verified design into numbered one-bit connections, combinational gates and state cells. The netlist simulator stores independent tests in parallel lanes. For a first circuit, [lower a full adder](../synthesis/gate-synthesis.md) and [run all eight vectors](../simulation/gate-level-simulation.md).
+A **netlist** is a circuit reduced to single-bit gates and flip-flops. This page describes the format, how the gate simulator runs it and how to read the results.
 
-## Ports and serialized netlists
+For an introduction, first [turn an adder into gates](../synthesis/gate-synthesis.md) and then [simulate it](../simulation/gate-level-simulation.md). All the examples need the [compiler](../installation/dev-environment.md).
 
-In the [compiler workspace](../installation/dev-environment.md), save this example as `route.rb` and run `bundle exec ruby route.rb`. A two-input selector exposes the difference between the Ruby expression `mux(sel, b, a)` and the pin order on its gate.
+<a id="ports-and-serialized-netlists"></a>
+
+## Create and save a netlist
+
+`CIRCT::Synth::Lower.from_components` converts a design to gates. This example does it for a circuit that chooses between two inputs, and then saves and reloads the netlist. Save it as `route.rb` and run `bundle exec ruby route.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -30,65 +34,116 @@ raise 'lost output' unless copy.outputs.fetch(:'Select.y') == [gate.output]
 p [copy.name, copy.net_count, copy.schedule]
 ```
 
-`top:` supplies the port prefix. `name:` labels the netlist. The [IR](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/ir.rb) maps each port to an array of net IDs in increasing bit order, including one-element arrays for scalar ports. Newly lowered port maps have string keys. `IR.from_json` symbolizes the keys and reconstructs the cells. Its `clock_inputs` method infers the clock pins again.
+Every connection between gates is a numbered **net** that carries one bit. `inputs` and `outputs` list the net numbers for each pin, starting with bit 0. Even a one-bit pin has a list.
 
-For several already connected Ruby instances, pass the array to `Lower.from_components`. The [lowerer](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/lower.rb) uses each instance's name and unifies connected wire bits. Give the instances distinct names. Drive a connected input through its upstream source. A port name alone does not imply independent storage for that port.
+Names combine the `top:` from the design with the pin, such as `Select.a`. The `name:` you pass is only a label for the netlist.
 
-`to_h` returns the netlist fields. `to_json` serializes them with lowercase gate names, including the schedule and inferred clock pins. A saved netlist can go directly to the gate runtime. Retain the verified bytecode too if the same circuit will run on a [word-level backend](./simulation.md).
+> [!NOTE]
+> The keys of `inputs` and `outputs` are strings in a new netlist, but symbols in one loaded with `IR.from_json`. That is why the example uses `:'Select.y'` at the end.
 
-## Gate operands
+You can also pass a list of Ruby objects that are already connected to each other. Give each a different name, and set a connected input through the component that drives it.
 
-Each entry in `gates` has a `type`, ordered `inputs`, one `output` net and an optional constant `value`. A gate consumes and produces one bit **per lane**.
+A saved netlist can go straight to the gate simulator. If you also want to run the design on [another engine](./simulation.md), save the design's bytecode as well.
 
-| Type | Inputs in order | Result |
+<a id="gate-operands"></a>
+
+## Gates
+
+Each entry in `gates` has a `type`, a list of input nets, one `output` net and, for a constant, a `value`.
+
+| Type | Inputs, in order | Output |
 | --- | --- | --- |
-| `:and` | `a, b` | Both high |
-| `:or` | `a, b` | At least one high |
-| `:xor` | `a, b` | Different bits |
-| `:not` | `a` | Inverted bit |
-| `:buf` | `a` | Unchanged bit |
-| `:const` | None | `value` equal to 0 or 1 |
-| `:mux` | `low, high, select` | `low` when select is zero, `high` when it is one |
+| `:and` | `a, b` | 1 if both are 1 |
+| `:or` | `a, b` | 1 if at least one is 1 |
+| `:xor` | `a, b` | 1 if they differ |
+| `:not` | `a` | The opposite of `a` |
+| `:buf` | `a` | The same as `a` |
+| `:const` | None | `value` |
+| `:mux` | `low, high, select` | `low` if `select` is 0, `high` if it's 1 |
 
-A many-input reduction needs a network of binary gates. Bit extraction and concatenation can reuse existing net IDs. A single output net can feed many consumers. The native loader checks gate arity and net and schedule indices before evaluation.
+> [!WARNING]
+> The inputs of a `:mux` gate are in a different order from `mux(select, high, low)` in Ruby.
 
-## Synthesis passes and ordering
+Larger operations are built from several gates. Selecting or joining bits needs no gates at all, because it only changes which nets are used.
 
-The [synthesis adapter](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/synthesis.rb) runs `circt-opt` with `--convert-comb-to-synth` and a list of operations to preserve.
+<a id="synthesis-passes-and-ordering"></a>
 
-- Simple networks of AND, XOR, OR and select operations can keep those primitives.
-- Arithmetic and comparisons normally pass through `--synth-lower-word-to-bits`. An AND-inverter graph can share terms between outputs.
-- Acyclic integer logic also uses `--synth-lower-variadic` and `--synth-structural-hash`. Array update or transparent feedback muxes require special handling. The adapter retains these selectors and skips the passes that assume an acyclic integer graph.
-- The [bit-vector adapter](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/bit_vectors.rb) resolves buses and cell controls. If an unsupported operation survives lowering, inspect its diagnostic and the source operation. State maintained solely by external Ruby code cannot appear in the synthesized circuit.
+## How a design becomes gates
 
-`schedule` is a list of zero-based **gate indices**. To trace a result, map each gate's output net back to its producer. Stop at an input, constant or state output. [Toposort.schedule](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/toposort.rb) starts with gates that have no gate predecessors, emits them, then releases gates whose final dependency has been emitted. If a cycle prevents a complete ordering, it returns the original index order. A complete-looking schedule therefore cannot establish that a combinational loop is valid. Use explicit state cells for feedback.
+The conversion runs LLVM CIRCT's `circt-opt`, and depends on the kind of logic:
 
-## Storage and clock edges
+- Simple AND, OR, XOR and selection logic can stay as it is.
+- Arithmetic and comparisons are split into bits. Parts that are needed twice are shared.
+- Latches, and arrays that are updated in place, are handled separately, because the usual steps don't allow logic that feeds back into itself.
 
-| Field | State transition |
+If an operation isn't supported, the error names it. The code is in [`synthesis.rb`](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/synthesis.rb) and [`bit_vectors.rb`](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/bit_vectors.rb).
+
+`schedule` lists the positions of the gates in the order in which to calculate them, so that every gate comes after the ones it depends on.
+
+> [!WARNING]
+> If gates form a loop, no such order exists. The [sorting step](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/toposort.rb) then keeps the original order and reports no error. A complete schedule is therefore no proof that there is no loop.
+
+To find out where a value comes from, look for the gate with that `output` net, then do the same for its inputs, until you reach an input, a constant or a flip-flop.
+
+<a id="storage-and-clock-edges"></a>
+
+## Flip-flops, latches and memory
+
+| Field | What it contains |
 | --- | --- |
-| `dffs` | Each record stores one bit. On a rising edge of `clock`, copy `d` to `q` if `en` is absent or high. Otherwise hold. A record without a clock samples once per `tick`. |
-| `rst`, `async_reset`, `reset_value` | An asserted reset takes priority over writes. A synchronous reset applies on the primary active edge. Asynchronous reset also applies during settling. |
-| `initial_value` | Simulator initialization uses this bit when present, otherwise `reset_value`. |
-| `other_writes` | Additional ports each have `d`, `en` and `clock`. On coincident edges the last enabled write to the same bit wins in each lane. |
-| `sr_latches` | Each record has `s`, `r`, `en`, `q` and `qn`. Disabled latches hold. When enabled, reset clears with priority over set. With both inputs low the latch holds. `qn` complements `q`. |
-| `clock_inputs` | The input net IDs reached by following clocks back through buffers and inversions. Inference stops at logic such as clock enables and at register outputs. |
+| `dffs` | One entry for each stored bit. On a rising edge of `clock`, `q` takes the value of `d`, if `en` is 1 or absent. |
+| `rst`, `async_reset`, `reset_value` | The reset of a flip-flop. It has priority over writing. If `async_reset` is true, it doesn't wait for the clock. |
+| `initial_value` | The value at the start of a simulation. Without it, `reset_value` is used. |
+| `other_writes` | Further ways to write the same bit, each with its own `d`, `en` and `clock`. If several write at once, the last one wins. |
+| `sr_latches` | Latches, which respond to `s` and `r` while `en` is 1. If both are 1, `r` wins. `qn` is the opposite of `q`. |
+| `clock_inputs` | The input nets that the simulator treats as clocks |
 
-Writable memory expands to storage bits and address decoding. Synchronous read data also needs state. A read sampling the same address as a write sees the pre-edge value. A combinational read sees the updated value after settling. A read-only image can lower to constants and selection logic. For large memories compare the cost with [RTL simulation](../simulation/rtl-simulation.md).
+A memory that can be written becomes flip-flops and selection logic, which can be very large. For a design with big memories, a [simulation without gates](../simulation/rtl-simulation.md) is usually faster. A ROM becomes constants and selection logic.
 
-The [runtime](https://github.com/circtio/circt-runtime/blob/main/netlist/common/mod.rs) settles the schedule, latches and asynchronous resets. At an edge it samples active registers before updating any of their outputs. It settles again and checks for additional edges, such as a register output clocking another domain.
+## Move the clock
 
-- `evaluate` settles and saves the current clock levels. Use it for combinational vectors and to establish the starting clock phase.
-- `tick` normally pulses all inferred input clocks high then low. It processes transitions on both halves, including inverted clocks.
-- Poking **any** recognized clock switches the simulator to explicit clock levels until `reset`. Drive low, call `evaluate`, drive high and call `tick`. Calling `evaluate` after driving high would record that level and lose the rising edge. Drive low and tick again before the next edge.
-- `run_ticks(n)` repeats `tick` at fixed inputs. A clock held high in explicit mode produces no further rising edges.
-- `reset` clears inputs, clock history and explicit mode. It initializes DFFs and sets latch complements high. Reapply stimulus and call `evaluate` before sampling combinational results. Driving a reset pin exercises the circuit's reset path separately.
+The gate simulator can drive the clocks for you, or you can do it yourself.
 
-## Bus values and lane masks
+**Automatic clocks.** `tick` raises all clocks and lowers them again. This is all you need for most designs. Use `evaluate` when you only want the logic to settle, without a clock.
 
-An eight-bit register in four lanes stores four different bytes. In the following test the enable mask selects lanes 0, 2 and 3. Lane 1 holds zero. The same four cases run independently against the Ruby component.
+**Your own clocks.** As soon as you `poke` a clock, the simulator stops driving any of them until you call `reset`. For each cycle, do the following in this order:
 
-Build the interpreter with `bundle exec circt-native build gates interpreter`. Run this example with `bundle exec ruby register.rb`.
+1. Set the clock to 0 and call `evaluate`.
+2. Set the clock to 1 and call `tick`.
+
+> [!WARNING]
+> Don't call `evaluate` after setting the clock to 1. It records the new level, so the following `tick` no longer sees an edge and nothing is stored.
+
+| Method | What it does |
+| --- | --- |
+| `evaluate` | Lets the logic settle and remembers the clock levels |
+| `tick` | Runs one clock cycle, or with your own clocks applies the edge |
+| `run_ticks(n)` | Calls `tick` `n` times without changing the inputs. With your own clocks, there is at most one edge. |
+| `reset` | Sets inputs to 0, restores the starting values and returns to automatic clocks. This isn't the same as using the circuit's reset pin. Set your inputs again and call `evaluate` afterwards. |
+
+<a id="bus-values-and-lane-masks"></a>
+
+## How values are packed
+
+The gate simulator runs many independent copies of the circuit at the same time. Each copy is called a **lane**, and has its own inputs and its own stored values. Because of this, values are arranged differently from the other simulators.
+
+| Call | Meaning |
+| --- | --- |
+| `poke(name, [value, value, …])` | One value for each lane. Use this for anything wider than one bit. Lanes you leave out get 0. |
+| `poke(name, number)` | One *bit* for each lane, starting with lane 0. Use this for one-bit pins. |
+| `peek(name)` for a one-bit output | A number with one bit for each lane |
+| `peek(name)` for a wider output | A list with one number for each *bit of the output*. Each number holds that bit for every lane. |
+
+> [!WARNING]
+> To set an eight-bit input to 5 in a single lane, write `[5]`. A plain `5` means something else: lanes 0 and 2 get all ones, and the others get zero.
+
+For more than 64 lanes, always use a list. Values are limited to 64 bits.
+
+### Example: four registers at once
+
+This program runs four copies of an eight-bit register, with a different byte in each. The enable is off for lane 1, so that copy stays at zero. It then compares each lane with a register in Ruby. The last part drives the clock by hand, in lane 3 only.
+
+[Build the gate interpreter](../installation/dev-environment.md#build-the-native-simulation-engines), save this as `register.rb` and run `bundle exec ruby register.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -141,43 +196,74 @@ ensure
 end
 ```
 
-After the first data write, `peek('Reg.q')` returns `[8, 13, 12, 8, 8, 8, 8, 8]`. Only lane 3 has bit zero set, so the first mask equals eight. Lanes 0, 2 and 3 have bit one set, giving the second mask of thirteen.
+It prints what `peek` returned after the first write:
 
-The explicit clock mask then raises only lane 3. It captures zero, leaving the bytes `[2, 0, 6, 0]`. Three more ticks leave those bytes unchanged because the clock levels stay fixed.
+```text
+[8, 13, 12, 8, 8, 8, 8, 8]
+```
 
-| Native call | Data layout |
-| --- | --- |
-| `poke(name, integer)` | A mask with one bit per lane. The runtime applies the mask to every bit of the port and repeats its low 64 bits for each group of 64 lanes. |
-| `poke(name, array)` | One unsigned value per lane, including for a single-lane bus. The native interface takes the low 64 bits of each element. Missing lanes receive zero and extra elements are ignored. |
-| `peek(name)` | One integer mask for a one-bit output. A wider output returns an array of masks, bit zero first. The Ruby wrapper joins multiple 64-bit groups into one integer per output bit. |
+The four registers hold 2, 0, 6 and 255. To see how these numbers contain them, write each one in binary, with lane 3 on the left:
 
-For a single test of an eight-bit bus use `[5]`. A scalar `5` selects lanes 0 and 2 on **every** bit of the bus. For more than 64 lanes with distinct inputs, use the array form even on a one-bit port.
+| Bit of the register | Number | Lane 3 (255) | Lane 2 (6) | Lane 1 (0) | Lane 0 (2) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 8 | 1 | 0 | 0 | 0 |
+| 1 | 13 | 1 | 1 | 0 | 1 |
+| 2 | 12 | 1 | 1 | 0 | 0 |
+| 3 to 7 | 8 | 1 | 0 | 0 | 0 |
 
-## Runtime selection and inspection
+After the clock rises in lane 3 alone, only that lane stores the new zero. The registers then hold 2, 0, 6 and 0. The three further ticks change nothing, because the clock stays high.
 
-`CIRCT::Sim.gate_level(design, backend: :interpreter, lanes: 64)` lowers and starts a simulator in one call. This convenience method accepts an explicit interpreter, JIT or compiler. For `backend: :auto`, SIMD selection or a precomputed netlist, pass the IR or its JSON string to [`CIRCT::Sim::Native::Netlist::Simulator.new`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-gates/lib/rhdl/sim/native/netlist/simulator.rb). Loading saved JSON skips synthesis.
+<a id="runtime-selection-and-inspection"></a>
 
-| Requested backend | `backend` result | Capacity |
+## Choose a gate engine
+
+`CIRCT::Sim.gate_level(design, backend: :interpreter, lanes: 64)` converts the design and starts a simulator in one step. If you already have a netlist, pass it, or its JSON text, to [`CIRCT::Sim::Native::Netlist::Simulator.new`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-gates/lib/rhdl/sim/native/netlist/simulator.rb). That is also the only way to use `:auto`.
+
+| `backend:` | What it does | Most lanes |
 | --- | --- | --- |
-| `:interpreter` | `:interpret` | Up to 64 lanes |
-| `:jit` | `:jit` | Up to 64 lanes |
-| `:compiler` | `:compile` | Up to 64 scalar, 256 AVX2 or 512 AVX-512 lanes on a supported host |
-| `:auto` | Selected engine | Tries installed compiler, JIT and interpreter in that order |
+| `:interpreter` (default) | Starts immediately | 64 |
+| `:jit` | Creates machine code in memory | 64 |
+| `:compiler` | Compiles a native library. Slowest to start. | 512, depending on the processor |
+| `:auto` | Uses the first one that is installed: compiler, JIT, then interpreter | |
 
-The default is the interpreter with 64 lanes. Automatic SIMD selection on the compiler uses scalar mode up to 64 lanes. The compiler also accepts `simd: :auto`, `:scalar`, `:avx2` or `:avx512`. `simd_mode` reports the selected mode. The wrapper invokes compiler setup on construction. Check `compiled?` and `generated_code` on a compiling backend. Use `input_names`, `output_names` and `stats` to check the port map and record `lanes`, `gate_count`, `dff_count` and `net_count`. Always call `close` on native simulators.
+The compiler can process more lanes at once with wider processor instructions. By default it chooses for you, or you can pass `simd:`.
 
-If no matching native library is installed, construction raises `LoadError`. For an explicit Ruby reference evaluator use `CIRCT::Sim::Native::Netlist::RubySimulator.new(ir, lanes: 4)`. Its integer masks use Ruby's arbitrary precision. Compare common widths and lane counts when checking parity across engines.
+| `simd:` | Lanes |
+| --- | --- |
+| `:scalar` | Up to 64 |
+| `:avx2` | Up to 256 |
+| `:avx512` | Up to 512 |
 
-## Batch coverage and verification
+After creating a simulator, `backend` and `simd_mode` say what was chosen, `input_names` and `output_names` list the pins and `stats` gives the number of lanes, gates, flip-flops and nets. Call `close` when you have finished.
 
-`bundle exec circt gates --stats` measures the current [batch](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/config.rb). Its 53 entries cover the 13 gates and bitwise operators, 12 sequential components, 10 arithmetic components, 16 routing and bit-manipulation components, the instruction decoder and the eight-bit CPU. See [component behavior](./components.md) and the [pin tables](../components/index.md). Lower other designs individually to test the operations and state they require.
+`LoadError` means that the engine isn't [built or installed](../installation/dev-environment.md#build-the-native-simulation-engines). For a slow version in pure Ruby, use `CIRCT::Sim::Native::Netlist::RubySimulator.new(ir, lanes: 4)`.
 
-`--export` writes JSON and summaries under `export/gates`. `--simcpu` exports the example datapath. `--clean` removes gate exports. A change in width, passes or compiler version can change the logical counts. The two-state model has no unknown or high-impedance value and no wire delays. Physical cost and timing require [mapping and routing](../synthesis/fpga-workflows.md).
+<a id="batch-coverage-and-verification"></a>
 
-For a discrepancy, reduce to one lane, align clock phases and initialization, then compare each output at each step. The [state tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/netlist/state_parity_spec.rb) exercise storage timing. The [clock tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/netlist/clock_parity_spec.rb) exercise domain transitions. From the workspace run `bundle exec rspec spec/rhdl/codegen/netlist_design_spec.rb spec/rhdl/codegen/gate_level_equivalence_spec.rb`. The separate `spec/rhdl/codegen/export_verilog_spec.rb` checks generated HDL with Icarus Verilog. For throughput comparisons, record the engine, lane count and circuit with the [benchmark results](./performance.md#benchmarks).
+## Gate counts for the library
 
-## Runtime sources
+`bundle exec circt gates --stats` counts the gates in 53 components: most of the [component library](./components.md), plus the decoder and processor of CPU8. The other options are in the [command-line reference](./cli.md#count-or-save-gates).
 
-Set `RHDL_DUMP_NETLIST=1` during lowering to retain `tmp/netlists/<name>.json`. Compare named port maps, [primitive types](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/primitives.rb), state cells and schedule before attributing a difference to an evaluator. Use a distinct name for each lowering to keep earlier dumps.
+A gate count is only a rough guide. It changes with the width, the compiler version and its settings, and doesn't tell you how large or fast a real chip would be. For that, [place and route the design](../synthesis/fpga-workflows.md).
 
-The native [interpreter](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_interpreter/src/lib.rs), [JIT](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_jit/src/lib.rs) and [compiler](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_compiler/src/lib.rs) supply different combinational evaluators. They share the [netlist loader, lane packing and state transition logic](https://github.com/circtio/circt-runtime/blob/main/netlist/common/mod.rs). If all three agree on combinational results but diverge from Ruby after a clock, inspect the inferred clock pins and active edges first.
+<a id="runtime-sources"></a>
+
+## Find a difference
+
+If the gate simulator disagrees with another engine:
+
+1. Use one lane, with the same starting values and the same clock levels.
+2. Compare the outputs after every step until you find the first difference.
+3. If it appears only after a clock edge, check `clock_inputs` first. If it appears without one, check the gates.
+4. Set `RHDL_DUMP_NETLIST=1` to save the netlist to `tmp/netlists/`, and compare the pins, gates, flip-flops and schedule.
+
+To run the project's own checks, use these commands in the workspace.
+
+```sh
+bundle exec rspec spec/rhdl/codegen/netlist_design_spec.rb
+bundle exec rspec spec/rhdl/codegen/gate_level_equivalence_spec.rb
+```
+
+The tests for [stored values](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/netlist/state_parity_spec.rb) and [clocks](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/netlist/clock_parity_spec.rb) show the exact expected behavior.
+
+The [interpreter](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_interpreter/src/lib.rs), [JIT](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_jit/src/lib.rs) and [compiler](https://github.com/circtio/circt-runtime/blob/main/netlist/netlist_compiler/src/lib.rs) calculate gates in their own way, but [share the code](https://github.com/circtio/circt-runtime/blob/main/netlist/common/mod.rs) for clocks, stored values and lanes. If all three give the same wrong answer after a clock edge, the problem is probably there or in the netlist.

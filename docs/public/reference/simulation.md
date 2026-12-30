@@ -149,7 +149,7 @@ After each change, the simulator updates only the [components that depend on it]
 
 ## Compiled engines
 
-To run a compiled design, load the Ruby package for the engine you want. You also have to install or [build the engine itself](../installation/dev-environment.md#add-native-simulation).
+To run a compiled design, load the Ruby package for the engine you want. You also have to install or [build the engine itself](../installation/dev-environment.md#build-the-native-simulation-engines).
 
 | Package | `backend:` | What it does |
 | --- | --- | --- |
@@ -263,7 +263,7 @@ ensure
 end
 ```
 
-This shows that the registers agree after each instruction. It doesn't show that the hardware read memory in the right order in between. If that matters, look at the [bus activity](../showcase/building-a-6502.md#indirect-jmp-at-a-page-boundary) as well.
+This shows that the registers agree after each instruction. It doesn't show that the hardware read memory in the right order in between. If that matters, look at the [bus activity](../showcase/building-a-6502.md#jump-through-a-pointer) as well.
 
 <a id="parity-and-performance"></a>
 

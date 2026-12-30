@@ -16,7 +16,7 @@ The example is a register with an enable input. Suppose it seems to change while
 
 A waveform shows how each signal changes over time. This program saves one as a VCD (Value Change Dump) file, which any waveform viewer can open. In the middle step it offers the value 99 while `en` is low, so the output should stay at 42.
 
-[Build the native interpreter](../installation/dev-environment.md#add-native-simulation) first, then save this as `trace.rb` and run `bundle exec ruby trace.rb`.
+[Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) first, then save this as `trace.rb` and run `bundle exec ruby trace.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -123,7 +123,7 @@ You can try the same techniques on this register.
 4. Under **Probe**, select `q`, enter `42` and choose **Check**.
 5. Set `en=1`, enter `99` and choose **Run until**. The next clock edge loads the byte and stops the simulation.
 
-<div data-lab="register"></div>
+<div data-lab="register"><a hidden href="https://circt.io/embed/v1/index.html?demo=register&view=inspect">Open this circuit on circt.io</a></div>
 
 **Tests** runs the register's own test suite on a separate copy, so it doesn't disturb your session. The larger [browser simulator](../simulation/browser-simulation.md) has breakpoints and recordings for whole computers.
 

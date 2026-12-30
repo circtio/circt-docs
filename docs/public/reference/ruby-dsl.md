@@ -12,8 +12,8 @@ Load the language with `require 'circt/dsl'`. A **class** describes a circuit. A
 
 | Task | Reference |
 | --- | --- |
-| Define a component's pins | [Ports and wires](#ports-and-internal-wires), [parameters](#parameter-binding) |
-| Describe logic | [Behavior](#combinational-behavior), [operators](#operators-and-widths), [selection](#multiplexers-and-decode-tables) |
+| Define a component's pins | [Ports and wires](#ports-and-internal-wires), [parameters](#parameters) |
+| Describe logic | [Behavior](#combinational-behavior), [operators](#operators-and-widths), [selection](#choose-between-values) |
 | Store values | [Clocked blocks](#clocked-behavior), [memory](#memory-ports), [state machines](#state-machines) |
 | Combine components | [Instances](#instances-and-connections), [vectors](#vectors), [bundles](#bundles) |
 | Compile and test | [Compile and export](#compilation-and-export), [compare engines](#compare-ruby-with-the-compiled-design) |
@@ -234,7 +234,7 @@ end
 check_operand(Operand.new('operand'))
 ```
 
-`case_expr(selector, choices, default: 0, width: n)` works the same way but lets you set the width of the result. Clocked blocks have a similar method called [`case_of`](#clocked-cases-and-priority).
+`case_expr(selector, choices, default: 0, width: n)` works the same way but lets you set the width of the result. Clocked blocks have a similar method called [`case_of`](#choose-between-values-in-a-clocked-block).
 
 ## Clocked behavior
 
@@ -759,7 +759,7 @@ A component class also has [its own export methods](https://github.com/circtio/c
 | Ruby objects for each operation | `to_circt_nodes` for the top module, or `to_flat_circt_nodes` with everything inside it merged |
 | FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
 | Verilog | `to_verilog` or `to_verilog_hierarchy` |
-| Runtime JSON | `to_circt_runtime_json`, for older low-level programs. To run a design later, use a [saved model](./simulation.md#save-and-replay-the-pipeline). |
+| Runtime JSON | `to_circt_runtime_json`, for older low-level programs. To run a design later, use a [saved model](./simulation.md#save-a-model-and-run-it-later). |
 
 The text formats always include the components inside this one. If you compare `sum.fir` with `sum.mlir`, you can see how [LLVM CIRCT translates](./compiler.md#compile-firrtl) the `reduce_xor` in `AddWord`. See [export options](./export.md) and [compiler diagnostics](./compiler.md).
 
@@ -791,7 +791,7 @@ CIRCT::Test.check(part.new('copy'), [
 ])
 ```
 
-To get Ruby source files instead of classes in memory, see [Generate Ruby from a design](./import.md#regenerate-ruby). Older code may use `import_circt_mlir`, `raise_circt_components`, `raise_circt_sources` or `raise_circt` from `CIRCT::Codegen`. They still work and do the same things.
+To get Ruby source files instead of classes in memory, see [Generate Ruby from a design](./import.md#create-ruby-from-a-design). Older code may use `import_circt_mlir`, `raise_circt_components`, `raise_circt_sources` or `raise_circt` from `CIRCT::Codegen`. They still work and do the same things.
 
 <a id="cross-engine-checks"></a>
 
@@ -799,7 +799,7 @@ To get Ruby source files instead of classes in memory, see [Generate Ruby from a
 
 Run the same vectors on the Ruby object and on a compiled session, to make sure that compiling didn't change the behavior. Only code inside hardware blocks is compiled. If you write your own Ruby `propagate` method, the compiler knows nothing about it.
 
-[Build the native interpreter](../installation/dev-environment.md#add-native-simulation) and save this beside `address.rb` and `history.rb`. Loading those files runs their checks in Ruby. The loop then repeats the checks on the compiled versions.
+[Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) and save this beside `address.rb` and `history.rb`. Loading those files runs their checks in Ruby. The loop then repeats the checks on the compiled versions.
 
 <!-- test:native -->
 ```ruby

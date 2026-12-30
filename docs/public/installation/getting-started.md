@@ -19,7 +19,7 @@ gem install circt-dsl --pre
 
 An inverter outputs the opposite of its input. Select NOT in the simulator and switch input A on and off. The output is high only when A is low.
 
-<div data-lab="gates"></div>
+<div data-lab="gates"><a hidden href="https://circt.io/embed/v1/index.html?demo=gates&view=inspect">Open this circuit on circt.io</a></div>
 
 To build the same circuit yourself, save this as `inverter.rb` in a new directory.
 

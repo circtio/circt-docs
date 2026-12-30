@@ -44,7 +44,7 @@ On Linux, if a tool can't find a shared library, add the local library directory
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 ```
 
-To confirm that everything works together, [export the eight-bit register](./first-circuit.md#export-the-register).
+To confirm that everything works together, [export the eight-bit register](./first-circuit.md#export-the-register-as-verilog).
 
 The helper programs are cached under `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`, and are rebuilt when their sources, the compiler command or the release changes. If you are about to time a test, run `bundle exec rake build:circt_host` first so that the build isn't included in the measurement.
 

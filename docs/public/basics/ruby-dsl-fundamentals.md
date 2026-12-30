@@ -89,7 +89,7 @@ Because a component is Ruby code, a loop can create as much logic as you need. T
 
 You can see the rule in the simulator. Select XOR and try all four input pairs. Changing one input from 0 to 1 always flips the result.
 
-<div data-lab="gates"></div>
+<div data-lab="gates"><a hidden href="https://circt.io/embed/v1/index.html?demo=gates&view=inspect">Open this circuit on circt.io</a></div>
 
 Save this as `bit_parity.rb` and run `ruby bit_parity.rb`.
 

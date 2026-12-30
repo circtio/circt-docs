@@ -8,7 +8,7 @@ tags:
 
 After compiling a design, you run it through a `CIRCT::Session`. A session lets you set pins, step the clock and check outputs, and the same calls work with every engine. This level of simulation, which follows the values in registers and in the logic between them, is called **RTL** (register-transfer level) simulation.
 
-These examples use the native interpreter, so first [set up the compiler and build the native engines](../installation/dev-environment.md#add-native-simulation).
+These examples use the native interpreter, so first [set up the compiler and build the native engines](../installation/dev-environment.md#build-the-native-simulation-engines).
 
 ## Step a register
 
@@ -60,7 +60,7 @@ The last check passes because the library register has an asynchronous reset, wh
 
 ## Choose an engine
 
-You select an engine with the `backend:` option. Load its [Ruby package](../installation/ruby-sdk.md#ruby-entry-points) and build or install the engine first.
+You select an engine with the `backend:` option. Load its [Ruby package](../installation/ruby-sdk.md#what-each-package-provides) and build or install the engine first.
 
 | `backend:` | What it is | Use it to |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ puts "#{cases.size} cases match on both engines"
 
 You can work through the same cases by hand in the simulator. With all three inputs at 1, the total is 3, so both the sum and the carry are 1.
 
-<div data-lab="adder"></div>
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
 
 To try another engine, change `backend:` and leave the test cases alone. For a circuit with a clock, the cases also need to include the clock levels, as shown in [Regression and compatibility tests](../tools/verification.md).
 

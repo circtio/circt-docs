@@ -14,7 +14,7 @@ After you change a design or switch engines, you want to know that everything st
 
 For a circuit with a clock, compare the outputs twice per cycle: once while the clock is low and once after the rising edge. If you compared only after the edge, you would miss a register that updates half a cycle too early.
 
-This program checks a register in the Ruby interpreter, then in the native interpreter, and compares the two sets of results. [Build the native interpreter](../installation/dev-environment.md#add-native-simulation) first, then save it as `register_parity.rb` and run `bundle exec ruby register_parity.rb`.
+This program checks a register in the Ruby interpreter, then in the native interpreter, and compares the two sets of results. [Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) first, then save it as `register_parity.rb` and run `bundle exec ruby register_parity.rb`.
 
 <!-- test:native -->
 ```ruby

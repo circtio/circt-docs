@@ -4,47 +4,52 @@ tags:
   - reference
 ---
 
-Use these pages to check a pin, a clock edge, a command option or a compiler boundary. For a first circuit, start with the [register guide](../installation/first-circuit.md). For complete programs running on the hardware, see the [engineering books](https://circt.io/blog/).
+Look up details here: a method, a pin, a command option or the exact timing of a part. If you want to learn how to do something, start with the [guides](../index.md). If you meet a word you don't know, see the [glossary](./glossary.md).
 
 ## Ruby and components
 
-| Reference | What it specifies |
+| Page | What you find there |
 | --- | --- |
-| [Ruby hardware DSL](./ruby-dsl.md) | Port declarations, widths, expressions, state, structural wiring and aggregate interfaces |
-| [Component behavior](./components.md) | Selection, arithmetic, storage and timing rules for the library |
-| [Pin tables](../components/index.md) | Input and output names and default widths for every library part |
-| [SDK entry points](../installation/ruby-sdk.md#ruby-entry-points) | Packages to load in a Ruby program, including board-specific dependencies |
-| [Test vectors](../basics/testing-with-rspec.md#vector-fields-and-clock-semantics) | Input retention, edge timing, expected values and assertion failures |
+| [Ruby DSL reference](./ruby-dsl.md) | Everything you can write in a component: ports, widths, logic, registers and connections |
+| [Component behavior](./components.md) | What each library component does, and when |
+| [Pins of the library components](../components/index.md) | Names and widths of all inputs and outputs |
+| [Ruby packages](../installation/ruby-sdk.md#what-each-package-provides) | What to `require` |
+| [Test vectors](../basics/testing-with-rspec.md#write-vectors-for-clocked-circuits) | How tests set inputs, move the clock and compare results |
+| [Glossary](./glossary.md) | Short explanations of technical terms |
 
-## Compiler and runtime
+<a id="compiler-and-runtime"></a>
 
-| Reference | What it specifies |
+## Compiler and simulation
+
+| Page | What you find there |
 | --- | --- |
-| [Compiler API](./compiler.md) | Inputs, [FIRRTL compilation](./compiler.md#compile-firrtl), top selection, verified designs, emitter contracts, diagnostics and source maps |
-| [Import and regeneration](./import.md) | Source preparation, profiles, reports and conversion to editable Ruby |
-| [HDL export](./export.md) | Verilog and FIRRTL options, hierarchy, module names and output files |
-| [Simulation](./simulation.md) | Backend capabilities, state updates and execution order |
-| [Gate-level execution](./gate-level.md) | Lowering, primitive nets, storage, lane packing and verification |
-| [Performance](./performance.md) | Choosing a backend and separating build cost from execution time |
+| [Compiler API](./compiler.md) | Compiling Ruby, [FIRRTL](./compiler.md#compile-firrtl) or MLIR from a program, and error messages |
+| [Importing HDL as Ruby](./import.md) | Supported language features, and what to do about the others |
+| [Import and export formats](./export.md) | Options for Verilog, FIRRTL and netlists |
+| [Simulation API](./simulation.md) | Methods to run a circuit, and the differences between engines |
+| [Gate netlists and simulation](./gate-level.md) | The netlist format, and running many tests at once |
+| [Simulation performance](./performance.md) | Choosing an engine and running benchmarks |
+| [Past benchmark results](./benchmark-results.md) | Earlier measurements |
 
 ## Tools and debugging
 
-| Reference | What it specifies |
+| Page | What you find there |
 | --- | --- |
-| [Command line](./cli.md) | Component selection, commands, flags and runner arguments |
-| [Ruby debugger](./debugging.md) | Probes, watches, breakpoints and waveform capture |
-| [Diagrams](./diagrams.md) | Hierarchy, netlists, rendering options and output formats |
-| [Web simulator](./web-simulator.md) | Runners, controls, state, traces and worker behavior |
-| [Embed API](../tools/embedding.md#host-controls-and-events) | Element attributes, control messages, event payloads and trace exports |
+| [Command-line reference](./cli.md) | All commands and options |
+| [Debugging API](./debugging.md) | Watching signals, breakpoints and recordings |
+| [Diagram and schematic formats](./diagrams.md) | Drawing a circuit, and the file formats |
+| [Web simulator reference](./web-simulator.md) | Controls, included systems and commands |
+| [How the web simulator works](./web-simulator-internals.md) | For developers of the simulator, and for hosting your own copy |
+| [Embedded circuits](../tools/embedding.md#control-a-circuit-from-javascript) | Controlling an embedded circuit from a web page |
 
 ## Processors and systems
 
-| Hardware | Implementation reference | Program walkthrough |
-| --- | --- | --- |
-| CPU8 | [Instruction encoding and memory](./cpu8.md) | [Checksum and display](https://circt.io/blog/series/cpu8/) |
-| MOS 6502 | [Core, addressing and bus cycles](./mos-6502.md) | [Subroutines and sorting](https://circt.io/blog/series/mos-6502/) |
-| Apple II | [Memory, video and devices](./apple-ii.md) | [Keyboard to display](https://circt.io/blog/series/apple-ii/) |
-| Game Boy | [SM83, cartridge bus and peripherals](./game-boy.md) | [Tile data to LCD](https://circt.io/blog/series/game-boy/) |
-| RISC-V | [RV32 cores, ISA and platform](./risc-v.md) | [Serial I/O and xv6](https://circt.io/blog/series/risc-v/) |
+| System | Reference | Introduction | Articles |
+| --- | --- | --- | --- |
+| CPU8 | [CPU8 reference](./cpu8.md) | [Guide](../showcase/8bit-cpu.md) | [Series](https://circt.io/blog/series/cpu8/) |
+| MOS 6502 | [MOS 6502 reference](./mos-6502.md) | [Guide](../showcase/building-a-6502.md) | [Series](https://circt.io/blog/series/mos-6502/) |
+| Apple II | [Apple II reference](./apple-ii.md) | [Guide](../showcase/apple-ii-system.md) | [Series](https://circt.io/blog/series/apple-ii/) |
+| Game Boy | [Game Boy reference](./game-boy.md), [display and sound](./game-boy-display-and-sound.md), [cartridges](./game-boy-cartridges.md), [in the browser](./web-simulator-game-boy.md) | [Guide](../showcase/game-boy-implementation.md) | [Series](https://circt.io/blog/series/game-boy/) |
+| RISC-V | [RISC-V reference](./risc-v.md), [devices and operating systems](./risc-v-systems.md) | [Guide](../showcase/risc-v-rv32i.md) | [Series](https://circt.io/blog/series/risc-v/) |
 
-For imported designs, see [AO486](../showcase/ao486.md), [SPARC64](../showcase/sparc64.md), [OpenSPARC T1](../showcase/open-sparc-t1.md) and [Chisel riscv-mini](../showcase/riscv-mini.md). Each guide identifies the source preparation, top module and checks for that design.
+For systems that were imported from other projects, see [AO486](../showcase/ao486.md), [SPARC64](../showcase/sparc64.md), [OpenSPARC T1](../showcase/open-sparc-t1.md) and [riscv-mini](../showcase/riscv-mini.md).

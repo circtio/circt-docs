@@ -69,7 +69,7 @@ A good first file to read is [this register](https://github.com/circtio/circt-wo
 
 ## Compare the Ruby version with the original
 
-The tests compile the original Verilog and the Ruby version separately, run the same programs on both and compare every memory transfer. You need the [native engines](../installation/dev-environment.md#add-native-simulation), Verilator, Arcilator, a C++ compiler, `llc`, `ld.lld`, `llvm-objcopy` and a version of `llvm-mc` that supports SPARCV9.
+The tests compile the original Verilog and the Ruby version separately, run the same programs on both and compare every memory transfer. You need the [native engines](../installation/dev-environment.md#build-the-native-simulation-engines), Verilator, Arcilator, a C++ compiler, `llc`, `ld.lld`, `llvm-objcopy` and a version of `llvm-mc` that supports SPARCV9.
 
 ```sh
 bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb

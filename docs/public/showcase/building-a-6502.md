@@ -52,7 +52,7 @@ The [harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-
 
 A jump changes the program counter, so that the next instruction comes from somewhere else. In an absolute jump, the two bytes after the instruction are the target address. Step through it and watch the processor read the instruction and then the two address bytes. The program counter changes last.
 
-<div data-lab="mos6502" data-preset="absolute"></div>
+<div data-lab="mos6502" data-preset="absolute"><a hidden href="https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=absolute">Open this circuit on circt.io</a></div>
 
 <a id="indirect-jmp-at-a-page-boundary"></a>
 
@@ -62,7 +62,7 @@ An **indirect** jump goes one step further. The two bytes in the instruction are
 
 This is where the quirk appears. Memory is divided into pages of 256 bytes. If the pointer's low byte is the last byte of a page, the original 6502 reads the high byte from the **start of the same page**, not from the start of the next one.
 
-<div data-lab="mos6502"></div>
+<div data-lab="mos6502"><a hidden href="https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect">Open this circuit on circt.io</a></div>
 
 In the simulator, compare a pointer at `$12FE` with one at `$12FF`.
 

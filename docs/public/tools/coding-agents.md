@@ -58,7 +58,7 @@ Run the original command again, followed by the [test suite](./verification.md) 
 
 ## Check the exported Verilog
 
-If the change affects exported hardware, export it with the project's own command and [compiler](../installation/dev-environment.md#install-the-pinned-compiler). For the library counter, export into a fresh directory from the workspace root.
+If the change affects exported hardware, export it with the project's own command and [compiler](../installation/dev-environment.md#install-the-compiler). For the library counter, export into a fresh directory from the workspace root.
 
 ```sh
 out=$(mktemp -d)

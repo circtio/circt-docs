@@ -40,7 +40,7 @@ In a netlist, every wire has a number. Each line of output shows a pin, the type
 
 You can see the same thing in the simulator. Set the carry input to zero and the full adder behaves like a half adder.
 
-<div data-lab="adder"></div>
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
 
 <a id="lower-a-full-adder"></a>
 

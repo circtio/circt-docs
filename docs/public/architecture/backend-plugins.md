@@ -14,7 +14,7 @@ A backend prepares a design and runs it. If you have your own simulator, you can
 
 The workspace contains a [short example in Ruby](https://github.com/circtio/circt-workspace/blob/main/examples/backends/truth_table.rb). It works out the answer to every possible input in advance and stores the answers in a table, so running it only means looking up a row.
 
-[Build the native interpreter](../installation/dev-environment.md#add-native-simulation), which the example uses to fill its table. Save this as `table.rb` at the workspace root and run `bundle exec ruby table.rb`.
+[Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines), which the example uses to fill its table. Save this as `table.rb` at the workspace root and run `bundle exec ruby table.rb`.
 
 <!-- test:native -->
 ```ruby

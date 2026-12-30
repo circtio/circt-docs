@@ -1,29 +1,35 @@
 ---
-title: "Verilog exchange and gate netlists"
+title: "Import and export formats"
 tags:
   - reference
   - synthesis
   - ruby
 ---
 
-A verified design fixes the top symbol, parameters and child definitions. Keep that design when you need to produce both Verilog for another tool and a gate netlist for simulation. They use different lowering paths and preserve different information.
+This page covers the files you can create from a design, and the files you can turn into one. It describes the options of `circt export` and `circt import`, and the matching Ruby methods.
 
-## Verilog export
+If you're new to this, start with a guide: [Export Verilog](../synthesis/verilog-export.md), [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md) or [Gate synthesis](../synthesis/gate-synthesis.md). Everything here needs the [workspace and compiler](../installation/dev-environment.md).
 
-The compiler can translate ports, wires, child instances, memories, `behavior` expressions and `sequential` state described in the [Ruby DSL](./ruby-dsl.md). A Ruby `propagate` method alone implements reference simulation behavior. Express the circuit in the DSL before exporting it. File operations, a host peripheral and other state outside the design stay in the host program.
+<a id="verilog-export"></a>
 
-| Input | Export contract |
+## Export Verilog from Ruby
+
+| You have | Use |
 | --- | --- |
-| Component class | `CIRCT::HDL::Register.to_verilog(top_name: 'Reg')` uses class defaults. `to_mlir` and `to_ir` include child definitions. Inspect `design.top` for a single module. |
-| Initialized instance | `CIRCT::Codegen.verilog(instance, top_name: 'Reg')` elaborates the selected instance parameters. |
-| `CIRCT::Design` | `CIRCT::Codegen.verilog(design)` uses its full translation unit. Passing a different `top_name:` raises an error. Choose the symbol when compiling. |
-| MLIR text | `CIRCT::Codegen.verilog_from_mlir(text, input_format: 'mlir')` verifies the unit and runs `firtool`. With `split: true` it returns a hash keyed by each emitted `.sv` file's basename without its extension. |
+| A component class | `CIRCT::HDL::Register.to_verilog(top_name: 'Reg')`, which uses the default parameters |
+| A component object | `CIRCT::Codegen.verilog(instance, top_name: 'Reg')`, which uses the object's own parameters |
+| A design | `CIRCT::Codegen.verilog(design)`. The name was fixed when you compiled it, so a different `top_name:` raises an error. |
+| MLIR text | `CIRCT::Codegen.verilog_from_mlir(text, input_format: 'mlir')`. With `split: true`, it returns one entry for each module. |
 
-`CIRCT::Codegen.write_verilog(source, path: 'module.v')` writes the result directly. Create parent directories first. To select the tool path or pass additional arguments, use `verilog_via_circt` or `write_verilog_via_circt` with `tool:` and `extra_args:`. The exporter checks for the pinned `firtool`.
+The result always includes the components inside. To write a file directly, use `CIRCT::Codegen.write_verilog(source, path: 'module.v')`. The directory has to exist already. To use another `firtool` or pass it more options, call `verilog_via_circt` or `write_verilog_via_circt` with `tool:` and `extra_args:`.
 
-### Check parameter binding and state width
+Only code inside [hardware blocks](./ruby-dsl.md) is exported. A Ruby method such as `propagate`, and anything your program does outside the circuit, isn't.
 
-This test exports the same 12-bit register twice and checks the state width on the gate side. Run it as a Ruby script with the [workspace bundle and compiler](../installation/dev-environment.md). It requires no simulation engine.
+<a id="check-parameter-binding-and-state-width"></a>
+
+### Example: export one design in three formats
+
+This program exports a 12-bit register as MLIR, Verilog and a gate netlist. It then checks that all twelve bits are still there.
 
 <!-- test:compiled -->
 ```ruby
@@ -49,13 +55,20 @@ raise 'incomplete schedule' unless copy.schedule.sort == (0...copy.gates.size).t
 p [design.top_name, copy.dffs.size, copy.gates.size]
 ```
 
-Inspect `Sample12.v` for `[11:0]` on `d` and `q`. Width-one ports are scalars. The generated event control contains both `posedge clk` and `posedge rst` because this register has asynchronous reset. A synchronous reset is sampled on the clock edge. Verify reset assertion between edges, the reset value and the hold behavior with enable low before integrating a replacement. The [Verilog export guide](../synthesis/verilog-export.md) includes test vectors for a synchronous register.
+Open `Sample12.v` to see the result. Three things to know about the Verilog:
 
-The compiler escapes MLIR identifiers and `firtool` chooses legal output names. Use the final module header to bind ports. Keep suffixes such as `_fir` intact since they can belong to user-defined identifiers. In the JSON artifact, port names are qualified by the top. Reloading JSON can turn the Ruby hash keys into symbols, which is why the test normalizes them before lookup.
+- A one-bit port has no range, so only `d` and `q` have `[11:0]`.
+- This register resets immediately, so its `always` block lists both `posedge clk` and `posedge rst`. A synchronous reset would list only the clock.
+- Module names can differ slightly from the Ruby names, because some names aren't allowed in Verilog. Copy them from the exported file, and don't remove endings such as `_fir`.
 
-## FIRRTL export
+If you plan to replace existing hardware with an exported module, test the reset, the reset value and what happens while the enable is off. [Export Verilog](../synthesis/verilog-export.md) shows how.
 
-Use the [source checkout](../installation/dev-environment.md) with the pinned CIRCT tools. RubyGems version `0.1.0.pre.1` predates FIRRTL export. The CLI compiles a Ruby component afresh and saves the exact [FIRRTL input](./compiler.md#compile-firrtl), including child definitions, specialized bindings and source locations.
+<a id="firrtl-export"></a>
+
+## Export FIRRTL
+
+> [!WARNING]
+> This needs the workspace. The gem on RubyGems, `0.1.0.pre.1`, is too old to export FIRRTL.
 
 ```sh
 bundle exec circt export --lang firrtl --out build/rtl --top MyCounter CIRCT::HDL::Counter
@@ -63,33 +76,47 @@ bundle exec circt export --lang firrtl --out build/rtl arithmetic/alu_16bit
 bundle exec circt export --all --lang firrtl --scope lib
 ```
 
-The first command produces `build/rtl/MyCounter.fir`. The second retains the catalog entry's 16-bit ports. To replay a file with SDK annotations for presets and ROMs, use `CIRCT.compile(File.read('build/rtl/MyCounter.fir'), frontend: :firrtl)`. Its `top_name` is `MyCounter`.
+The first command writes `build/rtl/MyCounter.fir`. The file contains the circuit and everything inside it, with source locations.
 
-## Single and batch exports
+To compile it again, use `CIRCT.compile(File.read('build/rtl/MyCounter.fir'), frontend: :firrtl)`. Don't pass it to `firtool` yourself, because [some details would be lost](./compiler.md#how-firrtl-represents-a-ruby-design).
 
-`circt export` takes one [component reference](./cli.md#component-references) with `--lang verilog` or `--lang firrtl` and a required `--out DIR`. The workspace alias `rhdl export` accepts the same options. The destination filename defaults to the underscored basename of the reference. `--top NAME` explicitly sets both the module symbol and the filename stem. The batch mode takes a scope and uses the catalog's relative paths.
+<a id="single-and-batch-exports"></a>
+
+## Export from the command line
+
+You can export one component or many.
 
 ```sh
 bundle exec circt export --lang verilog --top Count --out build/rtl sequential/counter
 bundle exec circt export --all --scope lib --out build/library
 ```
 
-| Option | Effect |
+For one component, give its [name](./cli.md#component-names), `--lang` and `--out`. The file is named after the component unless you use `--top`. For many, use `--all` with a `--scope`.
+
+| Option | What it does |
 | --- | --- |
-| `--all` | Export the selected components. Batches default to Verilog. `--out DIR` relocates the batch. |
-| `--lang LANG` | `verilog` writes `.v` files under `export/verilog/`. `firrtl` writes `.fir` files under `export/firrtl/`. |
-| `--scope lib` | Select library components. The example CPU is in the examples scope. |
-| `--scope examples` | Select available CPU8 and MOS 6502 classes. Requires `circt-cpu8` or `circt-mos6502`. |
-| `--scope all` | Default batch scope. Includes the library and installed examples from this list. |
-| `--tool PATH` | Verilog only. Select a `firtool` executable, defaulting to `firtool` on the tool path. |
-| `--tool-arg ARG` | Verilog only. Forward one additional exporter argument. Repeat for more arguments. |
-| `--clean` | Remove matching files from both default export trees. Supply `--lang` to limit cleanup to one format. The command uses the configured trees even if you pass `--out`. |
+| `--lang LANG` | `verilog` or `firrtl`. With `--all`, the default is `verilog`. |
+| `--out DIR` | Chooses the output directory. With `--all`, the default is `export/verilog/` or `export/firrtl/`. |
+| `--top NAME` | Names both the module and the file |
+| `--all` | Exports many components at once |
+| `--scope lib` | Only the component library |
+| `--scope examples` | Only the CPU8 and MOS 6502 examples, if their gems are installed |
+| `--scope all` | Both. This is the default for `--all`. |
+| `--tool PATH`, `--tool-arg ARG` | Use another `firtool`, or pass it an option. Verilog only. Repeat `--tool-arg` for more options. |
+| `--clean` | Deletes files from the two default directories, whatever `--out` says. Add `--lang` to clean only one of them. |
 
-Both formats require the pinned tools. If one component fails, a batch continues, prints a summary and exits with a nonzero status. Successful files remain on disk. In a build pipeline use a fresh directory, require a successful exit and verify the expected modules before consuming it.
+If one component fails, `--all` continues with the rest, and the exit status then shows an error. In a script, export to an empty directory and check the exit status before using the files.
 
-## Import modes and outputs
+<a id="import-modes-and-outputs"></a>
 
-The reverse path translates source into CIRCT MLIR. **Raising** reconstructs Ruby hardware definitions from that MLIR. Use two invocations to inspect the exact unit that will be raised. The following commands use `Count.v` from the single export above.
+## Import from the command line
+
+`circt import` converts existing hardware to Ruby. It works in two steps, which you can also run separately if you want to look at the result in between:
+
+1. Convert the source to MLIR.
+2. Create Ruby files from the MLIR. The options call this "raising".
+
+These commands do that with the `Count.v` exported above. The second writes `count.rb` and a report to `build/raised/`.
 
 ```sh
 bundle exec circt import --mode verilog --input build/rtl/Count.v --top Count \
@@ -98,64 +125,80 @@ bundle exec circt import --mode circt --input build/translated/Count.core.mlir -
   --out build/raised --report build/raised/count-report.json
 ```
 
-The first invocation ends after translation and cleanup. The second emits `count.rb` and the requested report under `build/raised/`. Use `--out` in every mode, even for a validation pass.
+`--out` is always required. Choose the mode that matches your source.
 
-| Mode | Required source | Processing |
+| `--mode` | Input | What it does |
 | --- | --- | --- |
-| `verilog` | `--input FILE` | Run `circt-verilog` on Verilog or SystemVerilog. The default intermediate path is `<out>/<input-stem>.core.mlir`. |
-| `verilog --source-aware` | `--input FILE --top NAME` | Read Verilog or SystemVerilog declarations and the Moore elaboration. Generate Ruby and a source report. Requires [pyslang 10.0.0](./import.md#verilog-and-systemverilog). |
-| `firrtl` | `--input FILE` with FIRRTL or CHIRRTL text | Generate Ruby for the elaborated configuration. With `--no-raise`, compile directly to `<out>/<input-stem>.core.mlir`. |
-| `mixed` | `--input FILE` for a top source or `--manifest FILE` for a project | Stage a Verilog entry point with [GHDL and a versioned manifest](../synthesis/legacy-ip-integration.md#stage-vhdl-and-mixed-sources). Translate that entry point. The intermediate stem defaults to the resolved top or entry filename. |
-| `circt` | `--input FILE` containing MLIR | Read the unit directly. When raising requires cleanup, the importer puts a normalized copy under the output directory and preserves the input. |
+| `verilog` | `--input FILE` | Converts Verilog or SystemVerilog |
+| `verilog --source-aware` | `--input FILE --top NAME` | Reads the source code itself, so that [parameters can stay adjustable](./import.md#which-parameters-stay-adjustable). Needs [pyslang](./import.md#verilog-and-systemverilog). |
+| `firrtl` | `--input FILE` | Converts FIRRTL or CHIRRTL |
+| `mixed` | `--input FILE` or `--manifest FILE` | Converts a project that [mixes Verilog and VHDL](../synthesis/legacy-ip-integration.md#import-vhdl-or-mixed-projects). Needs GHDL. |
+| `circt` | `--input FILE` | Starts from MLIR. Your file isn't changed. |
 
-| Flag | Behavior |
+These options choose what is created.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--top NAME` | Chooses the main module. Always give it if the file has several. | The only one that no other module uses |
+| `--no-raise` | Stops after MLIR and creates no Ruby files | Creates Ruby |
+| `--mlir-out FILE` | Chooses where to write the MLIR. Not available in the source-aware or `circt` modes. | `<out>/<input name>.core.mlir` |
+| `--report FILE` | Chooses where to write the [report](#import-report) | `<out>/import_report.json` |
+| `--format` | Formats the Ruby files with SyntaxTree. It formats the whole output directory, so use an empty one. | Off |
+
+These control how the source is read.
+
+| Option | What it does |
 | --- | --- |
-| `--top NAME` | Select the root for translation, verification and raising. Specify it when several definitions could be roots. |
-| `--source-aware` | Select the source importer in Verilog mode. FIRRTL mode uses it by default. |
-| `--include-dir DIR`, `--define NAME[=VALUE]`, `--parameter NAME=INT` | Repeat these to pass source-aware Verilog include paths, macros and integer parameter values. A macro without a value defaults to `1`. |
-| `--mlir-out FILE` | Override the intermediate path in ordinary Verilog, mixed or FIRRTL `--no-raise` mode. |
-| `--tool-arg ARG` | Pass one option to `circt-verilog` in ordinary Verilog or mixed mode. Source importers reject raw tool arguments. Repeat for additional options. Import selects the translator automatically. |
-| `--strict`, `--no-strict` | Strict import and raising checks are enabled by default. Inspect the diagnostic lists when relaxing checks. |
-| `--extern NAME` | Declare an unresolved external module to the importer. Repeat for each external dependency. Supply a concrete implementation before running the resulting system. |
-| `--raise`, `--no-raise` | Raising is on by default. Disabling it skips Ruby generation and formatting. Only source-aware Verilog still writes the JSON report. In `circt` mode this reads and validates the input in place. |
-| `--format`, `--no-format` | Optionally run SyntaxTree on the raised output directory. Default off. Use a dedicated directory. |
-| `--report FILE` | Override `<out>/import_report.json` for a raising pass. |
+| `--include-dir DIR` | Adds a directory for include files (source-aware Verilog) |
+| `--define NAME[=VALUE]` | Defines a macro, with the value 1 if you give none (source-aware Verilog) |
+| `--parameter NAME=INT` | Sets a parameter of the main module (source-aware Verilog) |
+| `--tool-arg ARG` | Passes an option to `circt-verilog` (ordinary Verilog and `mixed`) |
+| `--extern NAME` | Says that a module is missing on purpose. You have to supply it before you can run the design. |
+| `--no-strict` | Continues after some problems. Read the errors in the report if you use it. |
 
-In mixed mode, inspect the staged files in `.mixed_import/` before tracing an error back to its source. During a raising pass the importer also emits `<base>.firtool.v` and `<base>.normalized.v` there. The normalized file is currently a copy of the exporter result.
+You can repeat each of these except `--no-strict`.
+
+If a `mixed` import fails, look in `.mixed_import/` inside the output directory. It contains the VHDL after conversion to Verilog, which is what the error message refers to.
 
 ## Import report
 
-Source-aware Verilog and FIRRTL raising write `success`, `strict`, `top`, `module_count`, `raised_files`, `import_diagnostics` and `raise_diagnostics`. Inspect `source_import.modules` for the configuration and source details of each module. With `--mode verilog --source-aware --no-raise`, the report contains no generated files. To compile FIRRTL directly, use `--mode firrtl --no-raise`.
+An import writes a JSON report next to the Ruby files. Check both the exit status and `success` in the report. If the import fails early, there may be no report at all, and if it fails late, some Ruby files may exist even though the import didn't succeed.
 
-Read the report together with the process exit status. A translation failure can occur before a report exists. A later failure can leave generated files beside a report with `success: false`.
-
-| Field | Diagnostic use |
+| Field | What it tells you |
 | --- | --- |
-| `success`, `strict`, `top` | Check the selected root and whether the import and raising passes succeeded under the intended policy. |
-| `module_count`, `raised_files` | Compare the imported hierarchy with the files emitted by the generator. |
-| `extern_modules`, `stub_modules` | Identify unresolved or substituted implementations. |
-| `op_census` | Count operations by dialect and operation name. For the counter, look for register and multiplexer operations. |
-| `modules` | Each record includes the name, line span, expected DSL features for behavior, sequential logic and memory, stub status, and per-module import diagnostics and counts. |
-| `import_diagnostics`, `raise_diagnostics` | Separate ingestion errors from generator and formatter diagnostics. |
-| `artifacts`, `mixed_import` | Locate the core MLIR and any additional artifacts. Mixed projects also record staged files, provenance and module origins where available. |
+| `success`, `strict`, `top` | Whether it worked, how strict it was and which module was the main one |
+| `module_count`, `raised_files` | How many modules were read, and which files were written |
+| `extern_modules`, `stub_modules` | Modules that are missing, or were replaced by an empty one |
+| `op_census` | How many operations of each kind the design has. A counter should have a register, for example. |
+| `modules` | Details of each module, including its errors |
+| `source_import.modules` | For source-aware and FIRRTL imports: the parameters of each module |
+| `import_diagnostics`, `raise_diagnostics` | Errors from reading the source, and errors from creating Ruby |
+| `artifacts`, `mixed_import` | Other files that were written |
 
-A successful report establishes translation status. See the [Ruby import API](./import.md) for programmatic checks. Apply known input vectors to the generated hardware. For a round trip, [compile the raised class afresh](../synthesis/legacy-ip-integration.md) to exercise the generated Ruby.
+Some of these are missing in a source-aware or FIRRTL import.
 
-## Gate netlist export
+A successful import means that the conversion finished. It doesn't prove that the new hardware behaves like the original, so [test the generated Ruby](../synthesis/legacy-ip-integration.md) as well.
 
-`CIRCT::Synth::Lower.from_components(design, name: 'unit')` lowers a private working copy through CIRCT Synth. The resulting `CIRCT::Synth::IR` assigns dense one-bit net indices. Multi-bit ports map to arrays of net indices. Internal state outside the compiled hardware is unavailable. A writable memory can expand to state bits, address comparisons and selection logic. Estimate that cost before lowering a full RAM.
+<a id="gate-netlist-export"></a>
 
-| Record | Fields and interpretation |
+## Create a netlist
+
+`CIRCT::Synth::Lower.from_components(design, name: 'unit')` converts a design to individual gates. The result is a `CIRCT::Synth::IR`, which you can save with `to_json`. [Gate netlists and simulation](./gate-level.md) describes it in full. In short:
+
+| Field | What it contains |
 | --- | --- |
-| `gates` | `type`, input net indices, one output and an optional constant value. Operations include `and`, `or`, `xor`, `not`, `mux`, `buf` and `const`. |
-| `dffs` | D, Q, clock and optional enable, reset, initial value and additional write information. |
-| `sr_latches` | Set, reset, enable and complementary outputs. |
-| `schedule` | Indices into the combinational gate array in evaluation order. |
-| `clock_inputs` | Input nets recognized as clocks. The lookup follows buffers and inversions back to input ports. |
-| `inputs`, `outputs`, `net_count` | Port-to-net maps and the total number of net slots. |
+| `inputs`, `outputs` | The connection numbers for each pin, one for each bit |
+| `gates` | The gates, with their inputs and output |
+| `dffs`, `sr_latches` | The flip-flops and latches |
+| `schedule` | The order in which to calculate the gates |
+| `clock_inputs` | The connections that are clocks |
+| `net_count` | The number of connections |
 
-To capture netlists during an existing Ruby run, set `RHDL_DUMP_NETLIST=1`. Each lowering writes `tmp/netlists/<name>.json` relative to the process working directory. Pass a distinct `name:` per design to prevent replacement. The default is `design`.
+> [!NOTE]
+> A memory that can be written becomes a flip-flop for every bit, plus the logic to select them. Check the size of your memories before converting a large design.
 
-Use [the CLI gate batch](./cli.md#gate-batches) for catalog summaries and [the gate simulator](./gate-level.md) for interpreter, JIT and compiler backends. Native simulation packs independent vectors into groups of 64 lanes. The compiler can use wider SIMD on supported hosts. [The simulation guide](../simulation/gate-level-simulation.md) shows how to interpret a mask. Use [the gate diagram](./diagrams.md#ruby-graph-api) to follow a particular output back to its drivers.
+To save netlists while another program runs, set `RHDL_DUMP_NETLIST=1`. Each one is written to `tmp/netlists/<name>.json` in the current directory. Give every design a different `name:`, or they overwrite each other.
 
-The [exporter](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen.rb), [import task](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/import_task.rb) and [netlist records](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/ir.rb) define these file contracts.
+You can also [count the gates of the library components](./cli.md#count-or-save-gates), or [draw a netlist](./diagrams.md#work-with-a-diagram-in-ruby).
+
+The source code is in the [exporter](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen.rb), the [import command](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/import_task.rb) and the [netlist format](https://github.com/circtio/circt-rb/blob/main/gems/circt-synth/lib/rhdl/codegen/netlist/ir.rb).

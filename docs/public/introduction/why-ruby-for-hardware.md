@@ -73,7 +73,7 @@ The Ruby SDK uses this pattern in its own [counter tests](https://github.com/cir
 
 This counter has four bits, so it goes from `1111` back to `0000` on the sixteenth count. Compare the samples just before and after that edge.
 
-<div data-lab="counter"></div>
+<div data-lab="counter"><a hidden href="https://circt.io/embed/v1/index.html?demo=counter&view=inspect">Open this circuit on circt.io</a></div>
 
 Next, add an enable input in [Build your first circuit](../installation/first-circuit.md), or see how a processor uses a counter to [step through a program](https://circt.io/blog/counter/).
 

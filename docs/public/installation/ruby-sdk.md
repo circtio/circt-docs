@@ -103,7 +103,7 @@ The first five are handwritten in Ruby, so they run in the Ruby interpreter. The
 
 ## Check the packages after a change
 
-If you change the SDK, run `bundle exec rake packages:check` in the workspace. It builds and tests each gem on its own, which catches a gem that uses another one without declaring it. If you use native engines, [build them](./dev-environment.md#add-native-simulation) before starting the Ruby process that loads them.
+If you change the SDK, run `bundle exec rake packages:check` in the workspace. It builds and tests each gem on its own, which catches a gem that uses another one without declaring it. If you use native engines, [build them](./dev-environment.md#build-the-native-simulation-engines) before starting the Ruby process that loads them.
 
 <a id="frontend-roadmap"></a>
 

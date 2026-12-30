@@ -16,7 +16,7 @@ This toolkit lets you describe a digital circuit in Ruby, test it, simulate it a
 
 Set A and B to 1 in the simulator below and compare XOR with OR. XOR outputs 0 because the inputs agree. OR outputs 1 because at least one input is high. The circuit computes every gate at once, so selecting a gate only changes which output you are looking at.
 
-<div data-lab="gates"></div>
+<div data-lab="gates"><a hidden href="https://circt.io/embed/v1/index.html?demo=gates&view=inspect">Open this circuit on circt.io</a></div>
 
 The next program runs the XOR part of that experiment on your own machine. Save it as `xor.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby xor.rb`.
 

@@ -20,7 +20,7 @@ The library RAM uses synchronous writes and asynchronous reads. You can [run eve
 
 Try the RAM in the simulator first. Choose an address and a nonzero value, enable writes and step the clock once. Then disable writes, change the input value and step again. The output still shows the first byte, because it comes from the stored cell and not from the input. Choose another address to see a different cell.
 
-<div data-lab="ram"></div>
+<div data-lab="ram"><a hidden href="https://circt.io/embed/v1/index.html?demo=ram&view=inspect">Open this circuit on circt.io</a></div>
 
 This program writes to the first and last addresses, attempts a write while writing is disabled, and then reads both cells back. Save it as `readback.rb` and run `ruby readback.rb`.
 

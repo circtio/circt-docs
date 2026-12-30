@@ -60,7 +60,7 @@ The text screen is a part of memory that starts at `$0400`. To show a character,
 
 The program in this simulator fills the whole screen. Each step moves to the next write, so you can compare the address and byte with the character that appears.
 
-<div data-lab="apple2"></div>
+<div data-lab="apple2"><a hidden href="https://circt.io/embed/v1/index.html?demo=apple2&view=inspect">Open this circuit on circt.io</a></div>
 
 <a id="keyboard-input-and-text-memory-addressing"></a>
 
@@ -103,7 +103,7 @@ Select **A** in this simulator and follow what the program does:
 3. It reads `$C010`, which clears the flag.
 4. It reads `$C000` again and stores the result at `$0401`. This time the byte is `$41`, the same letter without the flag.
 
-<div data-lab="apple2" data-preset="keyboard"></div>
+<div data-lab="apple2" data-preset="keyboard"><a hidden href="https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=keyboard">Open this circuit on circt.io</a></div>
 
 **Tests** checks both bytes for the keys A, B and 2.
 
@@ -161,7 +161,7 @@ rows.each { |bits| puts format('%05b', bits).tr('01', '.#') }
 
 - The [main hardware file](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb) connects the processor, timing, video, keyboard, speaker and disk controller.
 - [Open the Apple II in the full simulator](https://circt.io/simulator/?runner=apple2) to inspect and save its memory.
-- To start your own program, you need a [ROM with a reset vector](../reference/apple-ii.md#reset-and-program-loading), which tells the processor where to begin.
+- To start your own program, you need a [ROM with a reset vector](../reference/apple-ii.md#load-and-start-a-program), which tells the processor where to begin.
 - The disk controller is in slot 6. The browser has no disk inserted, but the [disk chapter](https://circt.io/blog/apple-ii-peripherals/#lab) tests the controller with one made in Ruby. To work with disk images, use the [disk commands](../tools/cli.md#work-with-apple-ii-disk-images).
 - The [Apple II series](https://circt.io/blog/series/apple-ii/) builds the keyboard program step by step.
 

@@ -147,6 +147,6 @@ The editor has a short exercise with a half adder that contains a bug.
 2. Choose **Run tests**. In the waveform, look at the sum and carry for the inputs `11`.
 3. Replace `a | b` with `a ^ b` and run the tests again. All four input pairs should pass.
 
-The code runs in your browser, separately from the board that is loaded. The clock and recording controls in the toolbar still belong to the board. To write your own Ruby, switch to **Ruby workspace**, which has an editor and a terminal. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#diagnose-a-version-mismatch) it needs.
+The code runs in your browser, separately from the board that is loaded. The clock and recording controls in the toolbar still belong to the board. To write your own Ruby, switch to **Ruby workspace**, which has an editor and a terminal. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#fix-a-version-mismatch) it needs.
 
 **Reference** · [Web simulator reference](../reference/web-simulator.md) · [Debugging API](../reference/debugging.md)

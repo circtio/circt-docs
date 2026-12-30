@@ -39,7 +39,7 @@ The sum is calculated before it is stored, and you can see each step on a differ
 3. Under **Probe**, select `mem_addr`, enter `15` and choose **Run until**. The processor stops at clock 18, when it is about to store the answer at `$0F`.
 4. In **Trace**, select each of the clocks in the table below.
 
-<div data-lab="cpu"></div>
+<div data-lab="cpu"><a hidden href="https://circt.io/embed/v1/index.html?demo=cpu&view=inspect">Open this circuit on circt.io</a></div>
 
 | Clock | What you see | What it means |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ The screen is part of memory, so a program can draw a character by storing a byt
 
 This program draws an X by storing `$58` at `$0B2A`. Find the moment when `mem_write_en` is 1 and check the address.
 
-<div data-lab="cpu" data-preset="x"></div>
+<div data-lab="cpu" data-preset="x"><a hidden href="https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=x">Open this circuit on circt.io</a></div>
 
 The CPU8 series uses the same technique to show the [result of its checksum](https://circt.io/blog/cpu8-display/#machine) and to draw a [Mandelbrot set](https://circt.io/blog/cpu8-mandelbrot/#machine).
 

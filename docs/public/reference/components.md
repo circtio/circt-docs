@@ -152,7 +152,7 @@ If a result doesn't fit, it wraps around, and a flag tells you. `cout` (carry ou
 | Component | Result and flags |
 | --- | --- |
 | `HalfAdder` | Adds two bits. The carry is 1 when both are 1. |
-| `FullAdder` | Adds [two bits and a carry](../components/combinational-logic.md#full-adder-carry-generation-and-propagation). The carry out is 1 when at least two inputs are 1. |
+| `FullAdder` | Adds [two bits and a carry](../components/combinational-logic.md#add-three-bits). The carry out is 1 when at least two inputs are 1. |
 | `RippleCarryAdder` | Adds `a + b + cin`. `overflow` is set when both inputs have the same sign and the result has the other. |
 | `Subtractor` | Calculates `a - b - bin`. `bout` is set when the true answer is below zero. `overflow` is set when the inputs have different signs and the result's sign differs from `a`. |
 | `AddSub` | Adds when `sub` is 0 and subtracts when it's 1. When subtracting, `cout` means borrow. Also sets `zero`, `negative` and `overflow`. |
@@ -270,7 +270,7 @@ Some details that can surprise you:
 - **`ShiftRegister`:** `dir = 0` shifts right and `dir = 1` shifts left, which is the opposite of `BarrelShifter`. `d_out` shows the bit that will leave next, so read it *before* the clock edge.
 - **`Counter`:** `tc` marks the last value before the counter wraps, which is 255 when counting up and 0 when counting down. It depends on `up`, so it can change without a clock edge. See the [counter example](../components/sequential-logic.md#counter-rollover-and-load-priority).
 - **`ProgramCounter`:** to make it wait, set `en` to 0. Setting `inc` to 0 doesn't work.
-- **`StackPointer`:** reset sets it to `initial_rhdl`, which is all ones unless you change it. That value counts as `empty`, and zero counts as `full`. The flags don't stop you from pushing or popping past the limits. It holds only a position, so for a stack that also stores data use [`Stack`](#fifo-and-stack-boundaries).
+- **`StackPointer`:** reset sets it to `initial_rhdl`, which is all ones unless you change it. That value counts as `empty`, and zero counts as `full`. The flags don't stop you from pushing or popping past the limits. It holds only a position, so for a stack that also stores data use [`Stack`](#queue-and-stack-limits).
 
 ## RAM, ROM and register files
 

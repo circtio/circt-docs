@@ -22,7 +22,7 @@ bundle exec circt export --lang verilog --top Acc --out build/counter CIRCT::HDL
 
 Open `build/counter/Acc.v` and look for `module Acc` with the eight-bit pins `d` and `q`. The clocked block reacts to both `posedge clk` and `posedge rst`, because this counter's reset doesn't wait for the clock. A register with a synchronous reset, such as the one in the [first tutorial](../installation/first-circuit.md), lists only the clock.
 
-To see the format the compiler works from, export [FIRRTL](../reference/export.md#firrtl-export) instead.
+To see the format the compiler works from, export [FIRRTL](../reference/export.md#export-firrtl) instead.
 
 <a id="export-from-ruby"></a>
 

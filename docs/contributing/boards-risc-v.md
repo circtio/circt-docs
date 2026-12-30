@@ -1,6 +1,6 @@
 # RISC-V guest images and integration checks
 
-The [RV32 runner](../public/reference/risc-v.md#guest-images-and-entry-points) uses the images already tracked under `examples/riscv/software/bin/`. Rebuild them when changing guest sources, configuration, toolchains or the hardware contract.
+The [RV32 runner](../public/reference/risc-v-systems.md) uses the images already tracked under `examples/riscv/software/bin/`. Rebuild them when changing guest sources, configuration, toolchains or the hardware contract.
 
 **Protect local work before running the builders.** The [Linux script](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/software/build_linux.sh#L1178-L1196) defaults to a hard reset of the Linux submodule and a clean that removes untracked and ignored files. It also deletes the configured kernel build directory and replaces image files. The xv6 script applies patches, normally runs `make clean` and replaces generated files. Use a disposable checkout for either build. Avoid pointing `BUILD_DIR` or a persistent Buildroot workspace at a directory containing unrelated work.
 

@@ -18,7 +18,7 @@ The library `Register` has an enable pin, `en`. When `en` is high, a clock edge 
 
 Try it in the simulator. Store a value, turn `en` off and change `d`. The next edge leaves the output as it was.
 
-<div data-lab="register"></div>
+<div data-lab="register"><a hidden href="https://circt.io/embed/v1/index.html?demo=register&view=inspect">Open this circuit on circt.io</a></div>
 
 This register's reset is **asynchronous**, which means it takes effect immediately instead of waiting for a clock edge. The next program stores 42, holds it and then pulses reset while the clock stays low. Save it as `reset_pulse.rb` and run `ruby reset_pulse.rb`.
 
@@ -136,7 +136,7 @@ If a class needs combinational logic as well as registers, include `CIRCT::DSL::
 
 A counter returns to zero after its highest value, because there is no extra bit to hold the carry. The simulator's counter has four bits, so it wraps after 15.
 
-<div data-lab="counter"></div>
+<div data-lab="counter"><a hidden href="https://circt.io/embed/v1/index.html?demo=counter&view=inspect">Open this circuit on circt.io</a></div>
 
 The [library `Counter`](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/sequential/counter.rb) has eight bits, so it wraps after 255. It can also count down, load a value or hold. If several controls are active at once, the first match in this table decides what happens.
 

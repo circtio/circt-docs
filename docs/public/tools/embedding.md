@@ -206,7 +206,7 @@ Try it with this four-bit counter.
 3. At clock 15, select **Mark**, then **Live** and **Step**. The counter wraps from 15 to 0 at clock 16.
 4. Select **CSV** to save the samples.
 
-<div data-lab="counter"></div>
+<div data-lab="counter"><a hidden href="https://circt.io/embed/v1/index.html?demo=counter&view=inspect">Open this circuit on circt.io</a></div>
 
 Save this as `check_trace.rb` and run `ruby check_trace.rb circt-counter-trace.csv`. It checks that the counter went up by one on every clock and wrapped after 15. If you leave out the filename, it checks three samples of its own.
 

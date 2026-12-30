@@ -1,72 +1,97 @@
 ---
-title: "Apple II bus, display and Disk II"
+title: "Apple II reference"
 tags:
   - reference
   - apple2
   - ruby
 ---
 
-The [Apple II board](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb) shares one memory port between a 6502 and a continuous video scan. A processor write to text memory, a later scan of the same address and the serial pixel stream are three different points to probe. The [system guide](../showcase/apple-ii-system.md#trace-a-text-store) shows the first two. The [implementation book](https://circt.io/blog/series/apple-ii/) follows a keyboard event through the machine and into a screen update.
+This page describes the [Apple II model](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb): its pins, memory map, display, keyboard and disk drive. To see it run first, read [Apple II system](../showcase/apple-ii-system.md) or the [series of articles](https://circt.io/blog/series/apple-ii/).
 
-The workspace also supplies a [6502 harness with a software Apple II bus](#instruction-level-bus). It is useful for testing firmware. Its clock, keyboard latch, memory policy and disk byte stream differ from the HDL board.
+There are two Apple II models in the workspace. Most of this page is about the first.
 
-## Board interface
-
-`require 'circt/examples/apple2'` exposes `CIRCT::Examples::Apple2`. The top-level `Apple2` module contains the CPU, timing, video, character ROM, keyboard, speaker toggle and slot 6 controller. The host supplies memory and external input.
-
-| Pins | Direction and width | Connection |
+| Model | What it is | Use it for |
 | --- | --- | --- |
-| `clk_14m`, `flash_clk`, `reset`, `pause` | In, 1 each | Nominal 14.31818 MHz master, slow flash clock, active-high reset and CPU pause |
-| `ram_addr`, `ram_we`, `d` | Out, 16, 1 and 8 | Multiplexed address, write enable and processor write byte |
-| `ram_do`, `pd` | In, 8 each | External memory read byte and fallback peripheral data |
-| `video`, `color_line`, `hbl`, `vbl` | Out, 1 each | Serial pixel, color burst enable, horizontal and vertical blank |
-| `ps2_clk`, `ps2_data` | In, 1 each | Idle high, serial keyboard input |
-| `read_key`, `speaker` | Out, 1 each | Keyboard acknowledgement and one-bit speaker state |
-| `gameport` | In, 8 | Bit selected by the low three address bits |
-| `pdl_strobe`, `stb`, `an` | Out, 1, 1 and 4 | Paddle timer strobe, peripheral strobe and annunciators |
-| `io_select`, `device_select` | Out, 8 each | One-hot slot ROM and device selects |
-| `clk_2m`, `pre_phase_zero` | Out, 1 each | Q3 and the phase signal used for device sampling |
-| `pc_debug`, `opcode_debug` | Out, 16 and 8 | Instruction address state and current opcode |
-| `a_debug`, `x_debug`, `y_debug`, `s_debug`, `p_debug` | Out, 8 each | A, X, Y, stack pointer and status |
+| The board | The complete computer as a circuit | Studying or testing the hardware |
+| The [software bus](#the-software-bus) | A 6502 with devices written in ordinary Ruby | Testing programs |
 
-The board uses its own [CPU6502](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/cpu6502.rb). It decodes a 256-entry control table into register and flag enables, address selection, arithmetic inputs and operation. States 0–4 handle fetch, operands and indirect addressing, 5–6 handle taken branches and page changes, 7–12 handle reads, read-modify-write and stores, and 13–18 handle stack, jump and completion. Probe `debug_opc_info` on the CPU instance to see the 48-bit control word. Its `we` output is high for a write. The [standalone MOS 6502](mos-6502.md#processor-and-memory-interfaces) uses active-low write polarity on `rw` and a different controller.
+They differ in timing, keyboard, memory and disk, so results from one don't always apply to the other.
 
-### Clock phases and memory arbitration
+<a id="board-interface"></a>
 
-[TimingGenerator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/timing_generator.rb) derives the 7 MHz clock, Q3, color reference, RAS, CAS, AX, processor phases, horizontal and vertical counters and load strobes. On Q3 the CPU can advance when both `pause` and `pre_phi0` are low. External interrupt and overflow inputs are tied inactive at the board level. Pausing the CPU leaves the timing generator running.
+## Pins
 
-- With `phi0 = 1` the processor selects `ram_addr`. With `phi0 = 0` the video address generator selects it.
-- `ram_we` requires `cpu_we`, active-low RAS asserted and `phi0 = 1`. The external memory must also check the address range before writing.
-- The video data latch captures `ram_do` while AX is high and both CAS and RAS are asserted. CPU RAM **and ROM** reads take `ram_do` directly in the [read mux](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L389-L419). A host that initializes only the internal ROM array can leave reset reads at zero.
-- The [Ruby runner](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ruby_runner.rb#L149-L226) settles the low clock phase, supplies the selected byte, propagates the rising edge and commits enabled writes below `$C000`. It samples changes on `speaker` separately.
+Load the example with `require 'circt/examples/apple2'`. `CIRCT::Examples::Apple2::Apple2` contains the processor, video, keyboard, speaker and disk controller. Your program supplies the memory and the input.
 
-The package includes a [RAM component](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/ram.rb) with `clk`, `cs`, `we`, `addr`, `din` and `dout`. Its default depth is 48 KiB. The Ruby board runner uses host arrays across the external pins.
+| Pin | Direction and width | Meaning |
+| --- | --- | --- |
+| `clk_14m`, `flash_clk` | In, 1 each | The main clock, nominally 14.31818 MHz, and a slow clock for flashing characters |
+| `reset`, `pause` | In, 1 each | Reset, active when 1, and a way to stop only the processor |
+| `ram_addr`, `ram_we`, `d` | Out, 16, 1 and 8 | Memory address, write enable and the byte to write |
+| `ram_do`, `pd` | In, 8 each | The byte read from memory, and the byte from an expansion card |
+| `video`, `color_line`, `hbl`, `vbl` | Out, 1 each | The current pixel, whether color is on, and the gaps between lines and between pictures |
+| `ps2_clk`, `ps2_data` | In, 1 each | Keyboard. Keep both at 1 while nothing is sent. |
+| `read_key`, `speaker` | Out, 1 each | The program has read a key, and the state of the speaker |
+| `gameport` | In, 8 | Buttons and paddles |
+| `pdl_strobe`, `stb`, `an` | Out, 1, 1 and 4 | Signals for paddles and other devices |
+| `io_select`, `device_select` | Out, 8 each | Which expansion slot is being used |
+| `clk_2m`, `pre_phase_zero` | Out, 1 each | Timing signals for devices |
+| `pc_debug`, `opcode_debug` | Out, 16 and 8 | Program counter and current instruction |
+| `a_debug`, `x_debug`, `y_debug`, `s_debug`, `p_debug` | Out, 8 each | The other registers |
+
+The board has a [6502 of its own](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/cpu6502.rb), which isn't the one in the [MOS 6502 reference](mos-6502.md). Among other things, its `we` output is **1** for a write, while the `rw` output of the other processor is **0** for a write.
+
+<a id="clock-phases-and-memory-arbitration"></a>
+
+### How processor and display share the memory
+
+There is only one memory, and both the processor and the display need it all the time. They take turns within each processor cycle. The signal `phi0` says whose turn it is.
+
+| `phi0` | Who uses the memory |
+| ---: | --- |
+| 1 | The processor. It may also write. |
+| 0 | The display, which only reads |
+
+If you connect your own memory, note the following:
+
+- Write only if `ram_we` is 1 *and* the address belongs to RAM. The board doesn't check the address for you.
+- The processor reads both RAM and ROM through `ram_do`. If you fill only the ROM inside the board, the processor reads zeros at reset.
+- `pause` stops the processor but not the clock or the display.
+
+The [Ruby runner](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ruby_runner.rb#L149-L226) shows how to do this, step by step. The package also includes a 48 KiB [RAM component](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/ram.rb).
 
 ## Memory map
 
-| Byte addresses | Size | Board function |
+| Addresses | Size | Use |
 | --- | --- | --- |
 | `$0000–$00FF` | 256 B | Zero page |
-| `$0100–$01FF` | 256 B | Processor stack |
+| `$0100–$01FF` | 256 B | Stack |
 | `$0200–$03FF` | 512 B | RAM |
-| `$0400–$07FF` | 1 KiB | Text and low-resolution graphics page 1 |
-| `$0800–$0BFF` | 1 KiB | Text and low-resolution graphics page 2, also the default load address for RAM programs |
+| `$0400–$07FF` | 1 KiB | Text and low-resolution graphics, page 1 |
+| `$0800–$0BFF` | 1 KiB | Text and low-resolution graphics, page 2. Programs are also loaded here by default. |
 | `$0C00–$1FFF` | 5 KiB | RAM |
-| `$2000–$3FFF` | 8 KiB | High-resolution graphics page 1 |
-| `$4000–$5FFF` | 8 KiB | High-resolution graphics page 2 |
+| `$2000–$3FFF` | 8 KiB | High-resolution graphics, page 1 |
+| `$4000–$5FFF` | 8 KiB | High-resolution graphics, page 2 |
 | `$6000–$BFFF` | 24 KiB | RAM |
-| `$C000–$C0FF` | 256 B | Keyboard, switches, strobes and slot devices |
-| `$C100–$C7FF` | 7 × 256 B | Slot ROM selects, including slot 6 at `$C600` |
-| `$C800–$CFFF` | 2 KiB | Peripheral data input on the current top |
-| `$D000–$FFFF` | 12 KiB | Firmware including the monitor and vectors |
+| `$C000–$C0FF` | 256 B | Keyboard, display settings, speaker and devices |
+| `$C100–$C7FF` | 7 × 256 B | ROM of the expansion cards. The disk is in slot 6, at `$C600`. |
+| `$C800–$CFFF` | 2 KiB | Expansion card data |
+| `$D000–$FFFF` | 12 KiB | Firmware |
 
-NMI, reset and IRQ/BRK words begin at `$FFFA`, `$FFFC` and `$FFFE`. Each word stores the low byte first. The top decodes the whole upper 12 KiB as ROM. It has no language-card bank switch or built-in expansion card for 80-column display, cassette data or a real-time clock.
+The last six bytes hold three addresses, low byte first: `$FFFA` for NMI, `$FFFC` for reset and `$FFFE` for IRQ and BRK.
 
-## Reset and program loading
+The model has no extra memory behind the ROM (a "language card"), and no 80-column card, cassette or clock.
 
-For a repeatable run, install the reset word **in the ROM image**. The Ruby runner maps index zero of the ROM array to `$D000`. Its host `write` method accepts RAM addresses only. In this mode `HeadlessRunner.setup_reset_vector` and the demo loader's writes to `$FFFC` and `$FFFD` cannot change that ROM. If the PC starts at zero, inspect those two bytes before tracing the decoder.
+<a id="reset-and-program-loading"></a>
 
-This example puts a program in RAM and supplies a minimal ROM. The two stores use adjacent addresses, yet land eight rows apart on screen. Run the block from the [workspace root](../installation/getting-started.md) or set `CIRCT_WORKSPACE` to that directory.
+## Load and start a program
+
+After a reset, the processor reads its starting address from `$FFFC`, which is in ROM. So you have to supply a ROM that contains the address of your program.
+
+> [!WARNING]
+> In Ruby mode, `write`, `setup_reset_vector` and the loader for the demo can't change the ROM. If PC starts at 0, check the two bytes in your ROM image first. `$FFFC` is at position `0x2ffc` in an image that begins at `$D000`.
+
+This program puts the letter A on the screen twice. The two addresses are next to each other, but the letters appear eight rows apart, because of the unusual [screen layout](#text-and-low-resolution). Run it in the [workspace](../installation/getting-started.md#get-the-workspace), or set `CIRCT_WORKSPACE` to its location.
 
 ```ruby
 require 'circt/examples/apple2'
@@ -90,82 +115,127 @@ raise 'layout' unless screen[0][39] == 'A' && screen[8][0] == 'A'
 p board.cpu_state
 ```
 
-`reset` runs 14 master ticks under reset and another 140 with reset released before clearing the runner counter. The CPU can already have executed instructions when `cycle_count` first reads zero. A Ruby `run_steps(1)` advances 14 master ticks. Use `run_14m_cycle` for a single master tick. The [book trace](https://circt.io/blog/apple-ii-bus/#machine) counts master ticks.
+`run_steps(1)` runs one processor cycle, which is 14 cycles of the main clock. To run a single one, use `run_14m_cycle`.
 
-## I/O page and soft switches
+`reset` runs 154 cycles of the main clock before it sets the counter to zero. The processor may therefore already have executed some instructions when `cycle_count` is 0.
 
-In the [address decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb#L278-L388) several addresses select an entire group of 16. The speaker and video switch logic tests the address and clock phase. A read can change the machine even if software ignores the returned byte.
+<a id="io-page-and-soft-switches"></a>
 
-| Address | Action |
+## Input, output and display settings
+
+Reading or writing one of these addresses makes something happen, even if the program ignores the value. Often a whole group of addresses does the same thing.
+
+| Address | What it does |
 | --- | --- |
-| `$C000–$C00F` | Read seven-bit key data with a new-key strobe in bit 7 |
-| `$C010–$C01F` | Assert `read_key` to clear the strobe |
-| `$C030–$C03F` | Latch the [speaker toggle](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/audio_pwm.rb#L73-L99) for a Q3 edge |
-| `$C040–$C04F` | Assert `stb` |
-| `$C050`, `$C051` | Select graphics or text |
-| `$C052`, `$C053` | Disable mixed mode or reserve the bottom four rows for text |
-| `$C054`, `$C055` | Select page 1 or 2 |
-| `$C056`, `$C057` | Select low or high resolution in graphics mode |
-| `$C058–$C05F` | Clear or set annunciators 0–3 in even and odd pairs |
-| `$C060–$C06F` | Return a selected gameport input on bit 7 |
-| `$C070–$C07F` | Assert `pdl_strobe`. An external source must supply paddle timing |
-| `$C080–$C0FF` | Eight groups of 16 slot device registers |
+| `$C000–$C00F` | Returns the last key. Bit 7 is 1 if the key is new. |
+| `$C010–$C01F` | Marks the key as read, which clears bit 7 |
+| `$C030–$C03F` | Moves the speaker, which makes a click |
+| `$C040–$C04F` | Sends a pulse on `stb` |
+| `$C050`, `$C051` | Show graphics, or text |
+| `$C052`, `$C053` | Fill the whole screen, or keep four rows of text at the bottom |
+| `$C054`, `$C055` | Show page 1, or page 2 |
+| `$C056`, `$C057` | Use low resolution, or high resolution |
+| `$C058–$C05F` | Turn the four `an` outputs off (even addresses) or on (odd) |
+| `$C060–$C06F` | Returns a button or paddle in bit 7 |
+| `$C070–$C07F` | Starts the paddle timers, which you have to supply |
+| `$C080–$C0FF` | 16 addresses for each expansion slot |
 
-The [keyboard](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/keyboard.rb) receives PS/2 frames, tracks modifiers and break codes, and translates scan codes to a latched byte. [PS2Encoder](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/input/ps2_encoder.rb) queues transmissions in the runner. Allow time for the serial frame before polling the strobe. In the [keyboard diagnostic](../showcase/apple-ii-system.md#keyboard-strobe-and-character-echo) key A reads as `$C1` before acknowledgement and `$41` afterward. Test bit 7 to determine readiness.
+### Keyboard and speaker
 
-Each selected speaker access changes the held one-bit level. Count edges to debug sound even if audio output is disabled. The package also contains `AudioPWM` and `AudioMixer` for other output paths. The board instantiates `SpeakerToggle`.
+The [keyboard](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/keyboard.rb) receives keys one bit at a time in the PS/2 format, so a key takes some time to arrive. A program should wait until bit 7 of `$C000` is 1. For the letter A, it reads `$C1` first, and `$41` after marking the key as read. See the [keyboard example](../showcase/apple-ii-system.md#press-a-key).
 
-## Display memory and video output
+The speaker has only two positions. Sound comes from changing it quickly. To check sound without hearing it, count the changes of `speaker`.
 
-The [timing circuit](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/timing_generator.rb#L132-L173) derives interleaved page addresses from horizontal and vertical counters. The formulas below use zero-based coordinates in the visible area. All divisions discard the remainder.
+<a id="display-memory-and-video-output"></a>
 
-| Mode | Allocation | Visible data |
+## Display
+
+| Mode | Memory | Resolution |
 | --- | --- | --- |
-| Text | 1 KiB at `$0400` or `$0800` | 40 × 24 character cells |
-| Low resolution | Same two pages | 40 × 48 four-bit colors |
-| High resolution | 8 KiB at `$2000` or `$4000` | 280 × 192 pixels with one phase bit per seven pixels |
+| Text | 1 KiB | 40 × 24 characters |
+| Low resolution | The same 1 KiB | 40 × 48 blocks in 16 colors |
+| High resolution | 8 KiB | 280 × 192 pixels |
+
+The rows aren't stored in order. The formulas below give the address, with rows and columns counted from 0. All divisions are rounded down, and `base` is the first address of the page.
 
 ### Text and low resolution
 
-For text row `r` and column `c`, use `base + (r % 8) × $80 + (r / 8) × $28 + c`. Rows 0, 1, 8 and 16 of page 1 begin at `$0400`, `$0480`, `$0428` and `$0450`. The 960 visible cells leave 64 bytes distributed across gaps.
+A character at row `r` and column `c` is at this address:
 
-The low six bits select one of 64 glyphs. `$00–$3F` selects inverse video, `$40–$7F` flashes and `$80–$FF` is normal. The [character ROM](../showcase/apple-ii-system.md#read-a-glyph-locally) uses the six glyph bits and three scan-line bits for a 9-bit address. The [video generator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/video_generator.rb#L85-L100) presently loads five zero bits in place of that ROM output. Inspect text in RAM and test the glyph ROM separately. A terminal or browser character validates the memory byte only.
+```text
+base + (r % 8) × $80 + (r / 8) × $28 + c
+```
 
-For low-resolution pixel `(x, y)` use the text address with `c = x` and `r = y / 2`. Even lines use bits 3–0, odd lines bits 7–4. The conventional palette in index order is black, magenta, dark blue, purple, dark green, gray, medium blue, light blue, brown, orange, a second gray, pink, light green, yellow, aqua and white.
+On page 1, rows 0, 1, 8 and 16 begin at `$0400`, `$0480`, `$0428` and `$0450`. Some addresses between the rows aren't shown at all.
+
+The low six bits of a byte choose the character, and the top two choose how it looks.
+
+| Value | Appearance |
+| --- | --- |
+| `$00–$3F` | Black on white |
+| `$40–$7F` | Flashing |
+| `$80–$FF` | Normal |
+
+> [!NOTE]
+> The `video` pin doesn't show text yet, because the [video generator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/video_generator.rb#L85-L100) isn't connected to the character shapes. Text that you see in the browser or terminal is read from memory instead. To check text, look at the memory.
+
+In low resolution, each byte holds two blocks, one above the other. For the block at `(x, y)`, use the text address with `c = x` and `r = y / 2`. Even rows are in bits 3 to 0, and odd rows in bits 7 to 4. The 16 colors, starting from 0, are black, magenta, dark blue, purple, dark green, gray, medium blue, light blue, brown, orange, gray, pink, light green, yellow, aqua and white.
 
 ### High resolution
 
-Scan line `y` begins at `base + (y % 8) × $400 + ((y / 8) % 8) × $80 + (y / 64) × $28`. Page 1 lines 0, 1, 8 and 64 begin at `$2000`, `$2400`, `$2080` and `$2028`. Read byte `x / 7`, bit `x % 7`. Bit 7 selects a half-pixel delay that changes the artifact colors. Horizontal parity, neighboring bits and delay determine whether isolated pixels appear violet or green, blue or orange. Adjacent lit pixels can produce white.
+Line `y` begins at this address:
 
-[VideoGenerator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/video_generator.rb) pipelines the graphics enable, applies the mixed-mode boundary, selects low-resolution nibbles or high-resolution shift data, and blanks outside the visible region. Probe `color_line` together with `video` to distinguish monochrome text lines from graphics.
+```text
+base + (y % 8) × $400 + ((y / 8) % 8) × $80 + (y / 64) × $28
+```
 
-### Terminal renderers
+On page 1, lines 0, 1, 8 and 64 begin at `$2000`, `$2400`, `$2080` and `$2028`. A pixel at column `x` is bit `x % 7` of the byte at position `x / 7`.
 
-The [text renderer](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/renderers/text_renderer.rb) converts display bytes to terminal characters. `--hires` uses [Braille cells](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/renderers/braille_renderer.rb) of two by four dots. `--color` implies high resolution and uses [ANSI artifact colors](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/renderers/color_renderer.rb) with half blocks. `--composite` adds horizontal filtering. `--hires-width N` overrides the preferred width, capped to the terminal. `--green` selects the green text treatment.
+Each byte holds seven pixels. Bit 7 shifts all of them by half a pixel, which changes their color. A single pixel looks violet, green, blue or orange, depending on this bit and on whether its column is even or odd. Pixels next to each other look white.
 
-The Ruby runner's `read_screen_array` returns raw 24 × 40 bytes and `read_screen` returns one string per row. These helpers read page 1. Its high-resolution bitmap and terminal renderers also use page 1. After changing `$C055`, inspect the second page directly to check page flipping.
+<a id="terminal-renderers"></a>
 
-## Disk II controller
+### Display in the terminal
 
-[DiskII](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/disk_ii.rb) decodes slot ROM accesses at `$C600–$C6FF` through `io_select`. Device accesses use `device_select`. The board feeds the controller the processor address `a` and data `d_in`. Return data leaves through `d_out`.
+| Option | Display |
+| --- | --- |
+| None | Text |
+| `--hires` | High resolution, drawn with braille characters |
+| `--color` | High resolution in color |
+| `--composite` | Adds the blur of an old television |
+| `--hires-width N` | Sets the width, up to the width of the terminal |
+| `--green` | Green text |
 
-| Even and odd addresses | Even access | Odd access |
+From Ruby, `read_screen` returns the text and `read_screen_array` the bytes. Both of these, and the graphics, always show page 1, even if the program has switched to page 2.
+
+<a id="disk-ii-controller"></a>
+
+## Disk drive
+
+The [disk controller](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/disk_ii.rb) is in slot 6. It can only read. Programs can't write to a disk, and there is no second disk.
+
+| Addresses | Even | Odd |
 | --- | --- | --- |
-| `$C0E0/1`, `$C0E2/3`, `$C0E4/5`, `$C0E6/7` | Disable head phase 0, 1, 2 or 3 | Enable that phase |
-| `$C0E8/9` | Motor off | Motor on |
-| `$C0EA/B` | Select drive 1 | Select drive 2 |
-| `$C0EC/D` | Clear Q6 and sample data | Set Q6 |
-| `$C0EE/F` | Clear Q7 | Set Q7 |
+| `$C0E0` to `$C0E7`, in pairs | Turn magnet 0, 1, 2 or 3 off | Turn it on. This moves the head. |
+| `$C0E8`, `$C0E9` | Motor off | Motor on |
+| `$C0EA`, `$C0EB` | Choose drive 1 | Choose drive 2 |
+| `$C0EC`, `$C0ED` | Set Q6 to 0, and read a byte | Set Q6 to 1 |
+| `$C0EE`, `$C0EF` | Set Q7 to 0 | Set Q7 to 1 |
 
-Q7 and Q6 conventionally encode read, sense write protection, write and load write latch for bit pairs `00` through `11`. The HDL latches the controls and reports `d1_active` or `d2_active`. It has one set of track storage and returns data on the low-C access. Host loading writes the buffer. Guest disk writes and separate writable media for two drives are outside this path.
+Q7 and Q6 together choose the operation. On a real drive, `00` reads, `01` checks for write protection, `10` writes and `11` prepares a byte to write.
 
-### Sector order and track data
+<a id="sector-order-and-track-data"></a>
 
-The [Ruby loader](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ruby_runner.rb#L423-L497) expects exactly 143,360 bytes, arranged as 35 tracks of 16 sectors of 256 bytes. Physical sectors 0 through 15 draw from logical sectors `0, 7, 14, 6, 13, 5, 12, 4, 11, 3, 10, 2, 9, 1, 8, 15`. Verify DOS 3.3 sector order independently of the image filename and filesystem. A ProDOS-order image can have the right size with the wrong sector mapping.
+### Disk images
 
-The encoder emits synchronization gaps, 4-and-4 address bytes and 6-and-2 data encoding. It sizes each track to 6,656 bytes (`$1A00`). The controller indexes the result by `track × 6656 + track_addr`. It resets the head phase to 70, giving track `70 >> 2 = 17`. It samples device selection and the address from the previous master tick on the rising 2 MHz event. A qualified `$C0EC` access or an expired byte timer advances the internal counter. Its low bit selects a valid byte or zero.
+The [loader](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ruby_runner.rb#L423-L497) expects exactly 143,360 bytes: 35 tracks of 16 sectors with 256 bytes each. The sectors must be in DOS 3.3 order.
 
-This test holds the slot register selected and supplies three track bytes at the reset head position. A read of the buffer alone would miss the alternating valid and empty samples.
+> [!WARNING]
+> A ProDOS disk image has the same size but a different sector order. It loads without an error, and then doesn't start.
+
+The loader converts each track to the form found on a real disk, with gaps and encoded bytes, which takes 6,656 bytes. After a reset, the head is on track 17. The controller moves to the next byte after each read, or when enough time has passed. Between two bytes it returns 0, so a program has to keep reading until bit 7 is 1.
+
+This example loads three bytes on track 17 and reads them. Notice the zeros between them.
 
 ```ruby
 require 'circt/examples/apple2'
@@ -192,15 +262,26 @@ samples = Array.new(6) do
   tick.call(1)
   value
 end
-p samples
+samples.each { |position, byte| puts format('%d $%02X', position, byte) }
 raise 'disk stream' unless samples == [[0, 0xd5], [0, 0], [1, 0xaa], [1, 0], [2, 0x96], [2, 0]]
 ```
 
-The [peripheral trace](https://circt.io/blog/apple-ii-peripherals/#machine) contains the same register access with an empty drive. Use the [disk tools](../tools/cli.md#work-with-apple-ii-disk-images) to inspect a local image before debugging a boot.
+```text
+0 $D5
+0 $00
+1 $AA
+1 $00
+2 $96
+2 $00
+```
 
-## Instruction-level bus
+If a disk doesn't start, first check the image with the [disk commands](../tools/cli.md#work-with-apple-ii-disk-images).
 
-[Apple2Bus](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/apple2/bus.rb) connects the separate MOS 6502 runners to software I/O handlers. Its `read` and `write` perform device side effects. The HDL board runner's host memory helpers simply inspect or update memory. This distinction matters when a test reads a switch as a probe.
+<a id="instruction-level-bus"></a>
+
+## The software bus
+
+[`Apple2Bus`](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/apple2/bus.rb) imitates the Apple II's devices in ordinary Ruby, for use with the [MOS 6502](mos-6502.md). This example presses a key, marks it as read and changes the display settings.
 
 ```ruby
 require 'circt/examples/mos6502'
@@ -220,28 +301,46 @@ raise 'display' unless !bus.video[:text] && bus.video[:page2] && bus.video[:hire
 raise 'speaker' unless bus.speaker_toggles == 1
 ```
 
-[Apple2Harness](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/apple2/harness.rb) supplies a runner with `load_rom`, `load_ram`, `reset`, `run_until(max_cycles: ...)`, `cpu_state` and screen access. Its [Disk2](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/input/disk2.rb) helper accepts two drive indices, reports write protection and advances one byte per read with the motor on. That helper wraps after 6,448 byte positions. It uses a different stream model from the 6,656-byte HDL track buffer.
+> [!NOTE]
+> On this bus, `read` and `write` act like the processor, so reading `$C030` clicks the speaker. On the board, the runner's `read` only looks at memory and changes nothing.
 
-## Runner modes and workloads
+[`Apple2Harness`](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/apple2/harness.rb) adds a processor, with methods to load a program, run it and read the screen. Its disk drive is also different from the one on the board: it supports two drives, and its tracks are 6,448 bytes long.
 
-The [CLI reference](cli.md#apple-ii) lists the system options. The [terminal entry point](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/bin/apple2) accepts `bundle exec circt examples apple2` with a binary and `--address` (hex, default `0800`), or an image option. Use `--debug` to inspect the CPU and `--audio` for speaker output. In debug mode Escape toggles command input. H toggles high resolution and C toggles color. Ctrl+C exits.
+<a id="runner-modes-and-workloads"></a>
 
-| Mode | Runner and timing |
+## Run the system
+
+`bundle exec circt examples apple2 --demo` starts a demonstration. The [command-line reference](cli.md#apple-ii) lists all options.
+
+| Mode | What runs the board |
 | --- | --- |
-| `--mode ruby` | [Handwritten components](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ruby_runner.rb), fixed 14 master ticks per step |
-| `--mode ir` | [Word-level runtime](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/ir_runner.rb), `--sim interpret`, `jit` or `compile` |
-| `--mode netlist` | [Gate-level runtime](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/netlist_runner.rb), same simulation choices |
-| `--mode verilog` | [Verilator](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/verilator_runner.rb) compiles the exported RTL |
-| `--mode circt` | [Arcilator](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/arcilator_runner.rb) requires LLVM and a native compiler |
+| `--mode ruby` | Ruby. Slow, but good for looking at signals. |
+| `--mode ir` | A native engine: `--sim interpret`, `jit` or `compile` |
+| `--mode netlist` | The gate engines, with the same choices for `--sim` |
+| `--mode verilog` | Verilator |
+| `--mode circt` | Arcilator, which needs LLVM and a C compiler |
 
-[HeadlessRunner](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/runners/headless_runner.rb) exposes `mode:`, `sim:` and `sub_cycles:` to Ruby callers using the full workspace runtime. IR and netlist default to `compile`. IR, Verilator and Arcilator accept 1–14 master ticks per step. Reducing `--sub-cycles` changes the amount of simulated time in a step. Use 14 for timing comparisons. `--speed` controls the number of steps per terminal frame. Compare elapsed master ticks and final memory at a common PC before comparing throughput.
+With `--debug`, press Escape to type commands. H turns high resolution on or off, C turns color on or off, and Ctrl+C ends the program.
 
-### Firmware, disks and memory dumps
+The native engines, Verilator and Arcilator can skip part of the main clock to run faster, which `--sub-cycles` controls. For comparisons use 14, which skips nothing.
 
-- `--rom FILE` supplies firmware. `--appleiigo` uses `examples/apple2/software/roms/appleiigo.rom`. `--appleiigo --disk FILE` also loads a disk. The disk option selects the AppleIIGo path in the terminal loader. The Ruby disk loader looks for `disk2_boot.bin` in the same ROM directory.
-- `--memdump FILE --pc 0800` loads memory from address zero. The [terminal task](https://github.com/circtio/circt-workspace/blob/main/examples/apple2/utilities/tasks/run_task.rb#L165-L213) prepares a boot ROM with a jump to the requested PC, or patches a copy of the firmware reset word.
-- `--karateka --hires --color` uses the local memory dump and entry `$B82A`. Restoring a snapshot skips the earlier disk accesses. Use a firmware boot from disk when investigating slot 6. Supply only images you have permission to use.
+<a id="firmware-disks-and-memory-dumps"></a>
 
-### Diagnostic coverage
+### Use your own software
 
-The [board checks](https://github.com/circtio/circt-workspace/tree/main/spec/examples/apple2/hdl) exercise the CPU, timing, keyboard, disk, memory and display blocks. The [Dead Test integration](https://github.com/circtio/circt-workspace/blob/main/spec/examples/apple2/integration/apple2_deadtest_spec.rb) runs diagnostic ROM v1.0.1 at `$F800` on the compiled standalone MOS 6502 netlist with an Apple II bus. It checks speaker activity after 50,000 steps, text mode selection after 80,000 and a text-page write after 120,000. Passing those checks leaves the board's PS/2 and pixel pipelines untested. Use the [Apple II simulator](https://circt.io/simulator/?runner=apple2) or the board-level Ruby program above to examine those interfaces.
+| To start from | Use |
+| --- | --- |
+| Your own firmware | `--rom FILE` |
+| A disk | `--appleiigo --disk FILE`. This also needs `disk2_boot.bin` next to the ROM file. |
+| Saved memory | `--memdump FILE --pc 0800`, with the address to start at |
+| A game that is already running | `--karateka --hires --color`, if you have the file |
+
+Starting from saved memory skips the disk. If you are looking for a problem with the disk, start from the disk. Use only software that you're allowed to use.
+
+<a id="diagnostic-coverage"></a>
+
+### What the tests cover
+
+The [board tests](https://github.com/circtio/circt-workspace/tree/main/spec/examples/apple2/hdl) check the processor, timing, keyboard, disk, memory and display separately.
+
+The [Dead Test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/apple2/integration/apple2_deadtest_spec.rb) runs a diagnostic ROM on the other 6502 with the software bus. It says nothing about the board's keyboard or display. To try those, use the [Apple II in the browser](https://circt.io/simulator/?runner=apple2).

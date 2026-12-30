@@ -1,27 +1,33 @@
 ---
-title: "Diagram graphs and schematic bundles"
+title: "Diagram and schematic formats"
 tags:
   - reference
   - diagrams
   - ruby
 ---
 
-The same full adder has one instance, five external ports and a network of internal gates. Its **instance netlist** can be a single rectangle even when its **gate graph** contains several operators. Choose the representation according to what you need to inspect.
+You can draw a circuit from the command line, from Ruby or as data for the interactive viewer. This page lists the options and file formats for each. For an introduction, see [Diagrams](../tools/diagrams.md).
 
-## Diagram levels
+<a id="diagram-levels"></a>
 
-| `circt diagram --level` | Ruby entry point on `CIRCT::Diagram` | What the graph records |
+## Choose what to draw
+
+There are four kinds of diagram. Each is available both as a `--level` on the command line and as a method in Ruby.
+
+| `--level` | Method of `CIRCT::Diagram` | What it shows |
 | --- | --- | --- |
-| `component` | `component(instance)` | One block, its sorted inputs and outputs, and an edge per port. Scalars use the port name. Vectors include the high and low indices. |
-| `hierarchy` | `hierarchy(instance, depth: 1)` | Top-level ports, registered subcomponents in scope and connections between their wires. Depth 1 includes immediate children. Pass `:all` in Ruby to descend recursively. |
-| `netlist` | `netlist(instance)` | Instances at all depths with driver-to-sink connections. A leaf falls back to one node. |
-| `gate` | `gate_level(ir, bit_blasted: false, collapse_buses: true)` | Lowered gates, their input and output nets, ports and D flip-flops. Use the gate IR from [synthesis](../synthesis/gate-synthesis.md). |
+| `component` | `component(instance)` | One box with all its pins |
+| `hierarchy` | `hierarchy(instance, depth: 1)` | The components inside this one and how they are connected. Increase `depth:` to look further inside, or pass `:all`. |
+| `netlist` | `netlist(instance)` | Every component at every depth, with its connections |
+| `gate` | `gate_level(ir, bit_blasted: false, collapse_buses: true)` | Individual gates and flip-flops. It needs a netlist from [gate synthesis](../synthesis/gate-synthesis.md). |
 
-Hierarchy and netlist builders follow registered wire drivers. An expression inside a behavioral block can contribute no edges to these views. Inspect a compiled schematic for the operations inside the block. For an observable signal and its timing, use the [simulator](./web-simulator.md).
+The first three show only components and the wires between them. Logic that you write in a `behavior` block doesn't appear, so a component made of nothing else is a single box. To see its operations, use `gate` or an [interactive schematic](#schematic-format).
 
-## CLI output and paths
+<a id="cli-output-and-paths"></a>
 
-Run these commands from the [workspace](../installation/dev-environment.md). The same component references work in the [terminal debugger](./cli.md#terminal-debugger).
+## Draw from the command line
+
+Run these commands in the [workspace](../installation/dev-environment.md). `bundle exec circt tui --list` shows the [names](./cli.md#component-names) you can use.
 
 ```sh
 bundle exec circt diagram arithmetic/full_adder --out build/views
@@ -30,25 +36,36 @@ bundle exec circt diagram sequential/register_8bit --level gate --format dot --o
 bundle exec circt diagram sequential/register_8bit --level gate --bit-blasted --format png --out build/bits
 ```
 
-A single invocation writes `<instance>_<level>.<format>`. Defaults are `--level component --format svg --out diagrams`. The register commands produce `build/views/reg8_gate.dot` and `build/bits/reg8_gate.png`. Use separate directories to keep variants of the same level and format. Factory names such as `arithmetic/full_adder` give portable filenames. A class reference can leave `::` in the output name.
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--level` | Chooses the [kind of diagram](#choose-what-to-draw) | `component` |
+| `--format` | `svg`, `png` or `dot`. The first two need [Graphviz](#install-graphviz). | `svg` |
+| `--out DIR` | Chooses the output directory | `diagrams` |
+| `--depth N` | Limits how far inside a `hierarchy` goes. `all` shows everything. | `1` |
+| `--bit-blasted` | Draws each bit of a port separately in a `gate` diagram. Otherwise a bus is one box, with labels such as `q[3]` on its lines. | Off |
 
-- `--depth N` limits a `hierarchy` graph. The default is 1. `--depth all` visits every child.
-- `--bit-blasted` creates a node for each port bit in a `gate` graph. By default a bus has one node with labels such as `q[3]` on the individual edges. Internal gates still operate on single-bit nets.
-- `--format dot` saves the graph directly. `svg` and `png` use [Graphviz](#graphviz-and-file-formats). JSON is available from Ruby.
+The file is named after the instance and the level, so the two register commands write `build/views/reg8_gate.dot` and `build/bits/reg8_gate.png`. A second drawing with the same level and format replaces the first, so use another directory if you want to keep both.
 
-For a catalog build, `bundle exec circt diagram --all` selects all three batch modes. `--all --mode hierarchical` limits the batch to one mode. The batch writer uses the configured workspace directory, its own set of file formats and the component catalog. Single-component `--out`, `--format` and `--level` settings do not select batch outputs.
+### Draw the whole library
 
-| Batch mode | Files below `diagrams/` |
+`bundle exec circt diagram --all` draws every library component into `diagrams/`. To draw only one kind, add `--mode`. The options `--out`, `--format` and `--level` have no effect here.
+
+| `--mode` | Files in `diagrams/` |
 | --- | --- |
 | `component` | `component/<category>/<name>.txt`, `.svg` and `.dot` |
 | `hierarchical` | `hierarchical/<category>/<name>.txt`, `.svg` and `.dot` |
-| `gate` | `gate/<category>/<name>.txt` and `.dot` for the configured synthesis subset |
+| `gate` | `gate/<category>/<name>.txt` and `.dot`, for the components in the [gate list](./gate-level.md#gate-counts-for-the-library) |
 
-The batch also regenerates `diagrams/README.md`. Inspect per-component errors before using the index. `circt diagram --clean` recursively removes the three batch directories and this index. Keep hand-edited files elsewhere.
+It also writes an index, `diagrams/README.md`. Check the output for errors, because one component failing doesn't stop the rest.
 
-## Ruby graph API
+> [!WARNING]
+> `circt diagram --clean` deletes these three directories and the index completely. Don't keep your own files there.
 
-The builders return a `CIRCT::Diagram::IR`. Use its node IDs to traverse edges. Labels can repeat, especially when multiple gates have the same operation. This example finds the gate driving the carry output and saves both the graph and its DOT representation.
+<a id="ruby-graph-api"></a>
+
+## Work with a diagram in Ruby
+
+Each method of `CIRCT::Diagram` returns a graph made of nodes and edges. This example finds the gate that produces the carry of a full adder, then saves the graph in two formats. Follow the connections by ID and not by label, because several gates can have the same label.
 
 <!-- test:compiled -->
 ```ruby
@@ -73,18 +90,28 @@ File.write('adder-gates.dot', graph.to_dot)
 File.write('adder-graph.json', graph.to_json)
 ```
 
-| Field | In memory and on disk |
+| Field | What it contains |
 | --- | --- |
-| `name` | Graph name. The lowered design can have a different name from the Ruby instance. |
-| `nodes` | In memory a hash indexed by ID. `to_h` and `to_json` serialize a list with `id`, `kind`, `label` and `metadata`. |
-| `edges` | Ordered list with `from` and `to` IDs and an optional `label`. Use the endpoints for connectivity. |
-| `clusters` | Groups with `id`, `label`, member node IDs and nested clusters. |
+| `name` | The name of the graph |
+| `nodes` | The boxes, each with an `id`, `kind`, `label` and `metadata`. In Ruby this is a hash by ID, and in JSON it's a list. |
+| `edges` | The lines, each with the IDs of its two ends in `from` and `to`, and sometimes a `label` |
+| `clusters` | Groups of nodes that are drawn together |
 
-In the gate view, an internal wire labeled `n23` carries net index 23. A `DFF` receives the D net and drives Q. Additional `EN` and `RST` edges appear when the cell exposes these inputs. The node metadata includes `async_reset`. Consult the [lowered IR](./gate-level.md) for clock selection, initialization, latch state and evaluation order. The drawing omits some of these details.
+In a gate diagram, a wire labeled `n23` is number 23 in the [netlist](./gate-level.md). A flip-flop has lines for its data input and output, and for enable and reset if it has them. The drawing leaves out some details, such as latches and starting values. Look in the netlist for those.
 
-## Graphviz and file formats
+<a id="graphviz-and-file-formats"></a>
 
-Install the `graphviz` package with your system package manager. On macOS use `brew install graphviz`. On Debian or Ubuntu use `sudo apt install graphviz`. On Windows add the Graphviz `bin` directory to `PATH`. Verify `dot` in the shell that runs the CLI.
+## Install Graphviz
+
+The command line uses [Graphviz](https://graphviz.org) to produce SVG and PNG files.
+
+| System | How to install it |
+| --- | --- |
+| macOS | `brew install graphviz` |
+| Debian or Ubuntu | `sudo apt install graphviz` |
+| Windows | Use the installer from graphviz.org and add its `bin` directory to `PATH` |
+
+Check that `dot -V` works. You can also run `dot` yourself on a saved `.dot` file, which lets you change the style and shows any errors.
 
 ```sh
 dot -V
@@ -92,20 +119,31 @@ dot -Tsvg -Gbgcolor=transparent -Nfontname=Helvetica adder-gates.dot -o adder-ga
 dot -Tpng -Gdpi=144 adder-gates.dot -o adder-gates.png
 ```
 
-`CIRCT::Diagram::RenderSVG.render(graph, format: 'svg')` returns the rendered data. Use `format: 'png'` and `File.binwrite` for raster output. A missing executable or unsuccessful render returns `nil`. The single-component CLI falls back to DOT with a warning. Check which file exists even if the final line prints the requested extension. Running `dot` directly on the saved file exposes layout errors.
+> [!NOTE]
+> If Graphviz is missing or fails, the command prints a warning and saves a `.dot` file, even though its last line may still name an `.svg`. Check which file you got.
 
-For quick inspection, `require 'circt/diagram'` also installs methods on component **instances**. These use the component renderer. Its SVG writer runs in Ruby without a Graphviz subprocess.
+From Ruby, `CIRCT::Diagram::RenderSVG.render(graph, format: 'svg')` returns the image, or `nil` if Graphviz failed. For `format: 'png'`, save the result with `File.binwrite`.
 
-| Instance method | Result |
+### Draw one component without Graphviz
+
+After `require 'circt/diagram'`, every component object has these methods. They draw a single box or a list, and don't need Graphviz.
+
+| Method | What it returns |
 | --- | --- |
-| `to_diagram`, `to_schematic` | Text block and detailed text view. Use `style: :ascii` on a limited terminal, `show_values: true` for current values or `show_widths: false` to hide bus widths. |
-| `to_hierarchy(max_depth: 3)` | Indented instance tree. |
-| `print_diagram`, `print_schematic`, `print_hierarchy` | Print the corresponding text view to standard output. |
-| `to_dot`, `to_svg` | Return a string. `save_dot(path)` and `save_svg(path)` write the corresponding file. |
+| `to_diagram` | The component as a box in text |
+| `to_schematic` | The same with more detail |
+| `to_hierarchy(max_depth: 3)` | An indented list of the components inside |
+| `to_dot`, `to_svg` | A drawing as DOT or SVG. `save_dot(path)` and `save_svg(path)` write it to a file. |
 
-## Interactive schematic format
+The text methods accept `show_values: true` to include current values, `show_widths: false` to hide widths and `style: :ascii` for terminals without line characters. `print_diagram`, `print_schematic` and `print_hierarchy` print the text for you.
 
-The viewer needs a stable identity for each signal and its endpoints. `CIRCT::Codegen::Schematic.bundle` takes the compiled design. Its `rhdl.web.schematic.v1` payload includes `generated_at`, `top_path` and a list of components ordered by path. Find the current component by `path`, follow `children` to descend and use `parent_path` on nested components to return. Each component includes its own `schematic`.
+<a id="interactive-schematic-format"></a>
+
+## Schematic format
+
+The [interactive viewer](../tools/diagrams.md) uses a different format, which also records how each line in the drawing relates to a signal in the simulator. `CIRCT::Codegen::Schematic.bundle` creates it from a compiled design.
+
+The result contains `top_path` and a list of `components`. Each component has a `path`, the paths of its `children`, a `parent_path` and its own `schematic`. This example finds the pins connected to the carry output of a full adder.
 
 <!-- test:compiled -->
 ```ruby
@@ -122,19 +160,24 @@ p carry.fetch(:live_name)
 p carry.fetch(:endpoint_pin_ids).map { |id| pins.fetch(id).fetch(:symbol_id) }
 ```
 
-- `symbols` identify blocks, operators and interface elements. Each `pin` names its `symbol_id`, side, direction, order and width.
-- `nets` associate signals with endpoint, driver and load pin IDs. A bus can have a group and a width.
-- `wires` describe individual connections by `net_id`, `from_pin_id` and `to_pin_id`. Several wires can belong to the same net.
-- `live_name` is the runtime lookup key when a binding exists. Resolve it against the [signal map from the same build](../architecture/artifacts.md). A missing binding leaves the drawing useful for connectivity but gives no sampled value. Treat it as unavailable.
-
-## Troubleshooting the drawing
-
-| Symptom | Inspect |
+| Part of a schematic | What it describes |
 | --- | --- |
-| A hierarchy has ports and no children | The [hierarchy builder](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/diagram/hierarchy.rb) walks the instance's registered `@subcomponents` down to the requested depth. Check `inputs` and `outputs` on the constructed instance. Behavioral operators appear in the compiled schematic. |
-| A connection is absent | The [instance netlist](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/diagram/netlist.rb) follows a wire's `driver` and looks up its owner. Check that the source drives an actual wire and both endpoints are in scope. |
-| A gate appears to be missing | Inspect `gates`, `dffs` and `sr_latches` on the lowered netlist. Optimizations can merge expressions. Inspect the [gate records](./gate-level.md#ports-and-serialized-netlists) for storage elements the [gate renderer](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/diagram/gate_level.rb) omits. |
-| Layout takes too long | Locate the instance with `--level hierarchy --depth 1`. Render just that module with grouped buses. Inspect the DOT or graph JSON before expanding individual bits. A small number of gates with many overlapping connections can still be expensive to place. |
-| The file is blank or opens as text | Confirm the extension and content. Run `dot -Tsvg` on the saved graph and inspect the exit status and error stream. Open the SVG directly to distinguish a render failure from an embedding or sizing problem. |
+| `symbols` | The boxes: components, operations and external pins |
+| `pins` | Where lines can attach. Each has the `symbol_id` of its box, a side, a direction and a width. |
+| `nets` | The signals. Each lists the pins that it connects. |
+| `wires` | The lines, each with a `net_id`, a `from_pin_id` and a `to_pin_id`. One signal can have several. |
+| `live_name` | The signal's name in the simulator, so that the viewer can show its value. Always use it with a [model from the same build](../architecture/artifacts.md). If it's missing, no value is available for that signal. |
 
-See the [diagram and visualizer guide](../tools/diagrams.md) for an interactive carry trace, the [Ruby graph builders](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/diagram.rb) for traversal, and the [schematic builder](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/codegen/schematic/schematic.rb) for live signal resolution.
+<a id="troubleshooting-the-drawing"></a>
+
+## Fix problems with a diagram
+
+| Problem | What to check |
+| --- | --- |
+| The hierarchy shows pins but nothing inside | The component may contain only a `behavior` block, which this kind of diagram doesn't show. Use `gate` or a schematic. Otherwise, increase `--depth`. |
+| A connection is missing | Make sure that both ends are included at this depth, and that something really drives the wire. |
+| A gate is missing | The compiler may have merged it with another, or it may be a latch, which isn't drawn. Look at `gates`, `dffs` and `sr_latches` in the [netlist](./gate-level.md#create-and-save-a-netlist). |
+| Drawing takes very long | Find the part you need with `--level hierarchy --depth 1` and draw only that. Leave out `--bit-blasted`. |
+| The file is empty or opens as text | Run `dot -Tsvg` on the saved `.dot` file and read the error. If the SVG opens correctly on its own, the problem is in the page that contains it. |
+
+The source code for all of this is in the [diagram](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/diagram.rb) and [schematic](https://github.com/circtio/circt-rb/blob/main/gems/circt-diagram/lib/rhdl/codegen/schematic/schematic.rb) modules.

@@ -16,7 +16,7 @@ Time in these simulators is measured in **dots**. One dot is the time the screen
 
 The processor is called the SM83. This program begins by loading three registers: `HL` with `$8000`, `B` with 16 and `A` with `$55`. Match each instruction the processor reads with the register that changes.
 
-<div data-lab="gameboy" data-preset="fetch"></div>
+<div data-lab="gameboy" data-preset="fetch"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=fetch">Open this circuit on circt.io</a></div>
 
 The [processor](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/cpu/sm83.rb) and the [complete system](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) are both single Ruby files. The Game Boy series shows the moment when the processor [starts reading the cartridge](https://circt.io/blog/game-boy-cartridge/#machine).
 
@@ -28,7 +28,7 @@ The screen is made of tiles, and each row of a tile is stored in two bytes. To f
 
 This program writes `$55` into every byte of a tile. In binary, `$55` is `01010101`. Because both bytes are the same, each pixel is either 0 or 3, and you get vertical stripes. Change the tile byte to change the pattern, or the palette to change only the shades.
 
-<div data-lab="gameboy" data-preset="stripes"></div>
+<div data-lab="gameboy" data-preset="stripes"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=stripes">Open this circuit on circt.io</a></div>
 
 You can calculate the expected pixels in plain Ruby. Bit 7 is the leftmost pixel. Save this as `tile.rb` and run `ruby tile.rb`. It needs no gems.
 
@@ -70,7 +70,7 @@ If the stripes don't appear in your own program, check these steps in order.
 
 The `STOP` instruction halts the processor until a button is pressed. In this program, the processor stops, wakes up, loads `$5A` into `A` and halts. Watch the processor's clock enable and program counter before and after you press a button.
 
-<div data-lab="gameboy" data-preset="stop"></div>
+<div data-lab="gameboy" data-preset="stop"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=stop">Open this circuit on circt.io</a></div>
 
 The screen is off in this program, so step by dots. If you stepped by whole frames, you would miss the moment it wakes.
 
@@ -129,7 +129,7 @@ bundle exec circt examples gameboy path/to/local.gb
 Both use a compiled engine by default, which is needed to run real programs.
 
 > [!NOTE]
-> With `--mode ruby`, this command only advances counters and doesn't run any instructions. To test the hardware in Ruby, use the [processor and its components](../reference/game-boy.md#sm83-instruction-execution) directly.
+> With `--mode ruby`, this command only advances counters and doesn't run any instructions. To test the hardware in Ruby, use the [processor and its components](../reference/game-boy.md#processor) directly.
 
 You can also [open the Game Boy in the browser](https://circt.io/simulator/?runner=gameboy) and load a file there, or read the [Game Boy series](https://circt.io/blog/series/game-boy/). There is a separate importer for an existing Verilog version of the Game Boy, `circt examples gameboy import`.
 

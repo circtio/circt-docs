@@ -18,7 +18,7 @@ The same 32 bits can mean different numbers. With all bits set, the value is −
 
 This program compares −1 with 1 and prints `Y` if it branches or `N` if it doesn't. Switch bit 13 of the instruction to change `BLT` (signed) into `BLTU` (unsigned), and the answer changes from `Y` to `N`.
 
-<div data-lab="riscv"></div>
+<div data-lab="riscv"><a hidden href="https://circt.io/embed/v1/index.html?demo=riscv&view=inspect">Open this circuit on circt.io</a></div>
 
 You can test the part that makes this decision on its own. Save this as `branch.rb` and run `ruby branch.rb`.
 
@@ -54,7 +54,7 @@ The solution is **forwarding**, which passes the result straight from a later st
 
 In this simulator, the instruction being executed reads register `x5`. Compare **EX/MEM priority**, where the newer result is used, with **MEM/WB fallback**, where only the older one is available.
 
-<div data-lab="pipeline"></div>
+<div data-lab="pipeline"><a hidden href="https://circt.io/embed/v1/index.html?demo=pipeline&view=inspect">Open this circuit on circt.io</a></div>
 
 This program tests the same choice for `x5`. The second operand reads `x7`, which nobody is writing, so it should never be forwarded. Save it as `forward.rb` and run `ruby forward.rb`.
 
@@ -142,7 +142,7 @@ Operating systems give each program its own **virtual** addresses, and the proce
 
 This program writes to virtual address `$1000`, which is mapped to the serial port at `$10000000`. If the mapping allows writing, `data_we` goes high and the byte is sent. If the mapping is read-only, the write is blocked and the processor reports a page fault (`trap_cause = 15`).
 
-<div data-lab="riscv" data-preset="store"></div>
+<div data-lab="riscv" data-preset="store"><a hidden href="https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=store">Open this circuit on circt.io</a></div>
 
 Select `data_ptw_addr1` and `data_eff_perm_w` under **Probe** to see the translation and the permission. **Tests** checks the three cases: no translation, a writable page and a read-only page. After a fault, `trap_tval` contains the virtual address, so that the operating system knows [what the program tried to reach](https://circt.io/blog/risc-v-sv32/#machine).
 
@@ -150,14 +150,14 @@ Select `data_ptw_addr1` and `data_eff_perm_w` under **Probe** to see the transla
 
 ## Boot an operating system
 
-You can start [xv6](https://circt.io/simulator/?runner=riscv), a small teaching operating system, or [Linux](https://circt.io/simulator/?runner=riscv_linux) in the browser. To boot them on your own computer, [build the native engines](../installation/dev-environment.md#add-native-simulation) and run one of these commands in the workspace.
+You can start [xv6](https://circt.io/simulator/?runner=riscv), a small teaching operating system, or [Linux](https://circt.io/simulator/?runner=riscv_linux) in the browser. To boot them on your own computer, [build the native engines](../installation/dev-environment.md#build-the-native-simulation-engines) and run one of these commands in the workspace.
 
 ```sh
 bundle exec circt examples riscv --xv6
 bundle exec circt examples riscv --linux
 ```
 
-The [workspace](https://github.com/circtio/circt-workspace/tree/main/examples/riscv/software/bin) includes the files both systems need. If you want to boot your own kernel, first read about [load addresses and boot arguments](../reference/risc-v-systems.md#guest-images-and-entry-points).
+The [workspace](https://github.com/circtio/circt-workspace/tree/main/examples/riscv/software/bin) includes the files both systems need. If you want to boot your own kernel, first read about [load addresses and boot arguments](../reference/risc-v-systems.md#boot-an-operating-system).
 
 If a system doesn't finish booting, compare it with the [boot milestone tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/linux_boot_milestones_spec.rb). Look for the first difference in the program counter, trap cause, serial output or disk activity.
 

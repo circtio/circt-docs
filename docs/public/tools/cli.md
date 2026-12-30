@@ -18,10 +18,10 @@ Several of these commands ask for a component. You can give a class name such as
 | Command | What it does |
 | --- | --- |
 | `tui --list` | Lists the available components |
-| `tui sequential/counter --signals outputs` | Opens the [terminal debugger](./debugging.md#terminal-debugger-controls). `--signals` accepts `all`, `inputs`, `outputs` or a list of names. |
+| `tui sequential/counter --signals outputs` | Opens the [terminal debugger](./debugging.md#step-through-a-circuit-in-the-terminal). `--signals` accepts `all`, `inputs`, `outputs` or a list of names. |
 | `diagram CIRCT::HDL::ALU --level component --format svg --out build/diagrams` | Draws a component. See [Diagrams](./diagrams.md) for other views. |
 | `export --lang verilog --top Acc --out build/hdl CIRCT::HDL::Counter` | [Exports Verilog](../synthesis/verilog-export.md). Use `--all --scope lib` to export the whole library. |
-| `export --lang firrtl --out build/hdl arithmetic/alu_16bit` | Exports [FIRRTL](../reference/export.md#firrtl-export) |
+| `export --lang firrtl --out build/hdl arithmetic/alu_16bit` | Exports [FIRRTL](../reference/export.md#export-firrtl) |
 | `import --mode verilog --input build/hdl/Acc.v --top Acc --out build/import --no-raise` | [Imports Verilog](../synthesis/legacy-ip-integration.md) and checks it. Leave out `--no-raise` to generate Ruby as well. |
 | `gates --stats` | Counts the [gates and flip-flops](../synthesis/gate-synthesis.md) in each component |
 | `generate` | Creates diagrams and exports together |
@@ -43,9 +43,9 @@ Add `--help` to any of these to see its options.
 | --- | --- |
 | `examples mos6502 --demo` | [MOS 6502 processor](../showcase/building-a-6502.md), as an instruction-level emulator |
 | `examples mos6502 --demo --mode ruby` | The same, using the Ruby hardware model |
-| `examples apple2 --demo` | [Apple II](../showcase/apple-ii-system.md). If you load your own program, check the [reset vector](../reference/apple-ii.md#reset-and-program-loading). |
+| `examples apple2 --demo` | [Apple II](../showcase/apple-ii-system.md). If you load your own program, check the [reset vector](../reference/apple-ii.md#load-and-start-a-program). |
 | `examples gameboy --demo` | [Game Boy](../showcase/game-boy-implementation.md). Add a filename to load a cartridge. |
-| `examples riscv --xv6` | [RISC-V](../showcase/risc-v-rv32i.md#boot-a-guest) running the xv6 operating system |
+| `examples riscv --xv6` | [RISC-V](../showcase/risc-v-rv32i.md#boot-an-operating-system) running the xv6 operating system |
 | `examples ao486 import --out build/ao486` | Imports [AO486](../showcase/ao486.md) |
 | `examples sparc64 import` | Imports [SPARC64](../showcase/sparc64.md) |
 
