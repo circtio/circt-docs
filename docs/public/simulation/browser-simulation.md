@@ -116,6 +116,8 @@ Use the URL printed by the server. `WEB_WATCH=0` disables live rebuilding. `SKIP
 
 All ten built-in machines have an assembly example. Generic IR lacks a defined instruction set. These programs run directly on the target hardware. See the [program limits and source maps](../reference/web-simulator.md#machine-programs-and-source-maps) before porting an existing program.
 
+<a id="run-a-ruby-regression-in-the-editor"></a>
+
 ## Run Ruby in Terminal
 
 Open **Terminal** in the simulator header. You can keep your assembly program open in **Editor** while you try Ruby commands.

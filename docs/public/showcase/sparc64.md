@@ -46,6 +46,8 @@ The guest runs on [s1_top](https://github.com/circtio/circt-workspace/blob/main/
 
 Start with [a scan-disabled register](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb). The `SIZE` parameter sets the port widths. Variants of the same cell inherit its ports and call the same `define_logic` method. Changing the shared body changes every width. Modules with configuration-specific wiring carry a fixed label. Each profile's report records source locations, uninitialized registers and explicit bindings for disabled signals.
 
+<a id="import-w1"></a>
+
 ## Regenerate the two profiles
 
 Install the [pinned compiler and host](../installation/dev-environment.md) and GNU `patch` and `diff`. Python and Slang are only required for the Verilog reader. Both profiles use the same pinned RTL and fast-boot settings. The [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) detail the FPGA memory models, disabled scan pins, audited invalid results and write-forwarding patch.

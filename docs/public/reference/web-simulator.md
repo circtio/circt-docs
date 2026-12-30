@@ -151,6 +151,8 @@ The [Apple II guide](../showcase/apple-ii-system.md) explains the CPU and video 
 
 The [snapshot reader](https://github.com/circtio/circt-web/blob/main/app/components/apple2/lib/snapshot.ts) recognizes `rhdl.apple2.ram_snapshot` and `rhdl.memory.snapshot`. Version 1 stores `dataB64`, `offset`, `length`, `label`, timestamps and optional `startPc`. It rejects unknown explicit kinds, newer versions or invalid image data. A RAM image alone cannot reconstruct all registers and peripheral state. The [Game Boy checkpoint](#game-boy-runner) uses a different state format.
 
+<a id="editor-and-ruby-runtime"></a>
+
 ## Browser terminal
 
 Open **Terminal** in the header. Enter one command per line. Quote arguments containing spaces. The [dispatcher](https://github.com/circtio/circt-web/blob/main/app/components/terminal/controllers/dispatcher.ts) sends commands to the current browser session. For the separate terminal debugger launched by `circt tui` see [terminal controls](./debugging.md#terminal-controls).
