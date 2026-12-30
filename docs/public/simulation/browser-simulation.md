@@ -9,7 +9,7 @@ The [browser simulator](https://circt.io/simulator/) opens on the Apple II in th
 
 ## Watch a system run
 
-Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. The sector count advances as the 486 reads the disk. The first boot can take a few minutes. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
+Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. Boot can take a few minutes. Look for DDR requests and VGA frames while the screen is blank. The sector count advances when the BIOS reads the floppy. The [board](../showcase/ao486.md#boot-the-board) sends a single Backspace to skip the DOS startup wait. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
 
 Select a block on the system map to see what it does. **Explore** opens its schematic or highlights its hardware interface. The running display stays visible in an inset. Choose **← System** to return. **Activity** samples changes between batches, so it can miss short pulses. **Share** copies a link that starts a fresh run with the same view and speed. Typed input and memory contents stay in the current tab.
 
