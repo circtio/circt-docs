@@ -61,7 +61,7 @@ bundle exec circt import --mode firrtl --input Top.fir --out build/top
 bundle exec circt import --mode firrtl --input Top.fir --out build/compiled --no-raise
 ```
 
-The first two commands write editable Ruby and an `import_report.json`. Check `source_import.modules` for the configuration of each definition. The last command directly compiles the FIRRTL file into `build/compiled/Top.core.mlir`. Use a separate directory per import to keep results from different configurations apart.
+The first two commands write editable Ruby and an `import_report.json`. Check `source_import.modules` for the configuration of each definition. Before changing a width, review [signed arithmetic](../reference/import.md#reusable-widths-and-signedness) and [packed selections](../reference/import.md#packed-selections). The last command directly compiles the FIRRTL file into `build/compiled/Top.core.mlir`. Use a separate directory per import to keep results from different configurations apart.
 
 ## Stage VHDL and mixed sources
 
