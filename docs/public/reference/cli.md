@@ -22,7 +22,7 @@ Each command accepts `--help`. Board import options have a second level, for exa
 | --- | --- |
 | [`tui`](#terminal-debugger) | Probe a Ruby component in the terminal. |
 | [`diagram`](./diagrams.md#cli-output-and-paths) | Draw a component, hierarchy, instance netlist or synthesized gate graph. Choose a single file or a catalog build. |
-| [`export`](./export.md#single-and-batch-exports) | Emit Verilog for a class, configured instance or library. |
+| [`export`](./export.md#single-and-batch-exports) | Emit Verilog or [FIRRTL](./export.md#firrtl-export) for a class, configured instance or library. |
 | [`import`](./export.md#import-modes-and-outputs) | Translate source to MLIR, optionally raise Ruby definitions and inspect the [report](./export.md#import-report). |
 | [`gates`](#gate-batches) | Count gates and state elements or serialize the selected gate netlists. |
 | [`examples`](#runner-modes) | Run a system or import its [reference hardware](#reference-imports). |
@@ -197,7 +197,7 @@ Use `--strict` or `--no-strict` explicitly in reproducible runs. Record any subs
 
 ## Generated files and cleanup
 
-`generate` runs the batch diagrams and Verilog export. `clean` runs the diagram, Verilog and gate cleanup tasks. `regenerate` runs cleanup before generation. A fresh generation does **not** repopulate `export/gates/`. Run `gates --export` separately if needed.
+`generate` runs the batch diagrams and Verilog export. `clean` runs the diagram, Verilog, FIRRTL and gate cleanup tasks. `regenerate` runs cleanup before generation. A fresh generation does **not** repopulate `export/gates/`. Run `gates --export` separately if needed.
 
 The [cleanup task](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/generate_task.rb) also has a development path when the workspace's native build task is loaded. That path can clear native builds, local Verilator and Arcilator directories, `.hdl_build`, `web/dist`, `web/build` outputs, `web/test-results`, `tmp` and `.tmp`. Keep inputs and saved experiments outside generated directories.
 

@@ -17,6 +17,7 @@ Each command below follows `bundle exec circt`.
 | `tui sequential/counter --signals outputs` | Open the terminal debugger. Choose `all`, `inputs`, `outputs` or comma-separated signal names. |
 | `diagram CIRCT::HDL::ALU --level component --format svg --out build/diagrams` | Render a component, hierarchy, netlist or gate diagram. [Diagram options](./diagrams.md) |
 | `export --lang verilog --top Acc --out build/hdl CIRCT::HDL::Counter` | Export a named Verilog module. Use `--all --scope lib` for a batch. [Export guide](../synthesis/verilog-export.md) |
+| `export --lang firrtl --out build/hdl arithmetic/alu_16bit` | Save the [FIRRTL circuit](../reference/export.md#firrtl-export) produced by Ruby in the workspace checkout. |
 | `import --mode verilog --input build/hdl/Acc.v --top Acc --out build/import --no-raise` | Translate the exported file to cleaned MLIR. Omit `--no-raise` to write the import report and Ruby source. [Import modes](../synthesis/legacy-ip-integration.md) |
 | `gates --stats` | Report gate-level statistics. `--export` emits netlist JSON and `--simcpu` selects example datapath components. |
 | `generate` | Generate diagrams and HDL exports together. |

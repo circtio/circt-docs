@@ -14,7 +14,8 @@ Call `CIRCT.compile(input, frontend: name, top: 'Top')`. The frontend determines
 
 | Frontend | Input | Dependencies and useful options |
 | --- | --- | --- |
-| `:ruby` | Component class or prepared instance | `circt/dsl` or `circt/components`. Classes accept `parameters:`, instances capture loaded memories. |
+| `:ruby` | Component class or prepared instance | `circt/dsl` or `circt/components`. Classes accept `parameters:`, instances capture loaded memories. Both support `fresh: true` to rebuild from Ruby. |
+| [`:firrtl`](../reference/compiler.md#compile-firrtl) | FIRRTL circuit text | `circt/core`. Pass the source string or `File.read(path)`. The declared circuit selects the default top. |
 | `:mlir` | MLIR text or bytecode bytes | `circt/core`. Pass source `files:`, `provenance:` or verified `hints:` for mapping. |
 | `:verilog`, `:systemverilog` | Path to the source | `circt/core` and `circt-verilog`. Supply `tool_args:` or `out_dir:` for staged inspection. |
 | `:vhdl`, `:mixed` | VHDL or mixed source input | `circt/import` plus GHDL and the Verilog translator. Review the [mixed-source flow](../synthesis/legacy-ip-integration.md). |

@@ -12,6 +12,7 @@ Use this index to find a section from an earlier edition.
 | <a name="pin-a-bundler-project"></a>Pin a Bundler project | [Ruby SDK · Install from RubyGems](public/installation/ruby-sdk.md#install-from-rubygems) |
 | <a name="set-up-the-workspace"></a>Set up the workspace | [Getting started · Get the workspace](public/installation/getting-started.md#get-the-workspace) |
 | <a name="install-the-compiler"></a>Install the compiler | [Development environment · Install the pinned compiler](public/installation/dev-environment.md#install-the-pinned-compiler) |
+| <a name="compile-firrtl"></a>Compile FIRRTL | [Compiler API and source maps · Compile FIRRTL](public/reference/compiler.md#compile-firrtl) |
 | <a name="compile-and-simulate-in-nodejs"></a>Compile and simulate in Node.js | [Frontend integration tests · Compile and simulate in Node.js](contributing/experimental-frontends.md#compile-and-simulate-in-nodejs) |
 | <a name="migrating-from-1x"></a>Migrating from 1.x | [Migrating from RHDL · API migration table](public/introduction/migration.md#api-migration-table) |
 | <a name="compile-once-and-run"></a>Compile once and run | [Artifacts, source maps and caches · Build and cache a simulation model](public/architecture/artifacts.md#build-and-cache-a-simulation-model) |

@@ -47,7 +47,7 @@ For unsigned behavior expressions, let `a` and `b` have widths `m` and `n`. Thes
 | `a & b`, `a \| b`, `a ^ b`, `~a` | Bitwise AND, OR, XOR, inversion. Binary results use the wider width. |
 | `a + b`, `a - b` | Wider width plus one for addition, wider width for subtraction |
 | `a * b` | `m + n` bits |
-| `a / b`, `a % b` | `m` bits. Define a policy for a zero divisor. |
+| `a / b`, `a % b` | `m` bits. A zero divisor gives zero in this two-state model. |
 | `a << amount`, `a >> amount` | `m` bits. Widen before shifting if high bits matter. |
 | `reduce_and(a)`, `reduce_or(a)`, `reduce_xor(a)` | A single bit testing all bits set, any bit set or odd parity |
 | `a == b`, `a != b`, `a < b`, `a > b`, `a.ule(b)`, `a.uge(b)` | A one-bit comparison. Use `ule` to avoid the assignment meaning of `<=` on an output. |

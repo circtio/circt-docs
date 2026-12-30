@@ -32,11 +32,13 @@ Run this smoke test with the Ruby interpreter before changing compilation. It ch
 | `to_ir` as a Ruby module | `to_circt_nodes` for the typed top module |
 | Flattened IR export | `to_flat_circt_nodes` for a flattened typed module |
 | `to_circt` for FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
-| MLIR for one module | `to_mlir`, `to_ir` or `to_circt` |
-| MLIR including instantiated children | `to_mlir_hierarchy` or `to_circt_design.mlir` |
+| Inspect a single module | `to_circt_design.top` supplies the typed top module |
+| MLIR including instantiated children | `to_mlir`, `to_ir`, `to_circt`, `to_mlir_hierarchy` or `to_circt_design.mlir` |
 | `collect_submodule_specs` | `design.modules` and `design.component_names` preserve parameter specializations |
 | A handwritten simulator payload | `CIRCT.compile(component, frontend: :ruby)` and `CIRCT::Session.open(design, backend: :interpreter)` |
 | Direct Verilog emission | `to_verilog` invokes the pinned `firtool` on the hierarchy |
+
+In the source checkout, [FIRRTL](../reference/compiler.md#compile-firrtl) and MLIR text exports both include child definitions. The RubyGems release `0.1.0.pre.1` predates this change.
 
 New compilation, netlist lowering and export require [the compiler installation](../installation/dev-environment.md). Apply an explicit top when a library has multiple roots. For a ROM initialized in Ruby, compile the loaded instance to capture its memory image.
 

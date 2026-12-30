@@ -15,7 +15,7 @@ for native compilation and Bun for the browser tests.
 bundle exec rake deps:install
 export PATH="$HOME/.local/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
-bundle exec rake native:build native:check
+bundle exec rake build:circt_host native:build native:check
 ```
 
 The Apple II diagnostic ROM is distributed separately. Download
@@ -63,6 +63,13 @@ observations to all five backends. A failure reports the backend, seed,
 cycle, pins and differing value. Keep directed [memory](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/memory_parity_spec.rb)
 and [reset](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/register_preset_spec.rb) cases
 alongside the shared stimulus when extending the supported operations.
+
+Run the dedicated FIRRTL tests and [component parity suite](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/library_parity_spec.rb) before the longer system checks.
+
+```bash
+RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/rhdl/codegen/circt/firrtl_*_spec.rb \
+  spec/rhdl/codegen/circt/library_parity_spec.rb
+```
 
 ## Test levels
 
@@ -147,7 +154,7 @@ RHDL_FAIL_ON_PENDING=1 bundle exec rake 'pspec[all]'
 ```
 
 The [shared counter vectors](https://github.com/circtio/circt-conformance/blob/main/README.md)
-exercise the same waveforms through the JavaScript, Ruby and Rust frontends.
+exercise the same waveforms through Ruby, independent FIRRTL, JavaScript and Rust inputs. `bundle exec rake packages:matrix` checks both counter widths on all five backends using locally installed packages.
 CI also exercises the [startup, worker and renderer tests](./tools-web.md#browser-tests)
 in Chromium.
 

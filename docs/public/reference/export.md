@@ -14,7 +14,7 @@ The compiler can translate ports, wires, child instances, memories, `behavior` e
 
 | Input | Export contract |
 | --- | --- |
-| Component class | `CIRCT::HDL::Register.to_verilog(top_name: 'Reg')` uses class defaults. `to_mlir` and `to_ir` expose the top module. Use `to_mlir_hierarchy` for its dependencies. |
+| Component class | `CIRCT::HDL::Register.to_verilog(top_name: 'Reg')` uses class defaults. `to_mlir` and `to_ir` include child definitions. Inspect `design.top` for a single module. |
 | Initialized instance | `CIRCT::Codegen.verilog(instance, top_name: 'Reg')` elaborates the selected instance parameters. |
 | `CIRCT::Design` | `CIRCT::Codegen.verilog(design)` uses its full translation unit. Passing a different `top_name:` raises an error. Choose the symbol when compiling. |
 | MLIR text | `CIRCT::Codegen.verilog_from_mlir(text, input_format: 'mlir')` verifies the unit and runs `firtool`. With `split: true` it returns a hash keyed by each emitted `.sv` file's basename without its extension. |
@@ -53,9 +53,21 @@ Inspect `Sample12.v` for `[11:0]` on `d` and `q`. Width-one ports are scalars. T
 
 The compiler escapes MLIR identifiers and `firtool` chooses legal output names. Use the final module header to bind ports. Keep suffixes such as `_fir` intact since they can belong to user-defined identifiers. In the JSON artifact, port names are qualified by the top. Reloading JSON can turn the Ruby hash keys into symbols, which is why the test normalizes them before lookup.
 
+## FIRRTL export
+
+Use the [source checkout](../installation/dev-environment.md) with the pinned CIRCT tools. RubyGems version `0.1.0.pre.1` predates FIRRTL export. The CLI compiles a Ruby component afresh and saves the exact [FIRRTL input](./compiler.md#compile-firrtl), including child definitions, specialized bindings and source locations.
+
+```sh
+bundle exec circt export --lang firrtl --out build/rtl --top MyCounter CIRCT::HDL::Counter
+bundle exec circt export --lang firrtl --out build/rtl arithmetic/alu_16bit
+bundle exec circt export --all --lang firrtl --scope lib
+```
+
+The first command produces `build/rtl/MyCounter.fir`. The second retains the catalog entry's 16-bit ports. To replay a file with SDK annotations for presets and ROMs, use `CIRCT.compile(File.read('build/rtl/MyCounter.fir'), frontend: :firrtl)`. Its `top_name` is `MyCounter`.
+
 ## Single and batch exports
 
-`circt export` takes one [component reference](./cli.md#component-references) with `--lang verilog` and `--out DIR`. The destination filename defaults to the underscored basename of the reference. `--top NAME` explicitly sets both the module symbol and the filename stem. The batch mode takes a scope and uses the catalog's relative paths.
+`circt export` takes one [component reference](./cli.md#component-references) with `--lang verilog` or `--lang firrtl` and a required `--out DIR`. The workspace alias `rhdl export` accepts the same options. The destination filename defaults to the underscored basename of the reference. `--top NAME` explicitly sets both the module symbol and the filename stem. The batch mode takes a scope and uses the catalog's relative paths.
 
 ```sh
 bundle exec circt export --lang verilog --top Count --out build/rtl sequential/counter
@@ -64,15 +76,16 @@ bundle exec circt export --all --scope lib --out build/library
 
 | Option | Effect |
 | --- | --- |
-| `--all` | Export the selected component classes to `export/verilog/` by default. `--out DIR` relocates this batch. |
+| `--all` | Export the selected components. Batches default to Verilog. `--out DIR` relocates the batch. |
+| `--lang LANG` | `verilog` writes `.v` files under `export/verilog/`. `firrtl` writes `.fir` files under `export/firrtl/`. |
 | `--scope lib` | Select library components. The example CPU is in the examples scope. |
 | `--scope examples` | Select available CPU8 and MOS 6502 classes. Requires `circt-cpu8` or `circt-mos6502`. |
 | `--scope all` | Default batch scope. Includes the library and installed examples from this list. |
-| `--tool PATH` | Select a `firtool` executable, defaulting to `firtool` on the tool path. |
-| `--tool-arg ARG` | Forward one additional exporter argument. Repeat for more arguments. |
-| `--clean` | Remove `.v` files recursively and empty subdirectories under the configured `export/verilog/`. This operation uses the configured tree even if you pass `--out`. |
+| `--tool PATH` | Verilog only. Select a `firtool` executable, defaulting to `firtool` on the tool path. |
+| `--tool-arg ARG` | Verilog only. Forward one additional exporter argument. Repeat for more arguments. |
+| `--clean` | Remove matching files from both default export trees. Supply `--lang` to limit cleanup to one format. The command uses the configured trees even if you pass `--out`. |
 
-A batch checks the exporter and `circt-opt` before starting. On a component failure it continues, prints a summary and raises at the end. Successful files remain on disk. In a build pipeline use a fresh directory, require a successful exit and verify the expected modules before consuming it.
+Both formats require the pinned tools. If one component fails, a batch continues, prints a summary and exits with a nonzero status. Successful files remain on disk. In a build pipeline use a fresh directory, require a successful exit and verify the expected modules before consuming it.
 
 ## Import modes and outputs
 

@@ -5,7 +5,7 @@ tags:
   - compiler
 ---
 
-The Ruby frontend elaborates component definitions into hardware MLIR. A **design** contains a verified circuit and its selected top module. A **model** targets one simulator backend. A **session** holds one execution's register and memory state.
+The Ruby frontend elaborates components and emits [FIRRTL](../reference/compiler.md#compile-firrtl). CIRCT lowers that circuit into hardware MLIR. A **design** contains a verified circuit and its selected top module. A **model** targets one simulator backend. A **session** holds one execution's register and memory state.
 
 | Task | Guide |
 | --- | --- |

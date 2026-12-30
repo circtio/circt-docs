@@ -10,6 +10,7 @@ Use MLIR text for code review, bytecode to resume compilation and the compiled m
 
 | Artifact | Keep it for |
 | --- | --- |
+| `design.firrtl` | Replaying the [original FIRRTL input](../reference/compiler.md#compile-firrtl) from the Ruby or FIRRTL frontend |
 | `design.mlir` | Human inspection of the full verified unit |
 | `design.bytecode` | Binary input to `frontend: :mlir` with the pinned toolchain |
 | `design.debug_map.to_h` | Source locations, operation identifiers and signal mappings |
