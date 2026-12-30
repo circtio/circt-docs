@@ -11,7 +11,7 @@ Compile after selecting the parameters, memory contents and top module. Keep the
 <figure class="circuit-figure">
   <div class="drawing">
     <div class="bank">
-      <a class="node" href="../basics/ruby-dsl-fundamentals.md"><span>Ruby</span><small>Elaborate a class</small></a>
+      <a class="node" href="../reference/compiler.md#compile-firrtl"><span>Ruby or FIRRTL</span><small>Lower with firtool</small></a>
       <a class="node" href="../synthesis/legacy-ip-integration.md"><span>HDL</span><small>Import sources</small></a>
       <a class="node" href="./circt-ir-overview.md"><span>MLIR</span><small>Read text or bytes</small></a>
     </div>
@@ -38,10 +38,13 @@ Compile after selecting the parameters, memory contents and top module. Keep the
 | Stage | Input → result | Check at this boundary |
 | --- | --- | --- |
 | Elaboration | Ruby class and parameters → component hierarchy | Port widths, instance names, parameter values |
-| Emission | Hierarchy → module definitions and connections | Selected top and reachable children |
+| Ruby emission | Hierarchy → FIRRTL circuit | Specialized modules, source locations and memory images |
+| FIRRTL lowering | Circuit → HW, Comb and Seq MLIR | Width inference, register resets and SDK annotations |
 | Verification | Hardware MLIR → verified bytecode | Compiler release, diagnostics, unknown operations |
 | Projection | Verified unit → typed module views | Top interface and source locations |
 | Target preparation | Design → netlist, HDL or backend model | Target capabilities and test vectors |
+
+A tool that produces [FIRRTL](../reference/compiler.md#compile-firrtl) can start at the lowering stage. Existing hardware MLIR and normalized HDL imports join at verification. Every compiled backend receives a verified design. The reference interpreter executes Ruby directly.
 
 `CIRCT.compile` creates a compiler for a single call. Keep a `CIRCT::Compiler` object when you need [local registered frontends](./custom-frontends.md).
 

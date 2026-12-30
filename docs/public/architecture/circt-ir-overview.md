@@ -22,6 +22,7 @@ design = CIRCT.compile(CIRCT::HDL::BitwiseNot, frontend: :ruby,
 
 p design.interface.map(&:to_h)
 p design.operations.map(&:name)
+puts design.firrtl
 puts design.mlir
 raise 'wrong pins' unless design.interface.map(&:width) == [5, 5]
 raise 'missing inverter' unless design.operations.any? { |op| op.name == 'comb.xor' }
@@ -46,6 +47,7 @@ Names beginning with `%` identify individual values. Use the defining operation 
 | `top` and `modules` | Inspecting the top module and module definitions |
 | `hierarchy` and `operations` | Traversing typed operations in the selected hierarchy |
 | `flat` | Looking through connected instances and finding resolved names |
+| `firrtl` | Inspecting the Ruby frontend’s [input to firtool](../reference/compiler.md#compile-firrtl) |
 | `mlir` and `bytecode` | Printing the complete unit or saving verified binary input |
 | `debug_map.resolve('y')` | Locating the source operation that drives a signal |
 

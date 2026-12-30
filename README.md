@@ -21,8 +21,11 @@ Use the site to run the circuits embedded in these guides.
 flowchart TD
   Ruby["Ruby component"] --> Ref["Ruby reference interpreter"]
   Ruby --> Emit["Ruby elaboration"]
-  Emit --> MLIR["HW / Comb / Seq MLIR text or bytecode"]
-  External["Another front end"] --> MLIR
+  Emit --> FIR["FIRRTL circuit with source locations"]
+  External["External FIRRTL"] --> FIR
+  FIR --> Lower["CIRCT firtool and SDK metadata restoration"]
+  Lower --> MLIR["HW / Comb / Seq MLIR text or bytecode"]
+  Direct["Hardware MLIR frontend"] --> MLIR
   HDL["Verilog, SystemVerilog and staged VHDL"] --> Tools["circt-verilog, GHDL and host passes"]
   Tools --> MLIR
   MLIR --> Check["Pinned CIRCT verification and typed host"]
@@ -52,7 +55,7 @@ flowchart TD
   UI --> Desktop["Desktop bundle"]
 ```
 
-A design carries its verified bytecode, selected top and source information.
+The [FIRRTL frontend](docs/public/reference/compiler.md#compile-firrtl) accepts a complete circuit from Ruby or another tool. HDL import and direct hardware MLIR meet it at the verified design. A design carries its verified bytecode, selected top and source information.
 Compiling a new one requires the pinned CIRCT release. A saved model can run
 with the corresponding runtime and compatible target. The
 [artifact contracts](https://github.com/circtio/circt-contracts) describe model identity,

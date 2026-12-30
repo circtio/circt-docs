@@ -6,7 +6,7 @@ tags:
   - ruby
 ---
 
-A frontend maps a source object to hardware. If a tool already supplies MLIR or compatible bytecode, pass the bytes directly to `frontend: :mlir`. A registered emitter is useful when your application has its own source types, validation or elaboration rules.
+A frontend maps a source object to hardware. If a tool supplies [FIRRTL text](../reference/compiler.md#compile-firrtl), use `frontend: :firrtl` for CIRCT type inference and lowering. For hardware MLIR or compatible bytecode, pass the bytes directly to `frontend: :mlir`. A registered emitter is useful when your application has its own source types, validation or elaboration rules.
 
 ## Register a parameterized inverter frontend
 

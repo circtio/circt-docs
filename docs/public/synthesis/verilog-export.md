@@ -10,7 +10,7 @@ The compiler emits a Verilog hierarchy from a Ruby class, an initialized instanc
 
 ## Export a counter with the CLI
 
-From the [configured workspace](../installation/dev-environment.md), choose a fresh output directory and override the top name. The CLI accepts Verilog as the export language.
+From the [configured workspace](../installation/dev-environment.md), choose a fresh output directory and override the top name. Choose `--lang verilog` for RTL or [export FIRRTL](../reference/export.md#firrtl-export) to inspect the input to lowering.
 
 ```sh
 bundle exec circt export --lang verilog --top Acc --out build/counter CIRCT::HDL::Counter
@@ -49,9 +49,9 @@ The test checks shape. Use all four pairs of input bits to verify the truth tabl
 | `ComponentClass.to_verilog(top_name: 'Top')` | Export directly from a component class |
 | `ComponentClass.to_verilog_hierarchy(top_name: 'Top')` | Request the class hierarchy explicitly |
 | `ComponentClass.to_mlir_hierarchy(top_name: 'Top')` | Inspect the intermediate hardware unit |
-| `ComponentClass.to_firrtl_hierarchy(top_name: 'Top')` | Generate FIRRTL through the Ruby projection for a compatible downstream consumer |
+| `ComponentClass.to_firrtl_hierarchy(top_name: 'Top')` | Inspect the FIRRTL input for the complete Ruby hierarchy |
 
-`circt export --all --scope lib` selects the component library. Other batch scopes are `examples` and `all`. Use `--tool` and repeated `--tool-arg` settings for the external exporter. Record those options beside the top, workspace revision and compiler version. For a physical board continue to [constraints and timing](./fpga-workflows.md).
+`circt export --all --scope lib` selects the component library. Other batch scopes are `examples` and `all`. For Verilog only, use `--tool` and repeated `--tool-arg` settings for the external exporter. Record those options beside the top, workspace revision and compiler version. For a physical board continue to [constraints and timing](./fpga-workflows.md).
 
 ## Export a synchronous register
 

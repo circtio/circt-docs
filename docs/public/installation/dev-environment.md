@@ -38,6 +38,8 @@ export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 
 Look for `firtool-1.143.0` in both reports. If a different release appears, check `command -v firtool` and `command -v circt-opt` before compiling. To verify the setup, [export the eight-bit register](./first-circuit.md#export-the-register).
 
+The inspection and conversion hosts are cached under `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`. Changes to their sources, compiler command or pinned release trigger a rebuild. Run `bundle exec rake build:circt_host` to prepare both programs before the first timed test, as CI does. The Ruby reference interpreter and compatible saved models can run without the compiler.
+
 ## Add native simulation
 
 The first command builds the native RTL interpreter. The second adds gate-level simulation.

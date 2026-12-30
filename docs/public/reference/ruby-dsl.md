@@ -88,7 +88,7 @@ A `CIRCT::Component` has one `behavior` definition. A later definition replaces 
 
 - `sum <= expr` drives a destination. `part_sum = expr` binds a Ruby variable to an expression. A variable binding creates no register.
 - `lit(value, width: n)` expresses an integer at a specific width. Choose widths for constants, especially zero, minus one and masks. For a trailing zero byte use `lit(0, width: 8)`. A bare zero in a concatenation occupies one bit.
-- `local(:difference, a - b, width: 8)` binds a named intermediate with a width boundary. A combinational local can be traced to its declaration during lowering. With omitted width the direct evaluator can use the current numeric value's bit length while the compiler uses the expression width. Specify `width:` for anything subsequently sliced, concatenated or compared.
+- `local(:difference, a - b, width: 8)` binds a named intermediate with a width boundary. A combinational local can be traced to its declaration during lowering. Omitting `width:` keeps the expression width, even when its current value is zero. Use an explicit width to narrow the value before slicing, concatenating or comparing it.
 - `out <= (a < b)` needs parentheses because Ruby also parses `<=` as a comparison. Use `a.ule(b)` for an unsigned less-than-or-equal comparison when `a` might itself be a destination.
 - Use Ruby `if`, iteration and array operations to build logic from **parameters and constants**. A signal is a proxy object and Ruby considers it truthy even at hardware zero. Use `mux`, hardware comparisons and bitwise operators for run-time decisions.
 
@@ -114,11 +114,11 @@ For [synthesized expressions](https://github.com/circtio/circt-rb/blob/main/gems
 | `a.divs(b)`, `a.mods(b)` | `m` | Signed quotient truncated toward zero and remainder with the dividend's sign |
 | `reduce_and(a)`, `reduce_or(a)`, `reduce_xor(a)` | 1 | All ones, any one, odd number of ones |
 
-For signed operations, use operands with the same width. The result remains a bit pattern. [Halving a negative number](../basics/signals-and-types.md#shift-or-divide-a-negative-number) shows why `shrs` and `divs` can differ by one. Guard a zero divisor explicitly. The [library ALU](./components.md#alu-flag-contract) returns zero and raises a flag for that case.
+For signed operations, use operands with the same width. The result remains a bit pattern. [Halving a negative number](../basics/signals-and-types.md#shift-or-divide-a-negative-number) shows why `shrs` and `divs` can differ by one. For a zero divisor the two-state operators return zero. Signal an error separately if your interface needs one. The [library ALU](./components.md#alu-flag-contract) returns zero and raises a flag for that case.
 
 ### Underflow and widening
 
-The direct evaluator can carry a negative Ruby integer between subtraction and assignment. For eight-bit `0 - 1` written directly to a 16-bit output, the reference path can produce `0xffff` while the compiled path produces `0x00ff`. Establish the intended width before widening or comparing.
+Subtraction wraps at the larger operand width before assignment. Eight-bit `0 - 1` produces `0xff`. Writing it to a 16-bit output yields `0x00ff` in Ruby and in compiled hardware. Compare the operands before subtraction if you need the borrow.
 
 ```ruby
 require 'circt/dsl'
@@ -149,7 +149,7 @@ check_delta(Delta.new('delta'))
 
 ### Slices, concatenation and replication
 
-Index zero is the least significant bit. `a[7..4]` takes four bits. Both range directions select the same field. Use inclusive endpoints. `a[position]` on an input signal selects one bit dynamically, which [lowers to shift and mask](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/bit_select.rb). Keep the index in range.
+Index zero is the least significant bit. `a[7..4]` includes both endpoints and takes four bits. Three dots exclude the final endpoint in either direction. Both `a[7...4]` and `a[5...8]` select bits 7 through 5, with bit 7 most significant. For `a = 0x80` both return `4`. An empty range such as `a[3...3]` raises `ArgumentError`. `a[position]` on an input signal selects one bit dynamically, which [lowers to shift and mask](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/bit_select.rb). Keep the index in range.
 
 `cat(high, low)` and `high.concat(low)` place the first argument in the most significant position. The result has the sum of the operand widths. `a.replicate(k)` repeats the whole input `k` times. For a sign extension from 8 to 16 bits, copy bit seven eight times and concatenate the original byte on the right.
 
@@ -157,7 +157,7 @@ Index zero is the least significant bit. `a[7..4]` takes four bits. Both range d
 
 `mux(test, high, low)` and `if_else(test, high, low)` select `high` when a one-bit test is one. Both arms describe hardware. Give them the same width, since the Ruby value may take the selected arm's width and synthesis can widen to the larger arm.
 
-`case_select(selector, choices, default: 0)` takes a hash keyed by integer codes. Use explicit equal-width results and an explicit default for reserved values. In a direct combinational block this helper can return an integer. Wrap the result in a width-qualified `local` before using more DSL operators on it.
+`case_select(selector, choices, default: 0)` accepts integer labels or groups such as `[0, 2]`. The selector is unsigned. A two-bit selector cannot match `4`, even when the input is zero. The first matching choice wins. An unmatched selector takes the default. The result uses the widest branch or default and can feed another DSL expression.
 
 The operand decoder below handles a zero extension, a sign extension, a double-width left shift and a reserved code. The independent bit selector reads the original operand.
 
@@ -196,7 +196,7 @@ end
 check_operand(Operand.new('operand'))
 ```
 
-`case_expr(selector, choices, default: 0, width: n)` also accepts grouped array keys. For the current direct Ruby evaluator cover every code explicitly. An unmatched key can raise an error before applying the default. Use `case_select` with separate integer keys for a sparse combinational decoder. Clocked blocks have their own grouped [`case_of` expression](#clocked-behavior).
+`case_expr(selector, choices, default: 0, width: n)` applies the same matching rules with an explicit result width. Each narrow branch wraps at its own width before extension. Clocked blocks have their own grouped [`case_of` expression](#clocked-behavior).
 
 ## Clocked behavior
 
@@ -363,7 +363,7 @@ For registered child modules, see [the two-stage hierarchy](./simulation.md#regi
 
 ## Memory ports
 
-Include [`CIRCT::DSL::Memory`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/memory.rb). A declaration such as `memory :cells, depth: 4, width: 8` allocates four byte locations. `initial:` accepts an array of words. The default image is zero. Use concrete integer dimensions and a complete, width-correct initial image. The address width is the ceiling of log₂(depth). Guard unused addresses when the depth is not a power of two.
+Include [`CIRCT::DSL::Memory`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/memory.rb). A declaration such as `memory :cells, depth: 4, width: 8` allocates four byte locations. `initial:` accepts an array of words. The default image is zero. Use concrete integer dimensions and a complete, width-correct initial image. The storage address width is the ceiling of log₂(depth). The full address is checked before narrowing. An out-of-range read returns zero and an out-of-range write leaves the memory unchanged. Address 4 on a four-word RAM cannot alias word zero.
 
 | Declaration | Timing |
 | --- | --- |
@@ -415,7 +415,7 @@ end
 check_history(History.new('ram'))
 ```
 
-Add another `sync_write` for a second port. Each write responds to its own clock. The Ruby model samples all eligible operations together and applies writes in declaration order. For the same address on the same edge, the last enabled write wins. Check target hardware behavior for collisions. See the [library dual-port RAM](./components.md#ram-rom-and-register-files) and [memory timing guide](../components/memory-components.md).
+Add another `sync_write` for a second port. Each write responds to its own clock. Compiling writable memory with an initial image requires all writes to share one clock. The Ruby model samples all eligible operations together and applies writes in declaration order. For the same address on the same edge, the last enabled write wins. Check target hardware behavior for collisions. See the [library dual-port RAM](./components.md#ram-rom-and-register-files) and [memory timing guide](../components/memory-components.md).
 
 ### Read-only images and computed addresses
 
@@ -651,7 +651,7 @@ Inside compiled logic, use the flattened names. The Ruby evaluator also supports
 
 ## Compilation and export
 
-With the [compiler installed](../installation/dev-environment.md), save this script beside `add_word.rb` and `paired_sum.rb`. Run `bundle exec ruby export_sum.rb`. The same design supplies the verified MLIR text, binary bytecode and hardware description.
+With the [compiler installed](../installation/dev-environment.md), save this script beside `add_word.rb` and `paired_sum.rb`. Run `bundle exec ruby export_sum.rb`. The workspace SDK supplies the FIRRTL input, verified MLIR text, binary bytecode and Verilog from one design.
 
 <!-- test:compiled -->
 ```ruby
@@ -660,6 +660,7 @@ require_relative 'paired_sum'
 design = CIRCT.compile(PairedSum, frontend: :ruby, top: 'ByteSum')
 raise 'top' unless design.top_name == 'ByteSum'
 raise 'interface' unless design.interface.map { |p| p.name.to_s }.include?('cout')
+File.write('sum.fir', design.firrtl)
 File.binwrite('sum.mlirbc', design.bytecode)
 File.write('sum.mlir', design.mlir)
 File.write('sum.sv', CIRCT::Codegen.verilog(design))
@@ -670,18 +671,17 @@ A component's `verilog_module_name` derives a snake-case identifier from its cla
 | Output | Class methods |
 | --- | --- |
 | Verified design | `to_circt_design(top_name:, parameters:, fresh:)`. All three keywords are optional. |
-| Top-module MLIR | `to_ir`, `to_mlir`, `to_circt` |
-| Complete MLIR | `to_mlir_hierarchy`, `to_ir_hierarchy`, `to_circt_hierarchy` |
+| Complete MLIR | `to_ir`, `to_mlir`, `to_circt`, `to_mlir_hierarchy`, `to_ir_hierarchy`, `to_circt_hierarchy` |
 | Typed nodes | `to_circt_nodes` for a freshly generated top, `to_flat_circt_nodes` for flattened logic |
-| FIRRTL | `to_firrtl` for the top, `to_firrtl_hierarchy` for the hierarchy, where supported |
+| FIRRTL compiler input | `to_firrtl` or `to_firrtl_hierarchy` for the complete circuit |
 | Verilog | `to_verilog` or `to_verilog_hierarchy`. Both export the full dependency hierarchy. |
 | Runtime JSON | `to_circt_runtime_json` for compatible low-level consumers. For session replay use a [saved model](./simulation.md#save-and-replay-the-pipeline). |
 
-Use a complete hierarchy for any artifact that references children. Check each emitter with the actual operators used. For example, the current FIRRTL writer rejects the `reduce_xor` in `AddWord` even though the MLIR and Verilog paths above accept it. See [export options](./export.md) and [compiler diagnostics](./compiler.md).
+The FIRRTL and MLIR text exports include child definitions. Inspect `design.top` for just the typed top. Compare `sum.fir` and `sum.mlir` to follow the `reduce_xor` in `AddWord` through [CIRCT lowering](./compiler.md#compile-firrtl). See [export options](./export.md) and [compiler diagnostics](./compiler.md).
 
 ### Regenerate and test a class
 
-After exporting the sum, run the next script in the same directory. The importer reads the bytecode. The raising pass constructs Ruby classes. Compiling with `fresh: true` rebuilds the design from those definitions. The carry test checks a behavior that a pin-count comparison would miss.
+After exporting the sum, run the next script in the same directory. The importer reads the bytecode. The raising pass constructs Ruby classes. Compiling with `fresh: true` emits FIRRTL and regenerates MLIR from those definitions. Both `to_firrtl(fresh: true)` and `to_mlir_hierarchy(fresh: true)` also bypass stored imports. The carry test checks a behavior that a pin-count comparison would miss.
 
 <!-- test:compiled -->
 ```ruby

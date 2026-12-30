@@ -20,9 +20,9 @@ Use these pages to check a pin, a clock edge, a command option or a compiler bou
 
 | Reference | What it specifies |
 | --- | --- |
-| [Compiler API](./compiler.md) | Inputs, top selection, verified designs, emitter contracts, diagnostics and source maps |
+| [Compiler API](./compiler.md) | Inputs, [FIRRTL compilation](./compiler.md#compile-firrtl), top selection, verified designs, emitter contracts, diagnostics and source maps |
 | [Import and regeneration](./import.md) | Source preparation, profiles, reports and conversion to editable Ruby |
-| [HDL export](./export.md) | Generation options, hierarchy, module names and output files |
+| [HDL export](./export.md) | Verilog and FIRRTL options, hierarchy, module names and output files |
 | [Simulation](./simulation.md) | Backend capabilities, state updates and execution order |
 | [Gate-level execution](./gate-level.md) | Lowering, primitive nets, storage, lane packing and verification |
 | [Performance](./performance.md) | Choosing a backend and separating build cost from execution time |

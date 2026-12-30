@@ -12,6 +12,7 @@ A dialect groups related operations. A pass transforms or checks those operation
 
 | Vocabulary | Role in this toolchain |
 | --- | --- |
+| `firrtl` | Typed circuits, bundles, connections and memories before [lowering to hardware](../reference/compiler.md#compile-firrtl) |
 | `hw` | Modules, instances, constants, aggregates and outputs |
 | `comb` | Combinational arithmetic, selections, comparisons and bit operations |
 | `seq` | Clocks and state such as registers and memory operations |
