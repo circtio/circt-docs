@@ -116,10 +116,14 @@ Use the URL printed by the server. `WEB_WATCH=0` disables live rebuilding. `SKIP
 
 All ten built-in machines have an assembly example. Generic IR lacks a defined instruction set. These programs run directly on the target hardware. See the [program limits and source maps](../reference/web-simulator.md#machine-programs-and-source-maps) before porting an existing program.
 
-## Run a Ruby regression in the editor
+## Run Ruby in Terminal
 
-Open the [half-adder exercise](https://circt.io/simulator/?example=half-adder) or select **Editor** and **Half-adder regression**. Run the starter design with **Run tests**. For the input pair `11`, inspect the sum and carry in the waveform. Replace `a | b` with `a ^ b` and repeat the test. All four pairs should pass.
+Open **Terminal** in the simulator header. You can keep your assembly program open in **Editor** while you try Ruby commands.
 
-Each execution evaluates the Ruby component in a fresh mruby worker. The toolbar clock and VCD trace belong to the loaded board. Switch back to **Ruby workspace** for Vim and the interactive terminal. For a local truth table check, see [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
+1. Enter `mirb` to start an interactive session.
+2. Enter `n = 10`, then `n + 5` on the next line. The result is `15`.
+3. Enter `exit` to return to the simulator shell. Use `status` to check the running machine.
+
+For a single expression, enter `mirb 6 * 7` or `irb 6 * 7` at the simulator prompt. Both return `42`. For a local circuit test, see [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
 
 **Reference** · [Web simulator](../reference/web-simulator.md) · [Probes and breakpoints](../reference/debugging.md)

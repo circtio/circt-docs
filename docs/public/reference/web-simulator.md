@@ -182,9 +182,13 @@ Open **Terminal** in the header. Enter one command per line. Quote arguments con
 
 For the Apple II transaction above, start with a fresh board and enter `watch add cpu_addr`, `watch add cpu_we` and `bp add pc_debug 0xB7EF`. Enter `trace start`, then `run`. Wait for the pause at cycle 65. Use `step 1` and `trace save` to retain the transition.
 
+The [Ruby session](../simulation/browser-simulation.md#run-ruby-in-terminal) runs in a terminal worker. You can switch views or hide and reopen Terminal without losing the session. Closing the drawer releases its canvas and animation loop. The prompt and output return when you reopen it.
+
+The optional interpreter uses shared memory and requires a secure, cross-origin-isolated page. The hosted app uses a service worker to obtain isolation. A custom host can supply the [isolation headers](../tools/desktop.md#diagnose-a-mismatch). The assembly editor and the simulation workers can operate without the interpreter or these headers.
+
 ## Machine programs and source maps
 
-**Editor → Program** builds a flat image in the browser. Choose **Build .bin** or press Ctrl/⌘+Enter. The built-in assemblers accept a single file and up to 65,536 bytes of output, subject to each machine's memory limits. They cover a subset of the target instruction sets. Includes, macros and an external linker are unavailable. Select the filenames to download the source, binary and JSON line map. See the [assembly syntax](https://github.com/circtio/circt-web/blob/main/app/components/editor/assembler/README.md) and the [Apple II walkthrough](../simulation/browser-simulation.md#follow-a-program-and-stop-at-a-line).
+**Editor** builds a flat image in the browser. Choose **Build .bin** or press Ctrl/⌘+Enter. The built-in assemblers accept a single file and up to 65,536 bytes of output, subject to each machine's memory limits. They cover a subset of the target instruction sets. Includes, macros and an external linker are unavailable. Select the filenames to download the source, binary and JSON line map. See the [assembly syntax](https://github.com/circtio/circt-web/blob/main/app/components/editor/assembler/README.md) and the [Apple II walkthrough](../simulation/browser-simulation.md#follow-a-program-and-stop-at-a-line).
 
 | Machine | Example entry | Output |
 | --- | --- | --- |
@@ -204,14 +208,6 @@ Each map row records a one-based line, zero-based byte offset, physical address,
 **Memory → Source** pairs live bytes with the source that emitted them. Changed bytes are marked. With the stock xv6 image the same control displays the available C source.
 
 **Follow source** scrolls the program to the sampled instruction. This is independent of **Memory → Follow PC**. Program stops and signal breakpoints can both be armed. VCD recording is optional.
-
-## Editor and Ruby runtime
-
-**Editor → Ruby workspace** combines Vim, a terminal and the board's **VCD trace**. **Execute in mirb** reads the current buffer, including unsaved UTF-8 edits. A subsequent execution reads it again. An export failure appears in the editor terminal. The terminal drawer has its own command session. Hiding a terminal releases its canvas and animation loop. The output and prompt return when it reopens.
-
-The [half-adder regression](https://circt.io/simulator/?example=half-adder) executes edited Ruby in a fresh worker per test run. Its result waveform belongs to those test vectors. The global clock controls continue to target the board. See [the editor test sequence](../simulation/browser-simulation.md#run-a-ruby-regression-in-the-editor).
-
-The optional interactive interpreter uses shared memory and requires a secure, cross-origin-isolated page. The hosted app uses a service worker to obtain isolation. A custom host can supply the [isolation headers](../tools/desktop.md#diagnose-a-mismatch). Simulation workers use private memory and can operate without these headers.
 
 ## Game Boy runner
 

@@ -124,7 +124,7 @@ The [test levels](https://github.com/circtio/circt-web/blob/main/test/scripts/te
 | Command in `web` | Coverage |
 | --- | --- |
 | `bun run test:short` or `bun run test` | Unit tests for state, clocks, protocols, bindings and widgets. No production build required. |
-| `bun run test:med` | Unit and Chromium tests, excluding both long xv6 boots and unavailable optional suites. Requires `dist/index.html`. Terminal and editor execution need the mruby assets. |
+| `bun run test:med` | Unit and Chromium tests, excluding both long xv6 boots and unavailable optional suites. Requires `dist/index.html`. Only the terminal Ruby test requires the mruby assets. |
 | `bun run test:full` | Requires mruby and xv6 inputs in both source and production assets. Includes both shell boots. Serves production files only. |
 | `bun run test:integration` | Browser scenarios alone. Missing dependencies can cause skips. Dedicated widget tests have their own switches below. |
 
