@@ -50,6 +50,19 @@ bundle exec circt import --mode verilog --input half.v --top Half --out build/ru
 
 `--mode verilog` accepts Verilog and SystemVerilog. `--mode circt` takes an existing MLIR file. `--mlir-out` retains the Verilog translation. Repeated `--tool-arg` options pass settings to the translator. Strict mode is on by default. When raising to Ruby, inspect `import_report.json` or supply `--report` to select the report path. A declared `--extern` can help diagnose an incomplete library. Bind every dependency before execution.
 
+### Start from the original declarations
+
+For parameterized RTL, install [the optional Slang binding and save the Echo example](../reference/import.md#verilog-and-systemverilog). For a Chisel design, supply its elaborated `.fir` file. The following commands show each route independently.
+
+```sh
+bundle exec circt import --mode verilog --source-aware --input Echo.sv --top Echo \
+  --parameter WIDTH=7 --out build/echo
+bundle exec circt import --mode firrtl --input Top.fir --out build/top
+bundle exec circt import --mode firrtl --input Top.fir --out build/compiled --no-raise
+```
+
+The first two commands write editable Ruby and an `import_report.json`. Check `source_import.modules` for the configuration of each definition. The last command directly compiles the FIRRTL file into `build/compiled/Top.core.mlir`. Use a separate directory per import to keep results from different configurations apart.
+
 ## Stage VHDL and mixed sources
 
 Install GHDL with synthesis support in addition to `circt-verilog`. For a simple project `--mode mixed --input path/to/top.sv --top Top` scans alongside the top source. For a larger project supply `--mode mixed --manifest path/to/import.yml`. The Ruby frontends `:mixed` and `:vhdl` use the same staged path through `require 'circt/import'`.

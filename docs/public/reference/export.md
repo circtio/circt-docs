@@ -103,23 +103,29 @@ The first invocation ends after translation and cleanup. The second emits `count
 | Mode | Required source | Processing |
 | --- | --- | --- |
 | `verilog` | `--input FILE` | Run `circt-verilog` on Verilog or SystemVerilog. The default intermediate path is `<out>/<input-stem>.core.mlir`. |
+| `verilog --source-aware` | `--input FILE --top NAME` | Read Verilog or SystemVerilog declarations and the Moore elaboration. Generate Ruby and a source report. Requires [pyslang 10.0.0](./import.md#verilog-and-systemverilog). |
+| `firrtl` | `--input FILE` with FIRRTL or CHIRRTL text | Generate Ruby for the elaborated configuration. With `--no-raise`, compile directly to `<out>/<input-stem>.core.mlir`. |
 | `mixed` | `--input FILE` for a top source or `--manifest FILE` for a project | Stage a Verilog entry point with [GHDL and a versioned manifest](../synthesis/legacy-ip-integration.md#stage-vhdl-and-mixed-sources). Translate that entry point. The intermediate stem defaults to the resolved top or entry filename. |
 | `circt` | `--input FILE` containing MLIR | Read the unit directly. When raising requires cleanup, the importer puts a normalized copy under the output directory and preserves the input. |
 
 | Flag | Behavior |
 | --- | --- |
 | `--top NAME` | Select the root for translation, verification and raising. Specify it when several definitions could be roots. |
-| `--mlir-out FILE` | Override the intermediate path in Verilog and mixed modes. |
-| `--tool-arg ARG` | Pass one option to `circt-verilog` in Verilog or mixed mode. Repeat for additional options. Import selects the translator automatically. |
+| `--source-aware` | Select the source importer in Verilog mode. FIRRTL mode uses it by default. |
+| `--include-dir DIR`, `--define NAME[=VALUE]`, `--parameter NAME=INT` | Repeat these to pass source-aware Verilog include paths, macros and integer parameter values. A macro without a value defaults to `1`. |
+| `--mlir-out FILE` | Override the intermediate path in ordinary Verilog, mixed or FIRRTL `--no-raise` mode. |
+| `--tool-arg ARG` | Pass one option to `circt-verilog` in ordinary Verilog or mixed mode. Source importers reject raw tool arguments. Repeat for additional options. Import selects the translator automatically. |
 | `--strict`, `--no-strict` | Strict import and raising checks are enabled by default. Inspect the diagnostic lists when relaxing checks. |
 | `--extern NAME` | Declare an unresolved external module to the importer. Repeat for each external dependency. Supply a concrete implementation before running the resulting system. |
-| `--raise`, `--no-raise` | Raising is on by default. Disabling it skips Ruby generation, formatting and the JSON report. In `circt` mode this reads and validates the input in place. |
+| `--raise`, `--no-raise` | Raising is on by default. Disabling it skips Ruby generation and formatting. Only source-aware Verilog still writes the JSON report. In `circt` mode this reads and validates the input in place. |
 | `--format`, `--no-format` | Optionally run SyntaxTree on the raised output directory. Default off. Use a dedicated directory. |
 | `--report FILE` | Override `<out>/import_report.json` for a raising pass. |
 
 In mixed mode, inspect the staged files in `.mixed_import/` before tracing an error back to its source. During a raising pass the importer also emits `<base>.firtool.v` and `<base>.normalized.v` there. The normalized file is currently a copy of the exporter result.
 
 ## Import report
+
+Source-aware Verilog and FIRRTL raising write `success`, `strict`, `top`, `module_count`, `raised_files`, `import_diagnostics` and `raise_diagnostics`. Inspect `source_import.modules` for the configuration and source details of each module. With `--mode verilog --source-aware --no-raise`, the report contains no generated files. To compile FIRRTL directly, use `--mode firrtl --no-raise`.
 
 Read the report together with the process exit status. A translation failure can occur before a report exists. A later failure can leave generated files beside a report with `success: false`.
 

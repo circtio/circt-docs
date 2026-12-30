@@ -11,6 +11,8 @@ Choose the API by the result you need. A typed report answers which definitions 
 
 | Operation | Entry point | Result |
 | --- | --- | --- |
+| Read Verilog or SystemVerilog source | `CIRCT::Import.from_source(path, frontend: :verilog, top: name)` | Source report with definitions and parameter information |
+| Read elaborated FIRRTL or CHIRRTL | `CIRCT::Import.from_firrtl(text)` or `CIRCT::Import.from_source(path, frontend: :firrtl)` | Source report for a fixed configuration |
 | Inspect MLIR text or bytecode | `CIRCT::Import.from_mlir(bytes, **options)` | Report with definitions and diagnostics |
 | Compile HDL | `CIRCT.compile(path, frontend: :verilog, top: name)` | Verified design |
 | Select saved assembly | `CIRCT::Design.from_mlir(bytes, top: name)` | Verified design, optionally wrapped |
@@ -19,6 +21,72 @@ Choose the API by the result you need. A typed report answers which definitions 
 | Load component classes | `CIRCT::Raise.to_components(design, strict: true)` | `components` keyed by symbol name, `namespace` and diagnostics |
 
 The [compiler reference](./compiler.md#inputs) specifies the accepted inputs for each frontend. For the command line see [import modes and outputs](./export.md#import-modes-and-outputs) and the [import report](./export.md#import-report).
+
+## Generate Ruby from source
+
+Use the [SDK checkout](../installation/dev-environment.md) with the pinned CIRCT tools. Source imports inspect the operations before lowering to HW. They return a report with `top`, `metadata`, `diagnostics` and `sources`, a hash from module names to Ruby text. Check `success?` before using the result. Pass the report to `CIRCT::Raise.to_dsl` to write files. For execution, compile the generated classes with `fresh: true`.
+
+### Verilog and SystemVerilog
+
+The source importer uses Slang for declarations and expressions and CIRCT's Moore dialect for the elaborated design. Install the optional Python dependency once for this route. The FIRRTL importer, ordinary Verilog compilation and Ruby interpreter work without it.
+
+```sh
+python3 -m venv .venv-circt
+.venv-circt/bin/python -m pip install pyslang==10.0.0
+export CIRCT_SLANG_PYTHON="$PWD/.venv-circt/bin/python"
+```
+
+In a new shell, set `CIRCT_SLANG_PYTHON` again. Save the following module in `Echo.sv`.
+
+```systemverilog
+module Echo #(parameter WIDTH = 4) (
+  input  logic [WIDTH-1:0] a,
+  output logic [WIDTH-1:0] y
+);
+  assign y = a;
+endmodule
+```
+
+```ruby
+require 'circt/import'
+require 'circt/raise'
+
+report = CIRCT::Import.from_source('Echo.sv', frontend: :systemverilog,
+                                    top: 'Echo', parameters: { 'WIDTH' => 7 })
+abort report.diagnostics.map(&:message).join("\n") unless report.success?
+p report.metadata.fetch('modules').fetch('Echo')
+files = CIRCT::Raise.to_dsl(report, out_dir: 'build/echo', strict: true)
+abort files.diagnostics.map(&:message).join("\n") unless files.success?
+puts files.files_written
+```
+
+Pass `include_dirs: ['rtl/include']` and `defines: { 'USE_FIFO' => '1' }` for designs with headers or conditional compilation. Confirm the configuration and parameter information in the report before varying a binding. For reusable RTL, check a second width against the original source and run the generated Ruby through fresh elaboration. The execution target uses two-state logic. Review uninitialized values and wait for valid outputs before comparing startup cycles. Source behavior that relies on X or Z needs an explicit design decision.
+
+### FIRRTL and CHIRRTL
+
+FIRRTL from a Chisel build describes one elaboration. The generated Ruby is editable at that configuration. The report records `configuration: fixed` for each module. A source location can identify a Scala declaration, but it cannot restore a Scala generator's parameter expressions. Supply the circuit text directly or use `from_source('Pass.fir', frontend: :firrtl)`. The circuit name selects the top unless you pass `top:`.
+
+<!-- test:compiled -->
+```ruby
+require 'circt/import'
+require 'circt/raise'
+
+report = CIRCT::Import.from_firrtl(<<~FIR)
+  FIRRTL version 5.1.0
+  circuit Pass :
+    public module Pass :
+      input a : UInt<7>
+      output y : UInt<7>
+      connect y, a
+FIR
+abort report.diagnostics.map(&:message).join("\n") unless report.success?
+raise 'wrong configuration' unless report.metadata.dig('modules', 'Pass', 'configuration') == 'fixed'
+puts report.sources.fetch('Pass')
+files = CIRCT::Raise.to_dsl(report, out_dir: 'build/pass', strict: true)
+abort files.diagnostics.map(&:message).join("\n") unless files.success?
+```
+
+For the corresponding commands and the JSON report, see [source import options](./export.md#import-modes-and-outputs).
 
 ## Inspect a translation unit
 
