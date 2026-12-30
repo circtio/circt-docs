@@ -1,21 +1,24 @@
 ---
-title: "CIRCT overview"
+title: "What is CIRCT?"
 tags:
   - introduction
   - circt
 ---
 
-The [CIRCT toolkit](https://github.com/circtio/circt-workspace) combines a Ruby hardware DSL, a test API and simulation backends. The Ruby interpreter evaluates components directly. The compiler uses [LLVM CIRCT](https://circt.llvm.org/) to verify and transform hardware designs for simulation and Verilog export.
+This toolkit lets you describe a digital circuit in Ruby, test it, simulate it and export it as Verilog. It combines a Ruby hardware language, a test API, a compiler and several simulation engines.
 
-Ruby is the first language frontend for defining hardware. [Frontends](../architecture/frontends-and-backends.md) translate source into a common design representation, so the backend can run the design independently of its source language.
+> [!NOTE]
+> The name CIRCT refers to two things. **LLVM CIRCT** is an [open-source compiler project](https://circt.llvm.org/) for hardware designs. **This toolkit** ([circtio](https://github.com/circtio/circt-workspace)) uses that compiler and adds Ruby, simulation and debugging tools around it. In these docs, "CIRCT" on its own means the toolkit, and the upstream project is always called LLVM CIRCT.
 
-## A combinational testbench
+<a id="a-combinational-testbench"></a>
 
-Set A and B to 1 and compare XOR with OR. XOR produces 0 because the inputs agree. OR produces 1 because at least one input is high.
+## Test your first gate
+
+Set A and B to 1 in the simulator below and compare XOR with OR. XOR outputs 0 because the inputs agree. OR outputs 1 because at least one input is high. The circuit computes every gate at once, so selecting a gate only changes which output you are looking at.
 
 <div data-lab="gates"></div>
 
-This model computes all the gate outputs in parallel. Selecting a gate changes which output you inspect. To run the XOR part of the experiment locally, save this as `xor.rb` and follow [the Ruby setup](../installation/getting-started.md).
+The next program runs the XOR part of that experiment on your own machine. Save it as `xor.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby xor.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -31,29 +34,40 @@ gate = Different.new('compare')
 gate.set_input(:a, 1)
 gate.set_input(:b, 1)
 gate.propagate
-raise unless gate.get_output(:y) == 0
+raise 'expected 0' unless gate.get_output(:y) == 0
+puts "1 XOR 1 = #{gate.get_output(:y)}"
 ```
 
-`behavior` describes the dependency between wires. The last five lines are the **testbench**. They instantiate the circuit, drive its pins, settle the logic and assert the answer. Change `^` to `|` and the assertion fails for the same two inputs.
+```text
+1 XOR 1 = 0
+```
 
-## Components, testbenches and compiler inputs
+The class describes the hardware, and `behavior` says how the output depends on the inputs. The lines after the class are the testbench. They create the circuit, set its pins, let the logic settle with `propagate` and check the answer. If you change `^` to `|`, the check fails for the same two inputs.
 
-The Ruby DSL builds the hardware description. Parameters fix dimensions such as the number of bits in a register. Running the Ruby that constructs this description is called **elaboration**. Later, changing a pin changes the values flowing through the circuit.
+<a id="components-testbenches-and-compiler-inputs"></a>
 
-| Software workflow | Hardware operation |
+## Building a circuit and running it
+
+There are two separate steps to keep in mind. First, Ruby runs your class to build the circuit, which is called **elaboration**. Parameters such as the number of bits in a register are fixed at this point. Then the circuit runs, and changing a pin changes the values flowing through it without changing the circuit itself.
+
+If you come from software, these comparisons may help.
+
+| In software you | In hardware you |
 | --- | --- |
-| Configure a dependency | Instantiate a component with fixed parameters and connect its ports |
-| Run a unit test | Drive input values, settle the circuit and check output values |
-| Advance an event loop | Apply a clock edge so registers sample their inputs together |
-| Inspect a failing run | Trace signals over time, find the first wrong value and follow its source |
-| Produce a build artifact | Compile a verified design to a backend model or export Verilog |
+| Configure a dependency | Create a component with fixed parameters and connect its ports |
+| Run a unit test | Drive input values, let the circuit settle and check the outputs |
+| Advance an event loop | Apply a clock edge, so all registers sample their inputs together |
+| Inspect a failing run | Trace signals over time, find the first wrong value and follow it to its source |
+| Produce a build artifact | Compile a design to a simulation model or export Verilog |
 
-The compiler accepts hardware MLIR, an intermediate representation with operations for modules, combinational logic and state. [Importing HDL](../synthesis/legacy-ip-integration.md) gives existing Verilog, SystemVerilog and staged VHDL designs a route into the same tools.
+You don't have to start from Ruby. The compiler also accepts existing Verilog, SystemVerilog and VHDL, as described in [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md). Every source is translated into the same compiler format, [MLIR](../reference/glossary.md#mlir), so the later steps work the same way whichever language the design came from.
 
-## Simulation backends
+<a id="simulation-backends"></a>
 
-Use the Ruby interpreter while changing a component. Run the same [pin vectors](../basics/testing-with-rspec.md) through a compiled model when you want an independent check. The [backend guide](../architecture/frontends-and-backends.md) explains the different engines, startup costs and debugging controls.
+## Choose how to simulate
 
-Browser experiments execute precompiled models in WebAssembly workers. Edit the Ruby source locally to change the circuit itself. The [register test](../installation/first-circuit.md) adds clock, enable and reset signals.
+Start with the **Ruby interpreter**, which runs a component directly and needs no compiler. When you want an independent check or more speed, run the same [test inputs](../basics/testing-with-rspec.md) through a compiled model. [Frontends and backends](../architecture/frontends-and-backends.md) compares the engines and what each one needs.
 
-**Reference** · [Compiler API](../reference/compiler.md) · [Simulation semantics](../reference/simulation.md)
+The circuits embedded in these pages are precompiled and run in your browser, so to change a circuit you need to edit the Ruby source locally. A good next step is [Build your first circuit](../installation/first-circuit.md), which adds a clock, an enable and a reset.
+
+**Reference** · [Compiler API](../reference/compiler.md) · [Simulation API](../reference/simulation.md) · [Glossary](../reference/glossary.md)

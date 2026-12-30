@@ -6,11 +6,11 @@ tags:
   - interfaces
 ---
 
-A port defines a signal’s direction and width at a component boundary. In a ready/valid interface, the producer drives data and valid. The consumer drives ready. A testbench addresses each signal by its flattened port name.
+A port is a pin on a component, with a direction and a width. This guide shows how to connect components through their ports, how to group signals that belong together, and how to declare several identical ports at once.
 
 ## Connect an AND gate to an inverter
 
-A NAND gate inverts the result of an AND. Here the intermediate signal connects one child directly to another. The parent needs three external pins.
+A NAND gate gives the opposite of AND, so you can build one from an AND gate followed by an inverter. The component below contains one of each. Save it as `nand.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby nand.rb`.
 
 ```ruby
 require 'circt/components'
@@ -32,14 +32,23 @@ dut = NandPair.new('pair')
 vectors = [0, 1].product([0, 1]).map do |a, b|
   { inputs: { left: a, right: b }, outputs: { value: 1 ^ (a & b) } }
 end
-p CIRCT::Test.check(dut, vectors)
+results = CIRCT::Test.check(dut, vectors)
+puts "NAND outputs: #{results.map { |row| row[:value] }.join(' ')}"
 ```
 
-Read each `port` connection left to right. A symbol identifies a parent port or wire. A pair identifies a child instance and one port. Supply parameter overrides to `instance` after the component class. When several drivers could supply an input, place a mux in front of it. Give each output one driver.
+```text
+NAND outputs: 1 1 1 0
+```
+
+Each `instance` line places a component inside this one. Each `port` line is a wire, read from left to right. A single name such as `:left` is one of this component's own pins, and a pair such as `[:both, :a0]` is a pin on an instance. The third `port` line connects one gate directly to the other, so that signal never appears on the outside.
+
+To set an instance's parameters, add them after the class name in `instance`. Every input must have exactly one driver, so if two signals could supply it, use a `mux` to choose between them.
 
 ## Group ready/valid signals
 
-A bundle lists fields from one endpoint's perspective. Here the source drives `data` and `valid`. The sink drives `ready`. Sampling an edge with both control signals high transfers a byte.
+Hardware blocks often pass data using a **ready/valid handshake**. The sender drives `data` and raises `valid` when it has something to send. The receiver raises `ready` when it has room. A byte moves on each clock edge where both are high.
+
+A **bundle** declares those three signals once so that you can reuse them. Its directions are written from the sender's side.
 
 ```ruby
 require 'circt/dsl'
@@ -67,15 +76,26 @@ sink.set_input(:rx_valid, 1)
 [0, 1].each do |space|
   sink.set_input(:space, space)
   sink.propagate
-  raise 'handshake' unless sink.get_output(:accept) == space
+  accepted = sink.get_output(:accept)
+  raise 'handshake' unless accepted == space
+  puts "space #{space}: accept #{accepted}"
 end
 ```
 
-`input_bundle` preserves the declared field directions. `output_bundle` flips them by default. This sink sees `rx_valid` as an input and `rx_ready` as an output. The producer must hold its data stable while `valid` is high and `ready` is low.
+```text
+space 0: accept 0
+space 1: accept 1
+```
 
-## Index repeated pins
+The receiver uses `output_bundle`, which flips every direction, so `rx_valid` becomes an input and `rx_ready` an output. A sender would use `input_bundle`, which keeps the directions as declared. The names are easy to mix up, so check the resulting pins when you connect two components. The [bundle tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/hdl/bundle_spec.rb) cover nested fields and direction changes.
 
-Use `input_vec` and `output_vec` for repeated ports and `vec` for repeated internal signals. This two-lane input exposes `lane_0` and `lane_1` as separate bytes. Lane zero supplies the low byte.
+While `valid` is high and `ready` is low, the sender must keep its data unchanged. The bundle doesn't enforce this, so it's worth testing.
+
+<a id="index-repeated-pins"></a>
+
+## Declare several identical ports
+
+Use `input_vec` and `output_vec` to declare a numbered group of ports, and `vec` for internal signals. This example takes two byte-wide inputs and joins them into a 16-bit word.
 
 ```ruby
 require 'circt/dsl'
@@ -91,8 +111,13 @@ joiner.set_input(:lane_0, 0x34)
 joiner.set_input(:lane_1, 0x12)
 joiner.propagate
 raise 'byte order' unless joiner.get_output(:word) == 0x1234
+puts format('0x%04X', joiner.get_output(:word))
 ```
 
-Verify the flattened names and widths before connecting a compiled model. A [hierarchy diagram](../tools/diagrams.md) helps find crossed connections. The [bundle tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/hdl/bundle_spec.rb) cover nested fields, direction changes and access by field.
+```text
+0x1234
+```
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md)
+`input_vec :lane, count: 2` creates two pins named `lane_0` and `lane_1`. Bundle fields are named the same way, such as `rx_data`. A compiled model uses these joined names too, so check them before writing a test for it. A [hierarchy diagram](../tools/diagrams.md) can help you spot crossed connections.
+
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

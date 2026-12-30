@@ -6,11 +6,86 @@ tags:
   - ruby
 ---
 
-At an active clock edge, each register computes its next value from the current inputs and the state before the edge. Two registers in series form a two-stage delay line.
+A register remembers a value and changes it only on a clock edge. Every register in a design looks at its inputs at the same instant, just before the edge, and then they all change together. This guide starts with one register and builds up to a counter and a small processor controller.
 
-## Two-stage register delay
+You can [run every example](../installation/getting-started.md#run-the-examples) here with plain Ruby. If clocks are new to you, begin with [Build your first circuit](../installation/first-circuit.md).
 
-Save this as `delay.rb` and use the [direct Ruby interpreter](../installation/getting-started.md). The first register sees the input. The second sees the first register's value from the previous edge.
+<a id="gate-an-update"></a><a id="reset-between-clock-edges"></a>
+
+## Store a byte and reset it
+
+The library `Register` has an enable pin, `en`. When `en` is high, a clock edge stores the input `d`. When it's low, the register writes its own value back, so nothing changes. In your own component, the same behavior is one line: `q <= mux(en, d, q)`.
+
+Try it in the simulator. Store a value, turn `en` off and change `d`. The next edge leaves the output as it was.
+
+<div data-lab="register"></div>
+
+This register's reset is **asynchronous**, which means it takes effect immediately instead of waiting for a clock edge. The next program stores 42, holds it and then pulses reset while the clock stays low. Save it as `reset_pulse.rb` and run `ruby reset_pulse.rb`.
+
+```ruby
+require 'circt/components'
+require 'circt/test'
+
+reg = CIRCT::HDL::Register.new('saved')
+rows = [
+  { inputs: { clk: 0, rst: 0, en: 1, d: 42 }, outputs: {} },
+  { inputs: { clk: 1 }, commit: true, outputs: { q: 42 } },
+  { inputs: { clk: 0, en: 0, d: 85 }, outputs: { q: 42 } },
+  { inputs: { rst: 1 }, outputs: { q: 0 } },
+  { inputs: { rst: 0 }, outputs: { q: 0 } }
+]
+CIRCT::Test.check(reg, rows)
+puts 'stored 42, held it, then reset without a clock edge'
+```
+
+```text
+stored 42, held it, then reset without a clock edge
+```
+
+A **synchronous** reset would have kept 42 until the next rising edge. The register in [Build your first circuit](../installation/first-circuit.md) works that way.
+
+<a id="reset-and-initialization"></a>
+
+## Reset options
+
+You choose the clock and the reset behavior with keywords on the `sequential` block.
+
+| Keyword | Meaning |
+| --- | --- |
+| `clock: :clk` | Update on the rising edge of this pin. In a test, drive it low before each time you drive it high. |
+| `reset: :rst` | Use this pin as the reset. Leave it out if the block has no reset. |
+| `reset_kind: :sync` | Check reset only on a rising clock edge. |
+| `reset_kind: :async` | Reset as soon as the pin becomes active, even between edges. This is the default. |
+| `reset_active_low: true` | Treat 0 as active. Set this explicitly if the pin's name could be misread. |
+| `reset_values: { q: 0 }` | The values to load on reset. A symbol can name a parameter. |
+| `initial_values: { q: 1 }` | Ask for a value at power-on, independent of reset. Not every target supports this, so check when you export. |
+
+<figure class="circuit-figure">
+  <div class="drawing wave" aria-hidden="true">
+    <div class="wave-labels"><span>clk</span><span>rst</span><span>async q</span><span>sync q</span></div>
+    <div class="wave-plot">
+      <b class="first">A</b><b class="second">B</b>
+      <svg viewBox="0 0 480 160" preserveAspectRatio="none">
+        <rect x="112" y="0" width="32" height="160"/>
+        <rect x="260" y="0" width="48" height="160"/>
+        <path class="marker" d="M112 0V160M288 0V160"/>
+        <path class="stimulus" d="M0 30H32V10H96V30H160V10H224V30H288V10H352V30H416V10H480"/>
+        <path class="stimulus" d="M0 70H112V50H144V70H260V50H308V70H480"/>
+        <path d="M0 90H112V110H480"/>
+        <path d="M0 130H288V150H480"/>
+      </svg>
+    </div>
+  </div>
+  <figcaption>Both registers start at 1 with writes disabled. At <strong>A</strong>, a reset pulse between clock edges clears only the <a href="#store-a-byte-and-reset-it">asynchronous register</a>. At <strong>B</strong>, reset is high on a rising edge, so the <a href="../installation/first-circuit.md">synchronous register</a> clears too.</figcaption>
+</figure>
+
+To find out which kind of reset a component has, store a nonzero value, hold the clock low, activate reset and call `propagate`. An asynchronous register clears straight away.
+
+<a id="two-stage-register-delay"></a>
+
+## Connect two registers
+
+When one register feeds another, a value takes two clock edges to get through both. This happens because the second register reads the first one's **old** value, the one it held before the edge. Save this as `delay.rb` and run `ruby delay.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -41,77 +116,86 @@ dut = Delay.new('pipe')
   end
   actual = [dut.get_output(:first), dut.get_output(:second)]
   raise "saw #{actual}" unless actual == expected
+  puts "input #{d}: first #{actual[0]}, second #{actual[1]}"
 end
 ```
 
-Reversing the two assignments leaves the delay unchanged. In a processor, this rule lets each pipeline stage advance its own instruction while the other stages advance theirs.
+```text
+input 0: first 0, second 0
+input 42: first 42, second 0
+input 9: first 9, second 42
+```
 
-If a sequential class also needs a combinational `behavior` block, include `CIRCT::DSL::Behavior` alongside `CIRCT::DSL::Sequential`. For example, the [shift register](./index.md#registers-and-counters) stores its parallel output on an edge while a mux continuously selects the serial output.
+For the same reason, the order of the two assignments makes no difference. You could swap them and the output would stay the same. Processor pipelines depend on this rule, because it lets each stage pass on its instruction while receiving the next one.
 
-## Reset and initialization
+If a class needs combinational logic as well as registers, include `CIRCT::DSL::Behavior` alongside `CIRCT::DSL::Sequential` and add a `behavior` block.
 
-| Keyword to `sequential` | Contract |
+## Counter rollover and load priority
+
+<a id="count-up-load-or-hold"></a>
+
+A counter returns to zero after its highest value, because there is no extra bit to hold the carry. The simulator's counter has four bits, so it wraps after 15.
+
+<div data-lab="counter"></div>
+
+The [library `Counter`](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/sequential/counter.rb) has eight bits, so it wraps after 255. It can also count down, load a value or hold. If several controls are active at once, the first match in this table decides what happens.
+
+<a id="resolve-simultaneous-controls"></a>
+
+| First match | Next value |
 | --- | --- |
-| `clock: :clk` | Sample the rising edge. Drive a low level before each high level in a test. |
-| `reset: :rst` | Identify a reset input. Omit it for a block with no reset pin. |
-| `reset_kind: :sync` | Sample reset on the rising edge. |
-| `reset_kind: :async` | Respond when reset is asserted, even between edges. This is the DSL default. |
-| `reset_active_low: true` | Make zero the asserted value. Specify polarity explicitly when names could be ambiguous. |
-| `reset_values: { q: 0 }` | Set state when reset is asserted. A symbol can name a parameter. |
-| `initial_values: { q: 1 }` | Request a power-on value independent of reset. Check target support when exporting. |
+| Reset is active | 0 |
+| `load` is high | The `d` input |
+| `en` is high and `up` is high | Current value + 1, wrapping from 255 to 0 |
+| `en` is high and `up` is low | Current value − 1, wrapping from 0 to 255 |
+| None of these | Unchanged |
 
-<figure class="circuit-figure">
-  <div class="drawing wave" aria-hidden="true">
-    <div class="wave-labels"><span>clk</span><span>rst</span><span>async q</span><span>sync q</span></div>
-    <div class="wave-plot">
-      <b class="first">A</b><b class="second">B</b>
-      <svg viewBox="0 0 480 160" preserveAspectRatio="none">
-        <rect x="112" y="0" width="32" height="160"/>
-        <rect x="260" y="0" width="48" height="160"/>
-        <path class="marker" d="M112 0V160M288 0V160"/>
-        <path class="stimulus" d="M0 30H32V10H96V30H160V10H224V30H288V10H352V30H416V10H480"/>
-        <path class="stimulus" d="M0 70H112V50H144V70H260V50H308V70H480"/>
-        <path d="M0 90H112V110H480"/>
-        <path d="M0 130H288V150H480"/>
-      </svg>
-    </div>
-  </div>
-  <figcaption>Both registers start at 1 with writes disabled. At <strong>A</strong>, a reset pulse between clock edges clears only the <a href="#gate-an-update">asynchronous register</a>. At <strong>B</strong>, reset is high on a rising edge, so the <a href="../installation/first-circuit.md">synchronous register</a> clears too.</figcaption>
-</figure>
-
-To test the difference between resets, first store a nonzero byte. Hold the clock low, assert reset and propagate. A synchronous register retains the byte until the next rising edge. The library `Register` uses the default reset kind. The [first circuit](../installation/first-circuit.md) chooses synchronous reset explicitly.
-
-## Gate an update
-
-A mux on the input implements enable. `q <= mux(en, d, q)` takes new data only when enabled. Holding the previous value avoids modifying the clock. After a write, set `en = 0` and change `d`. At the next edge `q` should retain the previous byte.
-
-<div data-lab="register"></div>
-
-## Count up, load or hold
-
-The [library counter](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/sequential/counter.rb) has an eight-bit `q`. Reset wins first, then `load` copies `d`, then `en` permits a count in the direction selected by `up`. The `tc` flag indicates 255 while counting up or 0 while counting down. The `zero` flag depends only on `q`.
+This program loads 254 so that it reaches the wrap quickly. It then counts up twice, holds once and counts down once. The second row sets `load` and `en` together to check that loading wins. Save it as `wrap.rb` and run `ruby wrap.rb`.
 
 ```ruby
 require 'circt/components'
-require 'circt/test'
 
-counter = CIRCT::HDL::Counter.new('position')
-steps = [[1, 0, 0, 0, 0], [0, 1, 1, 255, 255],
-         [0, 0, 0, 12, 255], [0, 0, 1, 12, 0]]
-vectors = steps.flat_map do |rst, load, en, d, q|
-  pins = { rst: rst, load: load, en: en, d: d, up: 1 }
-  [{ inputs: pins.merge(clk: 0), outputs: {} },
-   { inputs: pins.merge(clk: 1), commit: true,
-     outputs: { q: q, tc: q == 255 ? 1 : 0, zero: q.zero? ? 1 : 0 } }]
+dut = CIRCT::HDL::Counter.new('position')
+# rst, load, enable, up, data, expected
+rows = [
+  [1, 0, 0, 1,   0,   0],
+  [0, 1, 1, 1, 254, 254],
+  [0, 0, 1, 1,   0, 255],
+  [0, 0, 1, 1,   0,   0],
+  [0, 0, 0, 1,   0,   0],
+  [0, 0, 1, 0,   0, 255]
+]
+rows.each do |rst, load, en, up, d, expected|
+  { rst: rst, load: load, en: en, up: up, d: d }.each { |k, v| dut.set_input(k, v) }
+  [0, 1].each do |level|
+    dut.set_input(:clk, level)
+    dut.propagate
+  end
+  raise 'wrong count' unless dut.get_output(:q) == expected
+  puts format('q %3d  zero %d  tc %d', *%i[q zero tc].map { |pin| dut.get_output(pin) })
 end
-CIRCT::Test.check(counter, vectors)
 ```
 
-The [four-bit counter](https://circt.io/blog/counter/) wraps after 15. For a processor address, `ProgramCounter` has a 16-bit load input and a 16-bit increment. When counting depends on multiple named phases, move the control into a [state machine](./state-machines.md).
+```text
+q   0  zero 1  tc 0
+q 254  zero 0  tc 0
+q 255  zero 0  tc 1
+q   0  zero 1  tc 0
+q   0  zero 1  tc 0
+q 255  zero 0  tc 0
+```
 
-## Give a redirect priority over a stall
+The `zero` flag is 1 whenever the value is 0. The `tc` flag (terminal count) marks the last value before a wrap, which is 255 when counting up and 0 when counting down. That explains the last row, where the value is 255 but `tc` is 0 because the counter is going down.
 
-The fetch unit must pick a new address even if two conditions are true. This controller registers an instruction length and a selector for the next address. The selector values are 0 for advance, 1 for hold and 2 for redirect. A grouped `case_of` matches several opcodes with one entry. An `if_chain` takes the first true condition.
+For a processor's address, use `ProgramCounter`, which is 16 bits wide and can add any amount. If your counter needs to behave differently in different phases, use a [state machine](./state-machines.md). The [CPU8 counter chapter](https://circt.io/blog/counter/) puts one to work.
+
+<a id="give-a-redirect-priority-over-a-stall"></a>
+
+## Decide which request wins
+
+Hardware often receives two conflicting requests in the same cycle. A processor, for example, may be told to wait and to jump to a new address at once. The design has to say which one wins.
+
+This controller chooses where the next instruction address comes from: 0 to advance, 1 to wait and 2 to jump. `if_chain` takes the first condition that is true, so listing `redirect` first gives it priority. It also shows `case_of`, which can match several values with one entry.
 
 ```ruby
 require 'circt/dsl'
@@ -138,103 +222,27 @@ vectors = rows.flat_map do |op, stall, redirect, length, source|
   [{ inputs: { clk: 0, op: op, stall: stall, redirect: redirect }, outputs: {} },
    { inputs: { clk: 1 }, commit: true, outputs: { length: length, source: source } }]
 end
-CIRCT::Test.check(NextPc.new('fetch'), vectors)
+results = CIRCT::Test.check(NextPc.new('fetch'), vectors)
+puts "source: #{results.values_at(1, 3, 5, 7).map { |row| row[:source] }.join(' ')}"
 ```
 
-In the third row both requests are high. Swapping the two conditions changes the selected address source from redirect to hold. Inspect a [pipeline hazard](../showcase/risc-v-rv32i.md#a-pipeline-has-different-hazards) to see why the order matters.
-
-## Reset between clock edges
-
-Start with an enabled register, write 42 and hold the output with enable low. The component library register uses an asynchronous reset. Once asserted it can clear a stored byte before the next rising edge.
-
-Look at the stored value and the incoming data separately. An enabled write updates a register. Changing the data alone cannot do that.
-
-<div data-lab="register"></div>
-
-The test explicitly drives the low phase immediately before the pulse. A synchronous implementation would retain the previous output until a rising edge.
-
-Set up the [workspace](../installation/getting-started.md). Save `reset_pulse.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib reset_pulse.rb`.
-
-```ruby
-require 'circt/components'
-require 'circt/test'
-
-reg = CIRCT::HDL::Register.new('saved')
-rows = [
-  { inputs: { clk: 0, rst: 0, en: 1, d: 42 }, outputs: {} },
-  { inputs: { clk: 1 }, commit: true, outputs: { q: 42 } },
-  { inputs: { clk: 0, en: 0, d: 85 }, outputs: { q: 42 } },
-  { inputs: { rst: 1 }, outputs: { q: 0 } },
-  { inputs: { rst: 0 }, outputs: { q: 0 } }
-]
-p CIRCT::Test.check(reg, rows)
+```text
+source: 0 1 2 2
 ```
 
-The last two assertions observe a complete reset pulse with no additional edge. If you want synchronous behavior, specify `reset_kind: :sync` in the sequential declaration and change the expected values.
+In the third test, both `stall` and `redirect` are high and the controller chooses 2, the jump. If you swap the two conditions, it waits instead and the check fails. [Pipeline stalls and jumps](../showcase/risc-v-rv32i.md#wait-for-a-load-or-follow-a-jump) shows why a processor needs the jump to win.
 
-### Pick a state element
+<a id="pick-a-state-element"></a>
 
-| Need | Component | First test |
+## Choose a component
+
+| To store | Use | Test first |
 | --- | --- | --- |
-| One enabled bit | `DFlipFlop` | Hold while data changes |
-| One byte | `Register` | Reset during hold |
-| Serial stream | `ShiftRegister` | Shift direction and parallel load |
-| Instruction address | `ProgramCounter` | Explicit load during increment |
+| One bit with an enable | `DFlipFlop` | It holds while the data changes |
+| One byte | `Register` | Reset while it is holding a value |
+| A stream of single bits | `ShiftRegister` | The shift direction, and loading a whole byte |
+| An instruction address | `ProgramCounter` | Loading a new address while counting |
 
-Compare this pulse with the [synchronous register tutorial](../installation/first-circuit.md), then [capture the clock and data pins](../tools/debugging.md) in one waveform.
-
-## Counter rollover and load priority
-
-Loading a value just below the maximum exposes rollover in a few cycles. The test also checks what happens when load and enable are asserted together.
-
-This small teaching counter has four output bits. It counts through 15 and returns to zero. Inspect the change across the wrap. A carry out of the top bit has nowhere to go in this register.
-
-The library counter below has eight bits and adds direction, enable, load and status pins. Its upper boundary is 255.
-
-<div data-lab="counter"></div>
-
-Start with reset, load 254, count up twice, hold and count down once. The second row asserts load and enable at the same time.
-
-Set up the [workspace](../installation/getting-started.md). Save `wrap.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib wrap.rb`.
-
-```ruby
-require 'circt/components'
-
-dut = CIRCT::HDL::Counter.new('position')
-# rst, load, enable, up, data, expected
-rows = [
-  [1, 0, 0, 1,   0,   0],
-  [0, 1, 1, 1, 254, 254],
-  [0, 0, 1, 1,   0, 255],
-  [0, 0, 1, 1,   0,   0],
-  [0, 0, 0, 1,   0,   0],
-  [0, 0, 1, 0,   0, 255]
-]
-rows.each do |rst, load, en, up, d, expected|
-  { rst: rst, load: load, en: en, up: up, d: d }.each { |k, v| dut.set_input(k, v) }
-  [0, 1].each do |level|
-    dut.set_input(:clk, level)
-    dut.propagate
-  end
-  raise 'wrong count' unless dut.get_output(:q) == expected
-  p [:q, :zero, :tc].map { |key| dut.get_output(key) }
-end
-```
-
-The output sequence is 0, 254, 255, 0, 0, 255. The last count moves down from zero, so the terminal flag uses a different boundary.
-
-### Resolve simultaneous controls
-
-| First matching condition | Next value |
-| --- | --- |
-| Reset asserted | 0 |
-| Load high | Data input |
-| Enabled, up high | Old value + 1, modulo 256 |
-| Enabled, up low | Old value − 1, modulo 256 |
-| Otherwise | Old value |
-
-The [reset table](#reset-and-initialization) distinguishes asynchronous and synchronous reset. The [verification guide](../tools/verification.md) shows how to replay edge-by-edge expectations on compiled hardware.
-
-[Step the teaching counter](https://circt.io/blog/counter/).
+To see the clock and data pins together over time, [record a waveform](../tools/debugging.md). To run the same clock-by-clock checks on compiled hardware, see [Regression and compatibility tests](../tools/verification.md).
 
 **Reference** · [Component behavior](../reference/components.md)

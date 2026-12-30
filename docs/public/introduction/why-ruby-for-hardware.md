@@ -1,5 +1,5 @@
 ---
-title: "Hardware generation in Ruby"
+title: "Generate circuit variants with Ruby"
 date: 2025-01-22
 tags:
   - introduction
@@ -7,13 +7,15 @@ tags:
   - dsl
 ---
 
-A Ruby method can generate multiple circuits from one definition. A two-bit counter rolls over every four increments. A three-bit counter rolls over every eight. Both use the same reset and increment logic.
+Hardware projects often need the same circuit in several sizes. Because a component here is a Ruby class, an ordinary Ruby method can build each size from a single definition, and the same test can check all of them. That is the main reason to describe hardware in Ruby.
 
-The method constructs a component class during *elaboration*. The resulting circuit updates its state on clock edges during simulation.
+This example builds a two-bit counter and a three-bit counter from one method. The two-bit counter starts again from zero after four counts, and the three-bit counter after eight.
 
-## Parameterize the counter width
+<a id="parameterize-the-counter-width"></a>
 
-After [setting up the workspace](../installation/getting-started.md), save this as `counter.rb` in the workspace root.
+## Build two counters from one method
+
+Save this as `counter.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby counter.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -48,29 +50,31 @@ end
 end
 ```
 
-Run it in the direct Ruby interpreter.
-
-```sh
-RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib counter.rb
-```
-
 ```text
 2 bits  0 1 2 3 0 1
 3 bits  0 1 2 3 4 5
 ```
 
-The first rising edge resets both counters. Four increments later, the two-bit counter wraps from `11` to `00` while the three-bit counter advances from `011` to `100`.
+The first rising clock edge resets both counters. Four counts later the two-bit counter wraps from `11` to `00`, while the three-bit counter still has room and moves on to `100`.
 
-## Elaboration and simulation
+<a id="elaboration-and-simulation"></a>
 
-The `bits` argument sets the output width and the width of the constant one. The `sequential` block describes the register update. The loop over six cycles is a testbench. Increasing the simulation length from six to ten cycles also covers the three-bit rollover.
+## What Ruby decides and what the circuit decides
 
-The [Ruby SDK](https://github.com/circtio/circt-rb) uses this pattern in its [counter tests](https://github.com/circtio/circt-rb/blob/main/test/counter_vectors.rb). It records inputs and expected outputs at both clock levels so the same cases can check compiled models. The [register test](../installation/first-circuit.md) adds an enable signal and assertions.
+Ruby runs first and builds the circuit. This step is called **elaboration**, and it is where `bits` fixes the width of the output and of the constant 1. Once the circuit exists, its width can't change.
 
-## Counter rollover in the simulator
+The circuit then runs one clock edge at a time. The `sequential` block describes what happens on each edge, and the loop at the end of the program is the testbench that supplies those edges. Run ten cycles instead of six and you will see the three-bit counter wrap too.
 
-The simulator uses a four-bit counter. At the sixteenth increment the output transitions from `1111` to `0000`. Compare the samples before and after that edge, then study [feedback and priority in the CPU8 program counter](https://circt.io/blog/counter/).
+The Ruby SDK uses this pattern in its own [counter tests](https://github.com/circtio/circt-rb/blob/main/test/counter_vectors.rb), which record the inputs and expected outputs so that the same cases can also check compiled models.
+
+<a id="counter-rollover-in-the-simulator"></a>
+
+## Watch a counter wrap in the browser
+
+This counter has four bits, so it goes from `1111` back to `0000` on the sixteenth count. Compare the samples just before and after that edge.
 
 <div data-lab="counter"></div>
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md)
+Next, add an enable input in [Build your first circuit](../installation/first-circuit.md), or see how a processor uses a counter to [step through a program](https://circt.io/blog/counter/).
+
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

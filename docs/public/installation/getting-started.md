@@ -5,11 +5,11 @@ tags:
   - quickstart
 ---
 
-Use Ruby 3.1 or later to describe a circuit and check its output. The reference interpreter can run the test without a hardware compiler. Use a [workspace checkout](#get-the-workspace) for local SDK development or the full system runners.
+In this guide you install the Ruby interpreter, describe a one-bit circuit and check its output. You need Ruby 3.1 or later. You don't need a hardware compiler.
 
 ## Install the interpreter
 
-Install the [Ruby DSL](https://rubygems.org/gems/circt-dsl) from RubyGems. If you already installed the [full Ruby SDK](./ruby-sdk.md), it includes the interpreter.
+Install the [Ruby DSL](https://rubygems.org/gems/circt-dsl) from RubyGems. If you already have the [full Ruby SDK](./ruby-sdk.md), you can skip this step because it includes the interpreter.
 
 ```sh
 gem install circt-dsl --pre
@@ -17,11 +17,11 @@ gem install circt-dsl --pre
 
 ## Test a one-bit inverter
 
-Select NOT in the simulator and toggle input A. The output is high only when A is low.
+An inverter outputs the opposite of its input. Select NOT in the simulator and switch input A on and off. The output is high only when A is low.
 
 <div data-lab="gates"></div>
 
-Save this file as `inverter.rb` in a new directory. The hardware has a single one-bit input and a single one-bit output.
+To build the same circuit yourself, save this as `inverter.rb` in a new directory.
 
 ```ruby
 require 'circt/dsl'
@@ -43,6 +43,8 @@ gate = Inverter.new('demo')
 end
 ```
 
+Then run it.
+
 ```sh
 ruby inverter.rb
 ```
@@ -52,13 +54,34 @@ ruby inverter.rb
 1 -> 0
 ```
 
-Inside `behavior`, `<=` connects a destination to an expression. The test drives a pin with `set_input`, settles the circuit with `propagate` and reads the result with `get_output`. Replacing `~a` with `a` makes the first assertion fail because the output is 0 for a low input.
+Inside `behavior`, `<=` connects an output to an expression. The rest of the program is the test. It sets a pin with `set_input`, lets the circuit settle with `propagate` and reads the result with `get_output`. If you replace `~a` with `a`, the first check fails because the output is 0 for a low input.
 
-Open `irb -rcirct/dsl` to test other inputs interactively.
+To try other inputs interactively, open `irb -rcirct/dsl`.
+
+## Run the examples
+
+Each example in these docs is a complete Ruby file. How you run it depends on what it loads, and the page tells you when an example needs the compiler.
+
+| The example loads | Install | Run |
+| --- | --- | --- |
+| `circt/dsl` only | `gem install circt-dsl --pre` | `ruby example.rb` |
+| `circt/components` or `circt/test` | `gem install circt --pre` | `ruby example.rb` |
+| `circt/examples/…` | `gem install circt-examples --pre` | `ruby example.rb` |
+| Anything that needs the compiler or a native engine | [Development environment](./dev-environment.md) | `bundle exec ruby example.rb` in the workspace |
+
+If you have a [workspace checkout](#get-the-workspace), you can run the first three kinds without installing any gems. Save the example at the workspace root and replace `ruby example.rb` with this command.
+
+```sh
+RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb
+```
+
+It runs the example against the workspace's own source code. `-Ilib` tells Ruby to load the libraries from the checkout, `--disable-gems` keeps installed gems from being used by accident, and `RHDL_MINIMAL_RUNTIME=1` loads only the small interpreter. The variable starts with `RHDL` because that was the toolkit's [earlier name](../introduction/migration.md).
 
 ## Get the workspace
 
-Start with Git configured to preserve symbolic links. On Windows, work inside a Linux filesystem under WSL so the workspace links behave as they do in CI.
+The workspace is a Git repository that brings together matching versions of the SDK, compiler tools, simulators and example boards. You need it to export Verilog, use compiled engines, run the full systems or change the SDK.
+
+Before cloning, make sure Git is configured to preserve symbolic links. On Windows, use a Linux filesystem inside WSL.
 
 ```sh
 git clone https://github.com/circtio/circt-workspace.git
@@ -67,22 +90,23 @@ git submodule update --init --recursive -- packages
 ruby packages/circt-workspace/verify.rb
 ```
 
-The last command checks that the 14 component projects and their links match the workspace revision. Board references, operating system trees and ROMs are separate inputs used by specific [system guides](../showcase/index.md).
+The last command checks that all 14 component projects are at the expected versions. Repeat it, along with the submodule command, whenever you switch to another revision. Some [system guides](../showcase/index.md) also need reference hardware sources, operating systems or ROMs, which you download separately.
 
-To test the source revision, save the same `inverter.rb` at the workspace root and run it with the local packages.
+To confirm that the checkout works, save `inverter.rb` at the workspace root and run it against the local packages.
 
 ```sh
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib inverter.rb
 ```
 
-`-Ilib` adds the checkout's entry points to Ruby's load path. The environment variable selects the small interpreter. `--disable-gems` makes this test independent of installed gems.
+If you plan to export Verilog or use a compiled engine, continue with [Development environment](./dev-environment.md).
 
-After switching revisions, repeat the submodule command and package check. See [Development environment](./dev-environment.md) for Verilog export and cross-backend tests.
+<a id="verification-workflows"></a>
 
-## Verification workflows
+## Next steps
 
-- [Test a full adder](../basics/testing-with-rspec.md) against all eight combinations of inputs and carry.
-- [Test register timing](./first-circuit.md) across reset, write and hold cycles.
-- Compare the [logic gates that enable a PC update](https://circt.io/blog/gates/) against a shared set of inputs.
+1. [Build your first circuit](./first-circuit.md), a register with a clock, an enable and a reset.
+2. Learn the [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md).
+3. [Test a full adder with RSpec](../basics/testing-with-rspec.md) against all eight input combinations.
+4. See how a few [logic gates](https://circt.io/blog/gates/) control a processor's program counter.
 
-**Reference** · [Command-line options](../reference/cli.md)
+**Reference** · [Command-line reference](../reference/cli.md) · [Glossary](../reference/glossary.md)

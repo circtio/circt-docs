@@ -1,19 +1,19 @@
 ---
-title: "Ruby hardware DSL"
+title: "Ruby hardware basics"
 tags:
   - basics
   - ruby
 ---
 
-Ruby evaluates the component definition during elaboration. The resulting logic evaluates whenever its inputs change. A testbench supplies input vectors and checks the outputs after each evaluation or clock edge.
+These four guides cover what you need to write and test your own components. Read them in order if you are new to the toolkit. If you haven't run a circuit yet, start with [Build your first circuit](../installation/first-circuit.md).
 
-| Task | API | Example |
-| --- | --- | --- |
-| Generate a circuit | [Ruby DSL](./ruby-dsl-fundamentals.md) | Set the number of datapath lanes |
-| Compute a signal | [Signal expressions](./signals-and-types.md) | Derive an adder's carry bit |
-| Connect components | [Ports and interfaces](./ports-and-interfaces.md) | Map a child output to a bus |
-| Check a result | [Test vectors and RSpec](./testing-with-rspec.md) | Assert a pin value after a clock edge |
+| Guide | What you learn |
+| --- | --- |
+| [Ruby DSL basics](./ruby-dsl-fundamentals.md) | Define a component, give it parameters and describe its logic |
+| [Signals, widths and signed values](./signals-and-types.md) | Keep a carry bit, combine signals and work with negative numbers |
+| [Ports and interfaces](./ports-and-interfaces.md) | Connect components to each other and group related signals |
+| [Test circuits with RSpec](./testing-with-rspec.md) | Check every input combination and run the checks as a test suite |
 
-Run the examples from the [Ruby workspace](../installation/getting-started.md). The [component library](../components/index.md) provides gates, registers, memory and controllers.
+Before writing a part yourself, check the [component library](../components/index.md), which already has gates, registers, memory and controllers. The [setup instructions](../installation/getting-started.md#run-the-examples) explain how to run the examples.
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md)
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

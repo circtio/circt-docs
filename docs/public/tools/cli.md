@@ -1,57 +1,72 @@
 ---
-title: "Command-line reference"
+title: "Command-line guide"
 tags:
   - tools
   - cli
 ---
 
-Run `bundle exec circt --help` from the [workspace root](../installation/dev-environment.md) to list commands. Use `bundle exec circt <command> --help` for flags. A **component reference** can be a library class such as `CIRCT::HDL::Counter` or a path returned by `tui --list`.
+The `circt` command inspects components, exports designs and starts the example systems. This page covers the commands you are most likely to need. The [command-line reference](../reference/cli.md) lists every option.
 
-## Component inspection and code generation
+Run commands from the [workspace](../installation/dev-environment.md) root. For the options of any command, use `bundle exec circt <command> --help`.
 
-Each command below follows `bundle exec circt`.
+<a id="component-inspection-and-code-generation"></a>
 
-| Command | Options and output |
+## Inspect and convert components
+
+Several of these commands ask for a component. You can give a class name such as `CIRCT::HDL::Counter`, or a path from the list that `tui --list` prints, such as `sequential/counter`. Put `bundle exec circt` in front of each command below.
+
+| Command | What it does |
 | --- | --- |
-| `tui --list` | List available component paths. |
-| `tui sequential/counter --signals outputs` | Open the terminal debugger. Choose `all`, `inputs`, `outputs` or comma-separated signal names. |
-| `diagram CIRCT::HDL::ALU --level component --format svg --out build/diagrams` | Render a component, hierarchy, netlist or gate diagram. [Diagram options](./diagrams.md) |
-| `export --lang verilog --top Acc --out build/hdl CIRCT::HDL::Counter` | Export a named Verilog module. Use `--all --scope lib` for a batch. [Export guide](../synthesis/verilog-export.md) |
-| `export --lang firrtl --out build/hdl arithmetic/alu_16bit` | Save the [FIRRTL circuit](../reference/export.md#firrtl-export) produced by Ruby in the workspace checkout. |
-| `import --mode verilog --input build/hdl/Acc.v --top Acc --out build/import --no-raise` | Translate the exported file to cleaned MLIR. Omit `--no-raise` to write the import report and Ruby source. [Import modes](../synthesis/legacy-ip-integration.md) |
-| `gates --stats` | Report gate-level statistics. `--export` emits netlist JSON and `--simcpu` selects example datapath components. |
-| `generate` | Generate diagrams and HDL exports together. |
-| `clean`, `regenerate` | Remove generated outputs, or remove and rebuild them. Preserve any hand edits outside generated directories first. |
-| `hygiene` | Check repository submodules, ignore rules, tracked temporary files and shared symlinks. |
+| `tui --list` | Lists the available components |
+| `tui sequential/counter --signals outputs` | Opens the [terminal debugger](./debugging.md#terminal-debugger-controls). `--signals` accepts `all`, `inputs`, `outputs` or a list of names. |
+| `diagram CIRCT::HDL::ALU --level component --format svg --out build/diagrams` | Draws a component. See [Diagrams](./diagrams.md) for other views. |
+| `export --lang verilog --top Acc --out build/hdl CIRCT::HDL::Counter` | [Exports Verilog](../synthesis/verilog-export.md). Use `--all --scope lib` to export the whole library. |
+| `export --lang firrtl --out build/hdl arithmetic/alu_16bit` | Exports [FIRRTL](../reference/export.md#firrtl-export) |
+| `import --mode verilog --input build/hdl/Acc.v --top Acc --out build/import --no-raise` | [Imports Verilog](../synthesis/legacy-ip-integration.md) and checks it. Leave out `--no-raise` to generate Ruby as well. |
+| `gates --stats` | Counts the [gates and flip-flops](../synthesis/gate-synthesis.md) in each component |
+| `generate` | Creates diagrams and exports together |
+| `clean`, `regenerate` | Deletes generated files, or deletes and rebuilds them |
+| `hygiene` | Checks submodules, ignore rules, tracked temporary files and shared links |
 
-For native plugins, `bundle exec circt-native build rust interpreter` builds the RTL interpreter and `bundle exec circt-native build gates interpreter` builds the gate interpreter. Replace `interpreter` with `jit`, `compiler` or `all` to choose more engines. Build before opening a Ruby process that loads the plugin.
+> [!WARNING]
+> `clean` and `regenerate` delete whole output directories. If you have edited anything in a generated directory, copy it elsewhere first.
 
-## System runners
+To build a native simulation engine, use the separate `circt-native` command. For example, `bundle exec circt-native build rust interpreter` builds the native interpreter, and `gates` in place of `rust` builds the gate simulator. Replace `interpreter` with `jit`, `compiler` or `all` for other engines. Build an engine before you start the Ruby program that uses it.
 
-Use `bundle exec circt examples <name> --help` for runner-specific options. Check the selected execution mode before comparing traces. For example, the default 6502 demo runs an instruction-level emulator. Add `--mode ruby` to run the Ruby hardware model.
+<a id="system-runners"></a>
 
-| Example command | Starting point |
+## Run the example systems
+
+Add `--help` to any of these to see its options.
+
+| After `bundle exec circt` | What it runs |
 | --- | --- |
-| `examples mos6502 --demo` | [6502 instruction-level emulator and core](../showcase/building-a-6502.md) |
-| `examples apple2 --demo` | [Apple II system](../showcase/apple-ii-system.md). Check the [reset vector](../reference/apple-ii.md#reset-and-program-loading) when loading a program. |
-| `examples gameboy --demo` | [Game Boy system](../showcase/game-boy-implementation.md). A local cartridge can be a positional argument. |
-| `examples riscv --xv6` | [RISC-V](../showcase/risc-v-rv32i.md#boot-a-guest). Boot the included kernel and file system. |
-| `examples ao486 import --out build/ao486` | [AO486 import](../showcase/ao486.md) |
-| `examples sparc64 import` | [SPARC64 import](../showcase/sparc64.md) |
+| `examples mos6502 --demo` | [MOS 6502 processor](../showcase/building-a-6502.md), as an instruction-level emulator |
+| `examples mos6502 --demo --mode ruby` | The same, using the Ruby hardware model |
+| `examples apple2 --demo` | [Apple II](../showcase/apple-ii-system.md). If you load your own program, check the [reset vector](../reference/apple-ii.md#reset-and-program-loading). |
+| `examples gameboy --demo` | [Game Boy](../showcase/game-boy-implementation.md). Add a filename to load a cartridge. |
+| `examples riscv --xv6` | [RISC-V](../showcase/risc-v-rv32i.md#boot-a-guest) running the xv6 operating system |
+| `examples ao486 import --out build/ao486` | Imports [AO486](../showcase/ao486.md) |
+| `examples sparc64 import` | Imports [SPARC64](../showcase/sparc64.md) |
 
-The [CPU8 example](../showcase/8bit-cpu.md) has a Ruby harness. Save its program and run it directly. There is no `examples cpu8` subcommand.
+Notice the difference between the first two rows. An emulator reproduces what each instruction does without simulating the hardware, so its timing can't be compared with a hardware model.
+
+[CPU8](../showcase/8bit-cpu.md) has no `examples` command. Its guide contains a Ruby program that you run directly.
 
 ## Work with Apple II disk images
 
-Use `bundle exec circt disk info path/to/disk.dsk` to inspect an image before conversion. Use a copy of any input you want to preserve.
+To see what is on a disk image, run `bundle exec circt disk info path/to/disk.dsk`.
 
-| Operation | Options |
+| Operation | What it does |
 | --- | --- |
-| `convert` | Convert an image to binary. Supply `--output` and use `--prodos` when appropriate. |
-| `boot` | Extract the boot sector. |
-| `tracks` | Extract a range with `--start-track` and `--end-track`. |
-| `memdump` | Boot with `--rom` and dump memory. Limit runtime with `--max-cycles` and choose a hexadecimal range with `--base-addr` and `--end-addr`. |
+| `convert` | Converts an image to binary. Give the destination with `--output`, and add `--prodos` for a ProDOS disk. |
+| `boot` | Extracts the boot sector |
+| `tracks` | Extracts the tracks from `--start-track` to `--end-track` |
+| `memdump` | Boots the disk with a `--rom` file and saves a range of memory, from `--base-addr` to `--end-addr` in hexadecimal. Limit the run with `--max-cycles`. |
 
-For build checks, packaging and scoped test suites see [Verification](./verification.md). The [browser terminal](../simulation/browser-simulation.md) controls a running machine and has its own command set.
+> [!WARNING]
+> The output path can be the same as the input path, in which case the original image is overwritten. Always choose a different output file.
 
-**Reference** · [Command-line options](../reference/cli.md)
+The commands for running tests are in [Regression and compatibility tests](./verification.md). The terminal inside the [browser simulator](../simulation/browser-simulation.md) has its own, separate set of commands.
+
+**Reference** · [Command-line reference](../reference/cli.md)

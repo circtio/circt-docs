@@ -1,16 +1,18 @@
 ---
-title: "RTL simulation"
+title: "Simulate a compiled circuit"
 tags:
   - simulation
   - rtl
   - ruby
 ---
 
-Register-transfer level (RTL) simulation tracks the values flowing through logic and the state captured on clock edges. A `CIRCT::Session` wraps one backend runtime. The same session calls can test a native interpreter, a JIT or an external RTL tool.
+After compiling a design, you run it through a `CIRCT::Session`. A session lets you set pins, step the clock and check outputs, and the same calls work with every engine. This level of simulation, which follows the values in registers and in the logic between them, is called **RTL** (register-transfer level) simulation.
+
+These examples use the native interpreter, so first [set up the compiler and build the native engines](../installation/dev-environment.md#add-native-simulation).
 
 ## Step a register
 
-Follow [Add native simulation](../installation/dev-environment.md#add-native-simulation). Save this as `step.rb` and run `bundle exec ruby step.rb`. The test writes a byte, disables writes and presents another byte. It then checks asynchronous reset while the clock is low.
+This program stores a byte, turns writes off, offers a different byte and finally resets the register while the clock is low. Save it as `step.rb` at the workspace root and run `bundle exec ruby step.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -23,57 +25,64 @@ CIRCT::Session.open(design, backend: :interpreter) do |sim|
   sim.poke(:d, 42).poke(:en, 1).step(:clk).expect(:q, 42)
   sim.poke(:d, 99).poke(:en, 0).step(:clk).expect(:q, 42)
   sim.poke(:clk, 0).poke(:rst, 1).evaluate.expect(:q, 0)
-  p [sim.backend, sim.cycle, sim.capabilities]
+  puts "#{sim.backend}: #{sim.cycle} cycles", "supports #{sim.capabilities.join(', ')}"
 end
 ```
 
-The block form closes the runtime on success or failure. The library register uses the DSL's asynchronous reset default. The [synchronous example](../installation/first-circuit.md) would hold the old value through the last line of stimulus.
+```text
+interpreter: 3 cycles
+supports signals, trace, internal_probes
+```
 
-## Session operations and clock phases
+`CIRCT::Session.open` with a block closes the simulator for you, even if a check fails. Most calls return the session, so you can chain them as shown.
 
-| Session method | Effect |
+The last check passes because the library register has an asynchronous reset, which works without a clock edge. The [register from the first tutorial](../installation/first-circuit.md) has a synchronous reset, so it would still hold 42 at that point.
+
+<a id="session-operations-and-clock-phases"></a>
+
+## Session methods
+
+| Method | What it does |
 | --- | --- |
-| `poke(:d, 42)` | Drive a named input. Unknown signals and attempts to drive outputs fail. |
-| `evaluate` | Settle combinational changes, including supported asynchronous reset behavior. |
-| `commit` | Capture pending edges, commit state and memory changes, settle outputs and increment the session cycle. |
-| `peek(:q)` | Read a pin or a supported internal probe. |
-| `expect(:q, 42)` | Assert the value and return the session for chaining. A mismatch reports the backend, cycle and clock. |
-| `step(:clk)` | Drive low and evaluate, then drive high and commit. |
-| `step(:a_clk, :b_clk)` | Commit simultaneous clock edges together. Two separate calls would create two ordering points. |
-| `reset(:rst_n, clock: :clk, active_low: true, cycles: 2)` | Assert for two steps, release and settle. |
-| `trace { … }` | Capture a VCD string on a supporting backend. |
+| `poke(:d, 42)` | Set an input. Raises an error for an unknown name or an output pin. |
+| `evaluate` | Let combinational logic settle, including an asynchronous reset where the engine supports it. |
+| `commit` | Apply the pending clock edges: update registers and memories, settle the outputs and add one to the cycle count. |
+| `peek(:q)` | Read a pin, or an internal signal if the engine supports it. |
+| `expect(:q, 42)` | Check a value. If it's wrong, the error names the engine, cycle and clock. |
+| `step(:clk)` | Do one full clock cycle: drive the clock low and evaluate, then drive it high and commit. |
+| `step(:a_clk, :b_clk)` | Step two clocks on the same edge. Two separate calls would make one happen after the other. |
+| `reset(:rst_n, clock: :clk, active_low: true, cycles: 2)` | Hold reset active for two cycles, then release it. |
+| `trace { … }` | Record a waveform as a VCD string, if the engine supports it. |
 
-Use `poke` with explicit clock levels when the time between edges matters. A `commit` increments the session counter even for manually supplied pin changes. A CPU instruction can span multiple commits.
+`step` is enough for most tests. If you need to check something between clock edges, set the clock level yourself with `poke` and then call `evaluate` or `commit`. The cycle count goes up with every `commit`, so it counts clock cycles and not processor instructions, which often take several cycles each.
 
-## Match the backend to the test
+<a id="match-the-backend-to-the-test"></a><a id="move-to-another-engine"></a>
 
-Load the corresponding [Ruby adapter](../installation/ruby-sdk.md) and install the engine before selecting it.
+## Choose an engine
 
-| Backend | Runtime and observations |
-| --- | --- |
-| `:interpreter` | Native execution plan interpreter, internal probes and VCD |
-| `:jit` | Native just-in-time code generation, internal probes and VCD |
-| `:compiler` | Ahead-of-time compiled plan, internal probes and VCD |
-| `:arcilator` | LLVM-based shared library with scalar top ports from 1 to 64 bits |
-| `:verilator` | SystemVerilog-based shared library with scalar top ports from 1 to 64 bits |
+You select an engine with the `backend:` option. Load its [Ruby package](../installation/ruby-sdk.md#ruby-entry-points) and build or install the engine first.
 
-The last two adapters require portable identifiers. Arcilator's asynchronous-reset path supports a single isolated register domain with a top-level clock and reset. It rejects mixed domains and memories on that path. A reported initializer runs once on model creation. Reset may intentionally load another value.
+| `backend:` | What it is | Use it to |
+| --- | --- | --- |
+| `:interpreter` | Native interpreter, written in Rust | Get started quickly and see internal signals |
+| `:jit` | Generates machine code as it starts | Run longer tests with internal signals |
+| `:compiler` | Compiles to machine code ahead of time | Run the longest tests with internal signals |
+| `:arcilator` | LLVM CIRCT's own simulator | Cross-check with a separate tool, using top-level pins |
+| `:verilator` | Simulates the exported SystemVerilog | Check that the exported Verilog behaves the same |
 
-Check `sim.capabilities` before requesting traces or internal probes. Built-in sessions have no portable checkpoint. A [plugin](../architecture/backend-plugins.md) can implement `checkpoint` and `restore`. For waveform recording and source locations, see [Debugging](../tools/debugging.md).
+The first three can also record waveforms. `:arcilator` and `:verilator` have some limits: pins must be single signals from 1 to 64 bits wide, with names that are valid in other languages. Arcilator handles an asynchronous reset only when the design has a single clock and reset, both supplied from outside, and no memories.
 
-## Replay full-adder vectors on two engines
+Before using a waveform or an internal signal, check `sim.capabilities`. The built-in engines can't save and restore the state of a session, but a [custom backend](../architecture/backend-plugins.md) can add that.
 
-Drive a circuit directly in Ruby, then run the same pin-level contract against a compiled model. A mismatch tells you exactly which input exposed a problem.
+If your design sets an initial value for a register, it is loaded once when the model is created. Reset can load a different value.
 
-A three-input full adder has eight possible input combinations. A complete test uses ordinary integer addition to predict the sum and carry. It can exercise both the original Ruby class and a model compiled from the class.
+<a id="replay-full-adder-vectors-on-two-engines"></a>
 
-Apply three ones. The integer result is three, encoded across a low sum bit and a high carry bit.
+## Run the same test on two engines
 
-<div data-lab="adder"></div>
+When the Ruby component and the compiled model give the same answers to the same inputs, you know that compilation kept the behavior. If they differ, the failing input shows you where to look.
 
-The test fixture records pin names and integers. Calling `check` returns the observed outputs and raises on the first mismatch.
-
-Set up the [native interpreter](../installation/dev-environment.md#add-native-simulation). Save `parity.rb` at the workspace root and run `bundle exec ruby parity.rb`.
+This program checks all eight input combinations of a full adder. The Ruby component is tested first, and then the model compiled from it. Save it as `adder_engines.rb` and run `bundle exec ruby adder_engines.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -93,20 +102,17 @@ CIRCT::Session.open(design, backend: :interpreter) do |sim|
   actual = CIRCT::Test.check(sim, cases)
   raise 'engine disagreement' unless actual == expected
 end
+puts "#{cases.size} cases match on both engines"
 ```
 
-The direct component uses `propagate`. The session uses `evaluate` for these combinational cases. A test with state should also record clock levels and mark active transitions with `commit: true`.
+```text
+8 cases match on both engines
+```
 
-### Move to another engine
+You can work through the same cases by hand in the simulator. With all three inputs at 1, the total is 3, so both the sum and the carry are 1.
 
-| Path | Best first test |
-| --- | --- |
-| Ruby reference | A truth table or small control trace |
-| Interpreter, JIT or compiler | Run a common session contract and inspect internal probes |
-| Arcilator or Verilator | Compare scalar top-level pins |
-| Gate simulator | Pack independent inputs into lanes |
-| Browser board | Follow software through I/O devices |
+<div data-lab="adder"></div>
 
-Use [RTL sessions](#session-operations-and-clock-phases) for edge handling, [gate simulation](gate-level-simulation.md) for the parallel form of this test and [performance tuning](performance-tuning.md) to compare runtime costs.
+To try another engine, change `backend:` and leave the test cases alone. For a circuit with a clock, the cases also need to include the clock levels, as shown in [Regression and compatibility tests](../tools/verification.md).
 
-**Reference** · [Simulation semantics](../reference/simulation.md) · [Performance](../reference/performance.md)
+**Reference** · [Simulation API](../reference/simulation.md) · [Simulation performance](../reference/performance.md)

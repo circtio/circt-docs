@@ -6,36 +6,44 @@ tags:
   - simulation
 ---
 
-A **frontend** translates input into a verified `CIRCT::Design`. A **backend** builds an executable model from that design. Switch frontends at the compiler boundary and reuse the same simulation and export APIs. A prebuilt model runs without loading the original Ruby component class.
+A **frontend** reads your input, and a **backend** runs the result. They are independent of each other, so you can simulate an imported Verilog design with the same engine and the same tests as one written in Ruby. This page lists the choices on both sides.
 
-## Accepted compiler inputs
+<a id="accepted-compiler-inputs"></a>
 
-Call `CIRCT.compile(input, frontend: name, top: 'Top')`. The frontend determines what `input` means.
+## Choose a frontend
 
-| Frontend | Input | Dependencies and useful options |
+Call `CIRCT.compile(input, frontend: name, top: 'Top')`. The frontend you name decides what `input` should be.
+
+| `frontend:` | Input | What it needs, and useful options |
 | --- | --- | --- |
-| `:ruby` | Component class or prepared instance | `circt/dsl` or `circt/components`. Classes accept `parameters:`, instances capture loaded memories. Both support `fresh: true` to rebuild from Ruby. |
-| [`:firrtl`](../reference/compiler.md#compile-firrtl) | FIRRTL circuit text | `circt/core`. Pass the source string or `File.read(path)`. The declared circuit selects the default top. |
-| `:mlir` | MLIR text or bytecode bytes | `circt/core`. Pass source `files:`, `provenance:` or verified `hints:` for mapping. |
-| `:verilog`, `:systemverilog` | Path to the source | `circt/core` and `circt-verilog`. Supply `tool_args:` or `out_dir:` for staged inspection. |
-| `:vhdl`, `:mixed` | VHDL or mixed source input | `circt/import` plus GHDL and the Verilog translator. Review the [mixed-source flow](../synthesis/legacy-ip-integration.md). |
-| [Custom frontend](./custom-frontends.md) | Application-specific object | Register an emitter on one `CIRCT::Compiler`. |
+| `:ruby` | A component class, or an object you have already set up | `circt/dsl` or `circt/components`. A class accepts `parameters:`. Use `fresh: true` to rebuild instead of reusing an earlier result. |
+| [`:firrtl`](../reference/compiler.md#compile-firrtl) | FIRRTL text | `circt/core`. To read a file, pass `File.read(path)`. |
+| `:mlir` | MLIR text or bytecode | `circt/core`. `files:`, `provenance:` and `hints:` help it find the original source. |
+| `:verilog`, `:systemverilog` | The path of a source file | `circt/core` and `circt-verilog`. Use `out_dir:` to keep the intermediate files. |
+| `:vhdl`, `:mixed` | VHDL, or a project in several languages | `circt/import` and GHDL. See [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md). |
+| [Your own](./custom-frontends.md) | Any Ruby object | A frontend you register |
 
-## Simulation targets
+<a id="simulation-targets"></a>
 
-| Workflow | When to choose it |
+## Choose how to run it
+
+| Choice | When to use it |
 | --- | --- |
-| [Direct Ruby](../installation/getting-started.md) | Iterate on a component without installing the compiler. |
-| [Interpreter session](../simulation/rtl-simulation.md) | Run verified operations and inspect internal values. |
-| [JIT or compiled session](../simulation/performance-tuning.md) | Reuse a model across enough cycles to justify preparation. |
-| [Arcilator or Verilator session](../simulation/rtl-simulation.md) | Cross-check portable scalar ports in a separately compiled model. |
-| [Gate simulation](../simulation/gate-level-simulation.md) | Run a lowered Boolean network over one or more lanes. |
-| [Browser simulator](../simulation/browser-simulation.md) | Open a prepared board, change inputs and inspect the trace. |
-| [Backend plugin](./backend-plugins.md) | Connect a simulator with its own supported targets and build process. |
+| [Ruby interpreter](../installation/getting-started.md) | While you are writing a component. It needs no compiler. |
+| [Native interpreter](../simulation/rtl-simulation.md) | To test a compiled design and see its internal signals |
+| [JIT or compiler](../simulation/performance-tuning.md) | For long runs, where faster simulation makes up for a slower start |
+| [Arcilator or Verilator](../simulation/rtl-simulation.md) | To check your results with a separate simulator |
+| [Gate simulator](../simulation/gate-level-simulation.md) | To test individual gates, or many inputs at once |
+| [Browser simulator](../simulation/browser-simulation.md) | To run a ready-made computer without installing anything |
+| [Your own backend](./backend-plugins.md) | To connect another simulator |
 
-## Inspect available adapters
+A model that has already been built can run without the original Ruby class.
 
-This example needs the [workspace bundle](../installation/dev-environment.md). It reads adapter registrations without compiling a design. An entry in the registry means an adapter is loaded. Its required tools and native libraries must also be installed before the first build.
+<a id="inspect-available-adapters"></a>
+
+## List the available backends
+
+This program prints the backends that are loaded and what each can do. It needs the [workspace](../installation/dev-environment.md). Save it as `backends.rb` and run `bundle exec ruby backends.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -44,11 +52,21 @@ require 'circt/sim/arcilator'
 require 'circt/sim/verilator'
 
 CIRCT::Backends.default.entries.each do |name, entry|
-  p [name, entry.profiles, entry.targets, entry.capabilities]
+  puts "#{name}: #{entry.capabilities.join(', ')}"
 end
 raise 'missing interpreter adapter' unless CIRCT::Backends.default.entries.key?(:interpreter)
 ```
 
-For a deployable output, choose [Verilog export](../synthesis/verilog-export.md) or [a reusable model directory](./artifacts.md). These have different consumers and different compatibility requirements.
+```text
+interpreter: signals, trace, internal_probes
+jit: signals, trace, internal_probes
+compiler: signals, trace, internal_probes
+arcilator: signals
+verilator: signals
+```
 
-**Reference** · [Compiler API](../reference/compiler.md) · [Simulation semantics](../reference/simulation.md)
+A backend appears in this list as soon as its Ruby code is loaded. To use it, you also need to install its tools or build its native library.
+
+If you want to pass a design to someone else, choose between [Verilog](../synthesis/verilog-export.md), which works with any hardware tool, and a [saved model](./artifacts.md), which is ready to run but needs a matching system.
+
+**Reference** · [Compiler API](../reference/compiler.md) · [Simulation API](../reference/simulation.md)

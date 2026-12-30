@@ -1,33 +1,41 @@
 ---
-title: "Systems and processors"
+title: "Example systems"
 tags:
   - showcase
   - examples
 ---
 
-The [Ruby examples](https://github.com/circtio/circt-rb-examples) include five handwritten processor and system designs. Each guide isolates a hardware behavior with a browser trace and a local Ruby test. The accompanying books follow longer programs through the same designs. Clock counts belong to the program named in each trace.
+These are complete processors and computers built with the toolkit. Each guide picks one or two interesting behaviors, shows them in a simulator you can control, and then tests them in a short Ruby program.
 
-For the logic behind instruction fetch, start with [Digital logic and the program counter](https://circt.io/blog/series/foundations/). At the [address sum](https://circt.io/blog/full-adder/#machine), CPU8 adds a two-byte instruction length to `$FFFE`. Compare `pc_next` with `pc_out` at clocks 3 and 4 to see when the register captures the wrapped address.
+If you are new to processors, start with [CPU8](./8bit-cpu.md), the smallest one. To see how a processor finds its next instruction, read [Digital logic and the program counter](https://circt.io/blog/series/foundations/).
 
-## Handwritten Ruby designs
+<a id="handwritten-ruby-designs"></a>
 
-| System | Guide | Program in the book |
+## Written in Ruby
+
+The [source code](https://github.com/circtio/circt-rb-examples) of these five designs is Ruby from top to bottom. Each one also has a series of articles that follows a longer program.
+
+| System | What the guide shows | Program in the series |
 | --- | --- | --- |
-| [CPU8](./8bit-cpu.md) | Instruction timing and memory writeback | [Checksum and Mandelbrot renderer](https://circt.io/blog/series/cpu8/) |
-| [MOS 6502](./building-a-6502.md) | Indirect jump at a page boundary | [Checksum subroutine and bubble sort](https://circt.io/blog/series/mos-6502/) |
-| [Apple II](./apple-ii-system.md) | Text RAM, keyboard strobe and character ROM | [Keyboard echo and two-line terminal](https://circt.io/blog/series/apple-ii/) |
-| [Game Boy](./game-boy-implementation.md) | Tile data, LCD output and joypad wake-up | [Joypad-controlled palette and VBlank handler](https://circt.io/blog/series/game-boy/) |
-| [RISC-V](./risc-v-rv32i.md) | Branches, pipeline hazards, address translation and guest boot | [UART echo and the xv6 shell](https://circt.io/blog/series/risc-v/) |
+| [CPU8](./8bit-cpu.md) | How an addition moves from the arithmetic unit into memory | [Checksum and Mandelbrot drawing](https://circt.io/blog/series/cpu8/) |
+| [MOS 6502](./building-a-6502.md) | A quirk in how the original chip jumps between memory pages | [Checksum and bubble sort](https://circt.io/blog/series/mos-6502/) |
+| [Apple II](./apple-ii-system.md) | How the processor and the display share memory, and what happens when you press a key | [Keyboard echo and a two-line terminal](https://circt.io/blog/series/apple-ii/) |
+| [Game Boy](./game-boy-implementation.md) | How bytes become pixels, and how a button wakes the processor | [Changing the palette with the joypad](https://circt.io/blog/series/game-boy/) |
+| [RISC-V](./risc-v-rv32i.md) | Branches, pipelines, virtual memory and booting an operating system | [Serial echo and the xv6 shell](https://circt.io/blog/series/risc-v/) |
 
-Each chapter opens at a named checkpoint. Change an input to replay the program, select a signal on the schematic to inspect its waveform, then use **Restore** to recover the opening inputs, time and probes. Load an individual board with the [Ruby SDK](../installation/ruby-sdk.md) or open a precompiled model in the [browser simulator](../simulation/browser-simulation.md).
+You can load a single board with the [Ruby SDK](../installation/ruby-sdk.md#board-packages), or run one in the [browser simulator](../simulation/browser-simulation.md). Clock numbers in these guides belong to the program being shown, so they won't match a different program on the same board.
 
-## Imported reference designs
+<a id="imported-reference-designs"></a>
 
-- [AO486](./ao486.md) boots MS-DOS on an HDL board and compares the editable x86 CPU with the original RTL.
-- [SPARC64](./sparc64.md) runs two physical cores and the W1 interconnect from one editable hierarchy.
-- [OpenSPARC T1](./open-sparc-t1.md) runs Sun's chip8 verification targets on eight cores with 32 hardware threads.
-- [riscv-mini](./riscv-mini.md) follows a register write through two elaborated Chisel implementations of the same three-stage RISC-V core.
+## Imported from other projects
 
-The [HDL import guide](../synthesis/legacy-ip-integration.md) covers module verification and Ruby generation. Compare imported behavior with the reference on a specified workload.
+These designs were written in Verilog or Chisel, imported, and turned into Ruby that you can edit. Tests compare each one with its original.
+
+- [AO486](./ao486.md) is a 486 computer that boots MS-DOS.
+- [SPARC64](./sparc64.md) has two processor cores that share memory.
+- [OpenSPARC T1](./open-sparc-t1.md) is Sun's complete chip, with eight cores and 32 hardware threads.
+- [riscv-mini](./riscv-mini.md) is a small RISC-V core that was written in Chisel.
+
+To import a design of your own, see [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md).
 
 **Reference** · [Processors and systems](../reference/index.md#processors-and-systems)

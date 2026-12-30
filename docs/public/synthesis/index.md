@@ -1,19 +1,19 @@
 ---
-title: "HDL integration and synthesis"
+title: "Import, export and synthesis"
 tags:
   - synthesis
   - compiler
 ---
 
-Export Verilog to integrate a module into an HDL project or FPGA toolchain. Lower a design to a gate netlist to inspect and simulate Boolean logic and state cells. The import path accepts existing HDL for compilation and optional Ruby generation.
+These guides cover moving a design between Ruby and other hardware tools. You can export Verilog for an FPGA project, bring existing Verilog or VHDL into Ruby, or break a design down into individual gates.
 
-| Task | Guide |
+| What you want to do | Guide |
 | --- | --- |
-| Generate a Verilog module and check its ports | [Verilog export](./verilog-export.md) |
-| Reuse an HDL block or generate editable Ruby | [Import and regeneration](./legacy-ip-integration.md) |
-| Inspect gates, nets and flip-flops | [Gate synthesis](./gate-synthesis.md) and [parallel simulation](../simulation/gate-level-simulation.md) |
-| Synthesize for a target device and check timing | [FPGA workflow](./fpga-workflows.md) |
+| Export a component as Verilog | [Export Verilog](./verilog-export.md) |
+| Use or edit existing Verilog or VHDL | [Import Verilog and VHDL](./legacy-ip-integration.md) |
+| See the gates and flip-flops in a design | [Gate synthesis](./gate-synthesis.md) |
+| Prepare a design for an FPGA board | [Run a design on an FPGA](./fpga-workflows.md) |
 
-All four workflows use the [pinned compiler](../installation/dev-environment.md). Compiler verification checks that the design is well formed. Replay the same [test vectors](../basics/testing-with-rspec.md) before and after conversion to check behavior.
+All four need the [compiler](../installation/dev-environment.md). The compiler checks that a design is well formed, but it can't tell whether the design does what you want. To check that, run the same [test vectors](../basics/testing-with-rspec.md) before and after each conversion.
 
-**Reference** · [HDL export](../reference/export.md)
+**Reference** · [Import and export formats](../reference/export.md)

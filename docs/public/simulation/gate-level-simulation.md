@@ -1,16 +1,20 @@
 ---
-title: "Gate-level simulation"
+title: "Simulate a circuit as gates"
 tags:
   - simulation
   - gates
   - ruby
 ---
 
-Gate simulation runs a [lowered network](../synthesis/gate-synthesis.md). Its simulator can pack independent test cases into lanes. A one-bit port with eight lanes can represent all eight combinations of a full adder's inputs in one evaluation.
+[Gate synthesis](../synthesis/gate-synthesis.md) turns a design into individual logic gates. Simulating those gates lets you check that nothing changed on the way. It also has a useful speed advantage: one run can test many independent inputs at the same time.
 
-## Pack full-adder vectors into bit masks
+You need the compiler and the gate engine. After [setting up the development environment](../installation/dev-environment.md), run `bundle exec circt-native build gates interpreter`.
 
-Label a lane with the binary number `abc`, where `c` is carry-in. Lane 0 holds `000` and lane 7 holds `111`. Read each column from the bottom of the table to the top to obtain a bit mask.
+<a id="pack-full-adder-vectors-into-bit-masks"></a>
+
+## Test eight cases in one run
+
+The simulator can treat each bit of a number as a separate test, called a **lane**. A full adder has three one-bit inputs and therefore eight input combinations, so eight lanes cover all of them at once.
 
 | Lane | a | b | cin | sum | cout |
 | --- | --- | --- | --- | --- | --- |
@@ -23,7 +27,7 @@ Label a lane with the binary number `abc`, where `c` is carry-in. Lane 0 holds `
 | 6 | 1 | 1 | 0 | 0 | 1 |
 | 7 | 1 | 1 | 1 | 1 | 1 |
 
-Build the native gate interpreter with `bundle exec circt-native build gates interpreter` after [compiler setup](../installation/dev-environment.md). Save this as `lanes.rb` and run `bundle exec ruby lanes.rb`.
+To turn a column into a number, read it from the bottom up. Column `a` becomes `11110000`, with lane 7 on the left and lane 0 on the right. Save this program as `lanes.rb` and run `bundle exec ruby lanes.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -42,17 +46,30 @@ begin
   gates.evaluate
   raise 'sum mismatch' unless gates.peek('Add.sum') == 0b10010110
   raise 'carry mismatch' unless gates.peek('Add.cout') == 0b11101000
-  p gates.stats
+  puts gates.stats.map { |name, count| "#{name} #{count}" }
 ensure
   gates.close
 end
 ```
 
-`Add.a` names a top-level pin. The eight packed bits are different tests of the same one-bit wire. A wider **bus** has several wires in each lane. Start with `lanes: 1` to compare a byte-wide circuit with a single RTL session.
+```text
+net_count 8
+gate_count 5
+dff_count 0
+lanes 8
+input_count 3
+output_count 2
+```
 
-## Check clocked state against RTL
+A net is a wire, and a DFF is a flip-flop. This circuit has none, because an adder stores nothing.
 
-A gate simulator's `tick` advances the lowered state. An RTL session's `step(:clk)` drives the corresponding low and high clock levels. This example uses a register with no reset and checks only after the first write. Build both native interpreters for this test.
+`Add.a` means the pin `a` on the top module `Add`. Don't confuse lanes with a bus. The eight bits here are eight separate tests of one wire, whereas a bus is several wires that make up one value. For your first test of a circuit with buses, use `lanes: 1`.
+
+<a id="check-clocked-state-against-rtl"></a>
+
+## Compare gates with the compiled design
+
+This program runs a one-bit register both as gates and as a compiled design, and checks that they agree after every clock edge. It needs both native engines. Save it as `gate_register.rb` and run `bundle exec ruby gate_register.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -82,11 +99,26 @@ begin
       raise 'gate mismatch' unless gates.peek('Cell.q') == rtl.peek(:q)
     end
   end
+  puts 'gates and RTL match'
 ensure
   gates.close
 end
 ```
 
-`input_names` and `output_names` expose available ports. `stats` reports nets, gates, flip-flops and lanes. Use `run_ticks(n)` when stimulus stays constant. The native gate family offers `:interpreter`, `:jit`, `:compiler` and `:auto` selection. Record the backend used for [performance comparisons](./performance-tuning.md). This simulator evaluates logic and state transitions. Physical routing delay needs a target-specific timing analysis.
+```text
+gates and RTL match
+```
 
-**Reference** · [Gate-level execution](../reference/gate-level.md)
+The two simulators advance the clock differently. `gates.tick` moves the gate version forward by one cycle, while `rtl.step(:clk)` drives the clock low and then high. The register has no reset, so its starting value is unknown and the program compares only after the first write.
+
+A few more methods are useful in longer tests:
+
+- `input_names` and `output_names` list the pins.
+- `stats` reports the number of nets, gates, flip-flops and lanes.
+- `run_ticks(n)` advances many cycles while the inputs stay the same.
+
+The gate simulator has the same choice of `:interpreter`, `:jit` and `:compiler` as other engines, along with `:auto`. If you [compare speeds](./performance-tuning.md), record which one you used.
+
+Gate simulation checks logic, not timing. To find out how fast the circuit can run on a real chip, use the timing report from the [target's own tools](../synthesis/fpga-workflows.md).
+
+**Reference** · [Gate netlists and simulation](../reference/gate-level.md)

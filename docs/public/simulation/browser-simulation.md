@@ -5,29 +5,44 @@ tags:
   - browser
 ---
 
-The [browser simulator](https://circt.io/simulator/) opens on the Apple II in the **System** tab. Each board runs in a worker while the browser handles input, rendering and signal inspection. Opening a board starts a fresh machine. An [embedded circuit](../tools/embedding.md) keeps its own RAM and trace history.
+The [browser simulator](https://circt.io/simulator/) runs complete computers and processors in your browser, with nothing to install. You can type into them, look inside the hardware, set breakpoints and record signals. It opens on the Apple II.
+
+Opening a board always starts a fresh machine. The small circuits embedded in these docs are separate, and each keeps its own memory and history.
 
 ## Watch a system run
 
-Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. Boot can take a few minutes. Look for DDR requests and VGA frames while the screen is blank. The sector count advances when the BIOS reads the floppy. The [board](../showcase/ao486.md#boot-the-board) sends a single Backspace to skip the DOS startup wait. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
+Choose **Demos** to start a board with a program already loaded. To boot MS-DOS on a 486:
 
-Choose **AO486 · Full system** to watch each controller work. In **System**, numbers count events since reset and bars show the last six seconds of running time. Select a block to see what drives its counter. Try **Floppy** and **DMA** during boot, then **PS/2** while typing. Choose **Explore** to see the block in the schematic. **AO486 · CPU only** runs the same DOS image with simulated PC devices and a shorter boot sequence.
+1. Open the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos). The BIOS and the MS-DOS 6.22 floppy load automatically.
+2. Leave the speed at **Max** and wait. Booting can take a few minutes. The screen stays blank at first, but you can see memory requests and video frames counting up, followed by disk sectors.
+3. When `A:\>` appears, click the display, type `VER` and press Enter. You can also type in the box below the display and choose **Send line**.
 
-Select a block on the system map to see what it does. **Explore** opens its schematic or highlights its hardware interface. The running display stays visible in an inset. Choose **← System** to return. **Activity** samples changes between batches, so it can miss short pulses. **Share** copies a link that starts a fresh run with the same view and speed. Typed input and memory contents stay in the current tab.
+The **System** tab shows a map of the machine. Each block has a count of its events since reset, and a bar for the last six seconds of running time.
 
-## Runner controls and settings
+- **Select a block** to see what it does and what its count means. During a DOS boot, try **Floppy** and **DMA**, then **PS/2** while you type.
+- **Explore** opens the block's schematic, with the display still visible in a small window. **← System** takes you back.
+- **Activity** shows which signals are changing. It takes samples, so it can miss very short pulses.
+- **Share** copies a link that starts the same board with the same view and speed. It doesn't include anything you typed or the contents of memory.
 
-Choose a runner in the header and select **Load**. **Run**, **Pause**, **Step** and **Reset** control the active model. The header reports the execution state and cycle count. Open **Terminal** and enter `help` for commands that control the runner, memory, watches and breakpoints.
+There are two versions of the 486. **AO486 · Full system** simulates the disk, keyboard and video controllers as hardware. **AO486 · CPU only** replaces them with software and starts up faster.
 
-The icon next to **CIRCT** opens **Settings**. Select a **Backend**, configure the **Clock** and **Step size**, or change the **Theme**. Dark is the default. The browser remembers a switch to Light. On narrow screens, **Escape** closes the settings drawer.
+<a id="runner-controls-and-settings"></a>
 
-With the tab bar focused, use the left and right arrow keys to switch views. **Home** selects **System** and **End** selects **Editor**.
+## Control a machine
 
-## Supported runners and engines
+Choose a machine in the header and select **Load**. Then use **Run**, **Pause**, **Step** and **Reset**. The header shows whether the machine is running and how many cycles it has completed. If you prefer typing, open **Terminal** and enter `help` to list the commands.
 
-| Runner | Default engine | Other engine choices |
+The icon next to **CIRCT** opens **Settings**, where you can change the engine (**Backend**), **Clock**, **Step size** and **Theme**.
+
+From the keyboard, move to the row of tabs and use the left and right arrow keys to switch between them. **Home** goes to **System** and **End** goes to **Editor**. **Escape** closes the settings on a narrow screen.
+
+<a id="supported-runners-and-engines"></a>
+
+## Available machines
+
+| Machine | Default engine | Other engines |
 | --- | --- | --- |
-| Generic IR | Interpreter | Use for a saved `.rhdp` plan or legacy runtime JSON |
+| Generic IR, for a saved `.rhdp` plan or older runtime JSON | Interpreter | — |
 | [CPU8](https://circt.io/simulator/?runner=cpu) | Compiler | Interpreter |
 | [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Compiler | Interpreter |
 | [Apple II](https://circt.io/simulator/?runner=apple2) | Compiler | Interpreter, Arcilator, Verilator |
@@ -38,37 +53,50 @@ With the tab bar focused, use the left and right arrow keys to switch views. **H
 | [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Interpreter | — |
 | [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Compiler | Interpreter, Arcilator, Verilator |
 
-Compiled engines are tied to a particular design. If a choice is disabled, select an engine offered for that runner. Some builds omit optional operating system images. A missing guest kernel or disk is a separate issue from a missing simulation model.
+Compiled engines are built for one particular machine, which is why some choices are disabled. Some copies of the simulator also leave out the operating system images. If a kernel or disk is reported missing, the hardware model itself can still be fine.
 
-## Breakpoints and signal traces
+<a id="breakpoints-and-signal-traces"></a>
 
-### Trace a 6502 store and instruction fetch
+## Set breakpoints and record signals
 
-Open a fresh [Apple II runner](https://circt.io/simulator/?runner=apple2) with **Compiler (AOT)** and the bundled RAM image. In **Waveforms**, add `cpu_addr` and `cpu_we` to **Watches**. Under **Breakpoints**, enter `pc_debug` and `0xB7EF`, then choose **Add**. Start recording in **Trace settings** and choose **Run**.
+A breakpoint pauses the machine when a signal reaches a value. These two examples use one to stop at an exact moment.
 
-The CPU stops at cycle 65. **Memory** shows `LDA $C062` at the program counter while the preceding `STA $46` drives the CPU bus. At this sample `cpu_addr` is `0x0046` and `cpu_we` is high. The shared RAM's `ram_we` is low because the [Apple II memory controller](../showcase/apple-ii-system.md) gates writes by clock phase.
+<a id="trace-a-6502-store-and-instruction-fetch"></a>
 
-Find `pc_debug` in **Schematic** and choose **Step** once. At cycle 66 the PC remains at `0xB7EF`, `cpu_addr` changes to `0xB7EF` and `cpu_we` drops to zero for the opcode read.
+### Stop the Apple II at an instruction
+
+1. Open a fresh [Apple II](https://circt.io/simulator/?runner=apple2) with **Compiler (AOT)** and the bundled RAM image.
+2. In **Waveforms**, add `cpu_addr` and `cpu_we` to **Watches**.
+3. Under **Breakpoints**, enter `pc_debug` and `0xB7EF`, then choose **Add**.
+4. Start recording in **Trace settings** and choose **Run**. The processor stops at cycle 65.
+5. Find `pc_debug` in **Schematic** and choose **Step** once.
+
+At cycle 65, **Memory** shows that the next instruction is `LDA $C062`, but the processor is still finishing the one before it, `STA $46`. That is why `cpu_addr` is `0x0046` and `cpu_we` is high. After the step, `cpu_addr` is `0xB7EF` and `cpu_we` is low, because the processor is now reading the next instruction.
+
+You may notice that the memory's own write signal, `ram_we`, is low at cycle 65. The Apple II shares its memory between the processor and the display, and the processor can write only during [its half of the clock](../showcase/apple-ii-system.md).
 
 ### Stop the Game Boy after one dot
 
-The [Game Boy runner](https://circt.io/simulator/?runner=gameboy) exposes the active-low `joystick` input. With all eight buttons released, the circuit reads `0xff` (255). Use that state to verify that a breakpoint can stop a batch after one dot.
+The simulator runs many cycles between screen updates, but a breakpoint can stop it after any one of them. To see this, use the `joystick` input of the [Game Boy](https://circt.io/simulator/?runner=gameboy). It is 255 while no button is pressed, so a breakpoint on that value triggers immediately.
 
 1. Pause the board, release all buttons and note the cycle count. In **System**, expand **Runner signals and event log** and locate `joystick`.
 2. Open **Waveforms**. Under **Watches**, type part of the name to filter the suggestions. Select `joystick` and press **Enter** or choose **Add**. **Watch values** shows the last completed sample.
 3. Under **Breakpoints**, enter `joystick` and the target value `255`, then choose **Add**.
-4. Select **Trace settings** and choose **Start** under **Trace**. Choose **Run**. The worker checks the input after the next dot and pauses. The cycle count should increase by one.
-5. Choose **Stop** and **Save VCD** to download the recording. Remove the breakpoint before continuing. **Clear** discards the recording.
+4. Select **Trace settings** and choose **Start** under **Trace**. Choose **Run**. The machine pauses again, and the cycle count should have increased by one.
+5. Choose **Stop** and **Save VCD** to download the recording. **Clear** discards it. Remove the breakpoint before continuing.
 
-The worker checks breakpoints during execution, so it can stop between screen refreshes. **Cycles per frame** limits the batch size and **UI interval (cycles)** controls refresh frequency. **Pause** prevents new batches while the current batch finishes.
+**Cycles per frame** sets how many cycles run in each batch, and **UI interval (cycles)** sets how often the screen is updated. **Pause** waits for the current batch to finish.
 
-## Schematic navigation
+<a id="schematic-navigation"></a>
 
-In **Components**, select a module in the hierarchy to see its signals and available Ruby or Verilog source. In **Schematic**, enter a module or signal name in the search field and select **Find**.
+## Explore the schematic
 
-Select a wire or pin to highlight its route and inspect the bus width and current value. Selecting a routed name in **Live Signals** centers its wire. **Center** returns to the selection. **Start trace** enables wire activity during a step or run. **Stop trace** restores static colors.
+The **Schematic** tab draws the circuit. Enter the name of a module or signal and select **Find** to go to it. To browse instead, use **Components**, which lists every module with its signals and source code.
 
-Double-click a child module or select it and choose **Open module**. Use **Up** to return to the parent and **Top** to return to the root. Drag to pan, use the mouse wheel or pinch to zoom, or move through a large diagram with the overview at the lower right.
+- **Follow a wire:** select a wire or pin to highlight where it goes and see its width and current value. **Center** returns to your selection.
+- **Go inside a module:** double-click it, or select it and choose **Open module**. **Up** returns to the module that contains it and **Top** returns to the whole circuit.
+- **Show activity:** choose **Start trace** to color the wires as they change, and **Stop trace** to go back to plain colors.
+- **Move around:** drag to pan, and scroll or pinch to zoom. In a large diagram, use the overview at the lower right.
 
 | Action | Shortcut with the schematic focused |
 | --- | --- |
@@ -79,19 +107,25 @@ Double-click a child module or select it and choose **Open module**. Use **Up** 
 | Open the selected child module | **Enter** |
 | Clear the selection | **Escape** |
 
-The schematic toolbar’s **Reset** restores the initial viewport. The **Reset** control in the main header resets the machine.
+There are two **Reset** buttons. The one on the schematic toolbar only resets the view. The one in the header resets the machine.
 
-## Memory dumps and checkpoints
+<a id="memory-dumps-and-checkpoints"></a>
 
-In **Memory** on Apple II, **Save dump** exports RAM and stores a local copy. **Download snapshot** saves a portable `.rhdlsnap` file that can include a starting PC. Use **Load dump or snapshot** to restore either file. Check the reset vector before restarting from a dump.
+## Save and restore memory
 
-Game Boy checkpoints include machine state tied to a model and layout. Use a compatible checkpoint for the selected engine. The [Game Boy guide](../showcase/game-boy-implementation.md) includes synthetic programs that run without an external cartridge.
+On the Apple II, open **Memory** and choose one of these:
 
-With the native plan engines, tracing can capture live VCD. Arcilator and Verilator expose sampled board pins. Compare sample intervals before inferring the duration of a pulse. The terminal includes runner, memory, watch and breakpoint commands. Ruby execution requires a cross-origin-isolated browser. The hosted simulator enables isolation with a service worker.
+- **Save dump** exports the contents of RAM and keeps a copy in the browser.
+- **Download snapshot** saves a `.rhdlsnap` file, which can also record where the program should start.
+- **Load dump or snapshot** restores either one. After loading a dump, check the reset vector before restarting the machine, because it decides where the processor begins.
+
+Game Boy checkpoints save the whole state of the machine, so they work only with the engine and version that created them.
+
+How much detail a recording has depends on the engine. The interpreter and compiler record every change. Arcilator and Verilator record only the machine's outer pins, and only at intervals, so don't use them to measure how long a pulse lasted.
 
 ## Run the simulator locally
 
-Start from the [workspace bundle](../installation/dev-environment.md). Install Bun, use the pinned web dependencies and verify the built artifacts before serving them.
+To run your own copy, [set up the development environment](../installation/dev-environment.md) and install [Bun](https://bun.sh/). Then run these commands from the workspace root.
 
 ```sh
 (cd web && bun install --frozen-lockfile)
@@ -99,12 +133,20 @@ bundle exec rake web:check
 bundle exec rake web:start
 ```
 
-Use the URL printed by the server. `WEB_WATCH=0` disables live rebuilding. `SKIP_WEB_BUNDLE=1` serves an existing production bundle. If the worker fails to start, verify the selected runner's plan, model ID, WebAssembly binary and guest assets together. A stale build can pair valid files from different revisions. See [desktop packaging](../tools/desktop.md) for the full verifier and [embedding](../tools/embedding.md) for a single interactive circuit.
+Open the URL that the server prints. It rebuilds when you change a file. Set `WEB_WATCH=0` to turn that off, or `SKIP_WEB_BUNDLE=1` to serve a build you already have.
 
-## Run a Ruby regression in the editor
+If a machine doesn't start, the most likely cause is an old build that mixes files from two versions. Run `bundle exec rake web:check` again to verify them. To package the simulator as an application, see [Desktop simulator](../tools/desktop.md). To put one circuit in your own page, see [Embedding circuits in a web page](../tools/embedding.md).
 
-Open the [half-adder exercise](https://circt.io/simulator/?example=half-adder) or select **Editor** and **Half-adder regression**. Run the starter design with **Run tests**. For the input pair `11`, inspect the sum and carry in the waveform. Replace `a | b` with `a ^ b` and repeat the test. All four pairs should pass.
+<a id="run-a-ruby-regression-in-the-editor"></a>
 
-Each execution evaluates the Ruby component in a fresh mruby worker. The toolbar clock and VCD trace belong to the loaded board. Switch back to **Ruby workspace** for Vim and the interactive terminal. For a local truth table check, see [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
+## Fix a circuit in the browser
 
-**Reference** · [Web simulator](../reference/web-simulator.md) · [Probes and breakpoints](../reference/debugging.md)
+The editor has a short exercise with a half adder that contains a bug.
+
+1. Open the [half-adder exercise](https://circt.io/simulator/?example=half-adder), or select **Editor** and then **Half-adder regression**.
+2. Choose **Run tests**. In the waveform, look at the sum and carry for the inputs `11`.
+3. Replace `a | b` with `a ^ b` and run the tests again. All four input pairs should pass.
+
+The code runs in your browser, separately from the board that is loaded. The clock and recording controls in the toolbar still belong to the board. To write your own Ruby, switch to **Ruby workspace**, which has an editor and a terminal. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#diagnose-a-version-mismatch) it needs.
+
+**Reference** · [Web simulator reference](../reference/web-simulator.md) · [Debugging API](../reference/debugging.md)

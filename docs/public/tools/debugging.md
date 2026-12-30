@@ -1,16 +1,22 @@
 ---
-title: "Debugging, probes and VCD"
+title: "Debug a circuit"
 tags:
   - tools
   - debug
   - simulation
 ---
 
-To isolate a register that changes while enable is low, capture `d`, `en`, `clk` and `q` around the first failing edge. A trace distinguishes incorrect input timing from a faulty state update.
+When a circuit gives a wrong answer, look for the **first** moment a signal goes wrong and work back to whatever drives it. This page shows four ways to do that: recording a waveform, watching one signal from Ruby, stepping in a terminal, and using a simulator in the browser.
 
-## Record a register trace in VCD
+The example is a register with an enable input. Suppose it seems to change while `en` is low. Looking at `d`, `en`, `clk` and `q` together tells you whether the inputs arrived at the wrong time or the register itself is wrong.
 
-After [installing the native interpreter](../installation/dev-environment.md#add-native-simulation), save this as `trace.rb` and run `bundle exec ruby trace.rb`. It creates `register.vcd`. The middle edge presents 99 while enable is low, so the output should remain 42.
+<a id="record-a-register-trace-in-vcd"></a>
+
+## Record a waveform
+
+A waveform shows how each signal changes over time. This program saves one as a VCD (Value Change Dump) file, which any waveform viewer can open. In the middle step it offers the value 99 while `en` is low, so the output should stay at 42.
+
+[Build the native interpreter](../installation/dev-environment.md#add-native-simulation) first, then save this as `trace.rb` and run `bundle exec ruby trace.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -28,17 +34,25 @@ CIRCT::Session.open(design, backend: :interpreter, debug: true) do |sim|
   end
   raise 'invalid VCD' unless vcd.include?('$enddefinitions')
   File.write('register.vcd', vcd)
-  p sim.model.origins('q')
+  puts 'Wrote register.vcd'
 end
 ```
 
-Open the Value Change Dump (VCD) file in a waveform viewer. Align `clk`, `en` and `q`. Each settled evaluation and commit supplies a sample. A trace time step describes the simulation's sampling order. A physical propagation delay requires timing data from the target.
+```text
+Wrote register.vcd
+```
 
-The block stops recording even if an assertion fails. For interactive use, `trace` without a block starts capture and `finish_trace` returns the VCD. `debug: true` stores [source locations](../architecture/artifacts.md) so a failed expectation can name the Ruby file and line that drive the signal.
+Open the file in a waveform viewer and line up `clk`, `en` and `q`. The times in the file only show the order of events. They don't tell you how long a signal would take to travel through a real chip.
 
-## Attach a signal probe in Ruby
+- The recording stops when the block ends, even if a check fails.
+- To start and stop it yourself, call `trace` without a block and `finish_trace` later.
+- `debug: true` makes the compiler remember [where each signal came from](../architecture/artifacts.md), so a failed check can name the Ruby file and line.
 
-Load `circt/debug` with the workspace bundle. `WaveformCapture` groups individual `SignalProbe` objects. This example watches the sum bit only. `DebugSimulator` also supports breakpoints, watched wires and step callbacks.
+<a id="attach-a-signal-probe-in-ruby"></a>
+
+## Watch one signal from Ruby
+
+If you only care about one signal, attach a **probe** to it. This works directly on a Ruby component. Save this as `probe.rb` and [run it](../installation/getting-started.md#run-the-examples) with `bundle exec ruby probe.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -56,25 +70,61 @@ capture.start_recording
   raise 'wrong sum' unless probe.current_value == bit
 end
 capture.stop_recording
-puts capture.to_vcd
+File.write('sum.vcd', capture.to_vcd)
+changes = probe.history.map(&:last).chunk_while { |a, b| a == b }.map(&:first)
+puts "sum went #{changes.join(' -> ')}"
 ```
 
-A probe exposes the current value, history, transitions and `value_at(time)`. Use `watch` for a change or an edge and `add_breakpoint` for a predicate on the simulator. Limit the trace to the cycles around the failure.
+```text
+sum went 0 -> 1 -> 0
+```
 
-## Terminal debugger controls
+A probe can tell you the signal's current value, its history and its value at an earlier time with `value_at(time)`. For more control, `DebugSimulator` can run a block when a signal changes (`watch`) or stop when a condition is true (`add_breakpoint`). Record only the cycles around the failure, so that the output stays easy to read.
 
-Run `bundle exec circt tui sequential/counter` to inspect the component’s pins. For a clocked session, [register the component and its clock](../reference/debugging.md#terminal-controls) before launching the debugger. Press **Space** for one cycle, **n** for half a cycle, **r** or **c** to advance continuously, **s** to stop and **R** to reset. Press **?** for help and **q** to quit.
+<a id="terminal-debugger-controls"></a>
 
-Press the colon key to enter command mode. Start with `list` and copy the full `component.pin` name. Use `set <path> 0x2A`, `print <path>` or `watch <path> change`. Edge watches accept `rising_edge` and `falling_edge`. `break 20` adds a cycle threshold, `delete <id>` removes a breakpoint and `export trace.vcd` saves the recording. The terminal records breakpoint hits. For an exact stop, pause the simulator from a Ruby `on_break` callback.
+## Step through a circuit in the terminal
 
-## Check a register in the browser
+Run `bundle exec circt tui sequential/counter` to see a component's pins in a terminal. To step a circuit with a clock, [start the debugger from Ruby](../reference/debugging.md#terminal-controls) so that you can tell it which signal is the clock.
 
-Set `rst=0`, `en=1` and `d=42`. Step once, then select **Mark** and **Live** in **Waveforms**. Set `en=0` and `d=99` and step again. In **Trace**, `d` changes while `q` holds 42. Select `q` under **Probe**, enter `42` and choose **Check**.
+| Key | Action |
+| --- | --- |
+| **Space** | Run one clock cycle |
+| **n** | Run half a cycle |
+| **r** or **c** | Run continuously |
+| **s** | Stop |
+| **R** | Reset |
+| **:** | Type a command |
+| **?** and **q** | Show help, and quit |
 
-Set `en=1`, enter `99` as the expected value of `q` and choose **Run until**. The next rising edge loads the byte and triggers the breakpoint. Open **Tests** to run the register suite on a separate instance. Select **Run tests** to repeat it or **CSV** to download the results. The current register and trace stay intact.
+After pressing the colon key, start with `list` to see the full name of each signal. Then you can use these commands.
+
+| Command | Action |
+| --- | --- |
+| `set <path> 0x2A` | Change an input |
+| `print <path>` | Show a value |
+| `watch <path> change` | Notice changes. `rising_edge` and `falling_edge` also work. |
+| `break 20` | Add a breakpoint at a cycle number |
+| `delete <id>` | Remove a breakpoint |
+| `export trace.vcd` | Save the recording |
+
+> [!NOTE]
+> The terminal records when a breakpoint was hit, but doesn't stop at that exact point. If you need an exact stop, pause the simulator from an `on_break` callback in Ruby.
+
+<a id="check-a-register-in-the-browser"></a>
+
+## Debug a register in the browser
+
+You can try the same techniques on this register.
+
+1. Set `rst=0`, `en=1` and `d=42`, and step once.
+2. In **Waveforms**, select **Mark** and then **Live**, so that you can compare this moment with later ones.
+3. Set `en=0` and `d=99`, and step again. In **Trace**, `d` has changed but `q` is still 42.
+4. Under **Probe**, select `q`, enter `42` and choose **Check**.
+5. Set `en=1`, enter `99` and choose **Run until**. The next clock edge loads the byte and stops the simulation.
 
 <div data-lab="register"></div>
 
-The [browser simulator](../simulation/browser-simulation.md) exposes board watches and breakpoints. The [embedding guide](./embedding.md) explains how a host can distinguish a historical selection from a new live sample.
+**Tests** runs the register's own test suite on a separate copy, so it doesn't disturb your session. The larger [browser simulator](../simulation/browser-simulation.md) has breakpoints and recordings for whole computers.
 
-**Reference** · [Probes and breakpoints](../reference/debugging.md)
+**Reference** · [Debugging API](../reference/debugging.md)

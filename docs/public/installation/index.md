@@ -2,17 +2,19 @@
 title: "Installation"
 ---
 
-Install the Ruby interpreter from RubyGems or run it from a source checkout. Verilog export requires the compiler. A compiled simulation also requires an engine for the target platform.
+What you need to install depends on what you want to do. To write and test circuits in Ruby, one gem is enough. Exporting Verilog also needs the compiler, and compiled simulation needs an engine for your platform.
 
-| Task | Dependencies | Guide |
+If you are new here, start with [Getting started](./getting-started.md).
+
+| What you want to do | What you need | Guide |
 | --- | --- | --- |
-| Inspect a precompiled model | A browser with WebAssembly | [Browser simulator](../simulation/browser-simulation.md) |
-| Run a component test | Ruby 3.1 or later and `circt-dsl` | [Getting started](./getting-started.md) |
-| Verify register timing | Ruby and `circt-dsl` | [Register enable and reset](./first-circuit.md) |
-| Load a board, debugger or compiler API | The `circt` SDK and any required board gems | [Ruby SDK](./ruby-sdk.md) |
-| Develop the SDK from source | Git with symlinks and Ruby | [Source checkout](./getting-started.md#get-the-workspace) |
-| Generate Verilog or simulate compiled hardware | The pinned compiler and any required engine | [Development environment](./dev-environment.md) |
+| Try a ready-made circuit | A browser with WebAssembly | [Browser simulator](../simulation/browser-simulation.md) |
+| Write and test a circuit | Ruby 3.1 or later and the `circt-dsl` gem | [Getting started](./getting-started.md) |
+| Add a clock, enable and reset | The same | [Build your first circuit](./first-circuit.md) |
+| Use the component library, boards or debugger | The `circt` gem, plus `circt-examples` for boards | [Ruby SDK](./ruby-sdk.md) |
+| Work on the SDK itself | Git with symbolic links, and Ruby | [Get the workspace](./getting-started.md#get-the-workspace) |
+| Export Verilog or simulate compiled hardware | The compiler, plus an engine for simulation | [Development environment](./dev-environment.md) |
 
-For existing RHDL projects, check [API changes and artifact compatibility](../introduction/migration.md) before upgrading.
+If you already have a project that uses RHDL, read [Migrate from RHDL](../introduction/migration.md) before upgrading.
 
-**Reference** · [Command-line options](../reference/cli.md)
+**Reference** · [Command-line reference](../reference/cli.md)

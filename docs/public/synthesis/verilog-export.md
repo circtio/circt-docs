@@ -1,26 +1,34 @@
 ---
-title: "Verilog export"
+title: "Export Verilog"
 tags:
   - synthesis
   - verilog
   - ruby
 ---
 
-The compiler emits a Verilog hierarchy from a Ruby class, an initialized instance or a verified design. Use a stable top name, check the port widths and run the same vectors on the original and exported modules.
+Export a component as Verilog when you want to use it in another hardware project or load it onto an FPGA. You can export from the command line, or from Ruby if you also want to check the result.
 
-## Export a counter with the CLI
+You need the compiler, so [set up the development environment](../installation/dev-environment.md) first. Run each example from the workspace root.
 
-From the [configured workspace](../installation/dev-environment.md), choose a fresh output directory and override the top name. Choose `--lang verilog` for RTL or [export FIRRTL](../reference/export.md#firrtl-export) to inspect the input to lowering.
+<a id="export-a-counter-with-the-cli"></a>
+
+## Export from the command line
+
+This command exports the library counter, names the module `Acc` and writes it to `build/counter`. Use a new output directory so that you don't mix it with older files.
 
 ```sh
 bundle exec circt export --lang verilog --top Acc --out build/counter CIRCT::HDL::Counter
 ```
 
-Inspect `build/counter/Acc.v`. Look for `module Acc`, the eight-bit `d` and `q` pins, and the sensitivity list containing both `posedge clk` and `posedge rst`. The library counter has an asynchronous reset. The [register tutorial](../installation/first-circuit.md) requests synchronous reset and should have only the clock edge in its event control.
+Open `build/counter/Acc.v` and look for `module Acc` with the eight-bit pins `d` and `q`. The clocked block reacts to both `posedge clk` and `posedge rst`, because this counter's reset doesn't wait for the clock. A register with a synchronous reset, such as the one in the [first tutorial](../installation/first-circuit.md), lists only the clock.
 
-## Export from Ruby
+To see the format the compiler works from, export [FIRRTL](../reference/export.md#firrtl-export) instead.
 
-Run this program with `bundle exec ruby export.rb`. It creates `build/half/Half.v`, then reimports it to check that the pin contract survived. The Verilog importer needs `circt-verilog` on the tool path.
+<a id="export-from-ruby"></a>
+
+## Export from Ruby and check the pins
+
+This program writes `build/half/Half.v`, imports it again and checks that the pins kept their names, directions and widths. Save it as `export_half.rb` and run `bundle exec ruby export_half.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -36,26 +44,29 @@ File.write(path, CIRCT::Codegen.verilog(design))
 copy = CIRCT.compile(path, frontend: :verilog, top: 'Half')
 interface = ->(d) { d.interface.map { |p| [p.name, p.direction, p.width] }.sort }
 raise 'port mismatch' unless interface.call(copy) == interface.call(design)
-puts File.read(path)
+puts File.read(path).strip
 ```
 
-The test checks shape. Use all four pairs of input bits to verify the truth table. The [import guide](./legacy-ip-integration.md) demonstrates that second check.
+```text
+module Half(
+ input a,
+ input b,
+ output sum,
+ output cout
+);
 
-## Export APIs
+ assign sum = a ^ b;
+ assign cout = a & b;
+endmodule
+```
 
-| Method | Use |
-| --- | --- |
-| `CIRCT::Codegen.verilog(design)` | Export the exact design already inspected or tested |
-| `ComponentClass.to_verilog(top_name: 'Top')` | Export directly from a component class |
-| `ComponentClass.to_verilog_hierarchy(top_name: 'Top')` | Request the class hierarchy explicitly |
-| `ComponentClass.to_mlir_hierarchy(top_name: 'Top')` | Inspect the intermediate hardware unit |
-| `ComponentClass.to_firrtl_hierarchy(top_name: 'Top')` | Inspect the FIRRTL input for the complete Ruby hierarchy |
+Matching pins don't prove that the logic is right. The [import guide](./legacy-ip-integration.md) shows how to test the behavior as well.
 
-`circt export --all --scope lib` selects the component library. Other batch scopes are `examples` and `all`. For Verilog only, use `--tool` and repeated `--tool-arg` settings for the external exporter. Record those options beside the top, workspace revision and compiler version. For a physical board continue to [constraints and timing](./fpga-workflows.md).
+<a id="export-a-synchronous-register"></a>
 
-## Export a synchronous register
+## Export a register for another project
 
-Suppose an external module needs a 16-bit register with an enable input. The receiving design cares about more than the bus width. It also depends on the clock edge, the reset polarity and whether assertion takes effect between edges.
+Whoever uses your module needs to know more than its pin names. They also need to know which clock edge it uses, whether its reset is active high or low, and whether reset waits for the clock. State these choices in the Ruby source instead of relying on defaults, as this 16-bit register does.
 
 <figure class="circuit-figure">
   <div class="drawing flow">
@@ -67,9 +78,7 @@ Suppose an external module needs a 16-bit register with an enable input. The rec
   </div>
 </figure>
 
-An explicit reset kind makes the timing contract visible in the Ruby source. The check confirms both data ports are sixteen bits wide before writing the output file.
-
-Set up the [compiler environment](../installation/dev-environment.md). Save `store16.rb` at the workspace root and run `bundle exec ruby store16.rb`.
+Save it as `store16.rb` and run `bundle exec ruby store16.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -94,19 +103,38 @@ design = CIRCT.compile(Store16, frontend: :ruby, top: 'Store16')
 widths = design.interface.to_h { |pin| [pin.name, pin.width] }
 raise 'wrong interface' unless widths.values_at('d', 'q') == [16, 16]
 File.write('Store16.v', CIRCT::Codegen.verilog(design))
+puts 'Wrote Store16.v'
 ```
 
-Inspect `Store16.v` for the rising clock edge. A high reset selects zero on that edge. The input enable controls updates when reset is low. Keep this file with the test expectations and workspace revision.
+```text
+Wrote Store16.v
+```
 
-### Use a short handoff test
+<a id="use-a-short-handoff-test"></a>
 
-| Reset | Enable | Input | Output after rising edge |
+Send a few test cases along with the file, so that the other project can check the module in its own tools. These four cover reset, a write, a hold and a second write.
+
+| Reset | Enable | Input | Output after the rising edge |
 | --- | --- | --- | --- |
-| 1 | 1 | 0xFFFF | 0x0000 |
-| 0 | 1 | 0xA5A5 | 0xA5A5 |
-| 0 | 0 | 0xFFFF | 0xA5A5 |
-| 0 | 1 | 0x0001 | 0x0001 |
+| 1 | 1 | `0xFFFF` | `0x0000` |
+| 0 | 1 | `0xA5A5` | `0xA5A5` |
+| 0 | 0 | `0xFFFF` | `0xA5A5` |
+| 0 | 1 | `0x0001` | `0x0001` |
 
-Run the same vectors through [a native session](../simulation/rtl-simulation.md) and the receiving environment. For a board build, add [pin and timing constraints](fpga-workflows.md).
+Run the same cases through a [compiled simulation](../simulation/rtl-simulation.md) before you hand over the file. If it's going onto a board, continue with [Run a design on an FPGA](./fpga-workflows.md).
 
-**Reference** · [HDL export](../reference/export.md)
+<a id="export-apis"></a>
+
+## Export methods
+
+| Method | Use it to |
+| --- | --- |
+| `CIRCT::Codegen.verilog(design)` | Export the exact design you have already tested |
+| `ComponentClass.to_verilog(top_name: 'Top')` | Export straight from a component class |
+| `ComponentClass.to_verilog_hierarchy(top_name: 'Top')` | The same, stating that the components inside it are included |
+| `ComponentClass.to_mlir_hierarchy(top_name: 'Top')` | See the compiler's hardware format |
+| `ComponentClass.to_firrtl_hierarchy(top_name: 'Top')` | See the FIRRTL input for the whole design |
+
+To export many components at once, use `circt export --all` with `--scope lib`, `--scope examples` or `--scope all`. You can pass options to the external Verilog exporter with `--tool` and `--tool-arg`. If you do, record them together with the module name, workspace revision and compiler version, so that someone else can reproduce the file.
+
+**Reference** · [Import and export formats](../reference/export.md)

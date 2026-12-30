@@ -6,34 +6,71 @@ tags:
   - ruby
 ---
 
-A RAM has separate contracts for reading and writing. A synchronous write changes storage on an edge. An asynchronous read follows the current address as the inputs settle. A synchronous read adds a clock boundary to the response. Your processor must know which contract it is using.
+A memory stores many values and uses an address to pick one. The main thing to know about any memory is **when** a read or write takes effect, because the rest of your design has to wait for it.
 
-## Synchronous writes and asynchronous reads
+- A **synchronous write** stores the value on a rising clock edge.
+- An **asynchronous read** follows the address straight away, without a clock edge.
+- A **synchronous read** gives you the value after the next clock edge.
 
-The library RAM stores 256 bytes. In this test, address 7 starts at `0x12` and address 8 at `0x34`. The write takes effect at the rising edge. Changing the read address afterwards needs no new edge.
+The library RAM uses synchronous writes and asynchronous reads. You can [run every example](../installation/getting-started.md#run-the-examples) here with plain Ruby.
 
-```ruby
-require 'circt/components'
-require 'circt/test'
+<a id="synchronous-writes-and-asynchronous-reads"></a><a id="ram-readback-at-both-address-boundaries"></a>
 
-ram = CIRCT::HDL::RAM.new('scratch')
-ram.load_program([0x12, 0x34], 7)
-CIRCT::Test.check(ram, [
-  { inputs: { clk: 0, addr: 7, din: 0xa5, we: 1 }, outputs: { dout: 0x12 } },
-  { inputs: { clk: 1 }, commit: true, outputs: {} },
-  { inputs: { clk: 0, addr: 8, we: 0 }, outputs: { dout: 0x34 } },
-  { inputs: { addr: 7 }, outputs: { dout: 0xa5 } }
-])
-raise 'overwrote neighbor' unless ram.read_mem(8) == 0x34
-```
+## Write and read back a byte
 
-Write a nonzero value in the lab, disable writes and visit a different address. Return to the first address. The byte belongs to the storage cell even if the data input has changed.
+Try the RAM in the simulator first. Choose an address and a nonzero value, enable writes and step the clock once. Then disable writes, change the input value and step again. The output still shows the first byte, because it comes from the stored cell and not from the input. Choose another address to see a different cell.
 
 <div data-lab="ram"></div>
 
+This program writes to the first and last addresses, attempts a write while writing is disabled, and then reads both cells back. Save it as `readback.rb` and run `ruby readback.rb`.
+
+```ruby
+require 'circt/components'
+
+ram = CIRCT::HDL::RAM.new('scratch')
+def write(ram, address, byte, enabled)
+  ram.set_input(:addr, address)
+  ram.set_input(:din, byte)
+  ram.set_input(:we, enabled)
+  [0, 1].each do |level|
+    ram.set_input(:clk, level)
+    ram.propagate
+  end
+end
+
+write(ram, 0, 0x55, 1)
+write(ram, 255, 0xaa, 1)
+write(ram, 0, 0xff, 0)
+{ 0 => 0x55, 255 => 0xaa }.each do |address, expected|
+  ram.set_input(:addr, address)
+  ram.propagate
+  actual = ram.get_output(:dout)
+  raise "address #{address}" unless actual == expected
+  puts format('address %3d: 0x%02X', address, actual)
+end
+```
+
+```text
+address   0: 0x55
+address 255: 0xAA
+```
+
+The two reads at the end change only the address, without another clock edge. If your own memory test fails, the wrong value usually points to the cause.
+
+<a id="what-a-failure-suggests"></a>
+
+| What you see | What to check |
+| --- | --- |
+| Both reads show `0xAA` | The address: both writes went to the same cell |
+| Address 0 shows `0xFF` | Write enable: the disabled write went through |
+| The output belongs to the previous address | Read timing, or a missing `propagate` after changing the address |
+| A write never appears | The clock: it needs to go low and then high |
+
+To find an address line that is stuck, extend the test with pairs of addresses that differ by a single bit.
+
 ## Define a smaller memory
 
-A depth of 16 needs four address bits. This component exposes a synchronous write and a combinational read. It gives the write and read independent addresses.
+If you need a different size, or separate addresses for reading and writing, declare your own memory. This one holds 16 bytes, so its addresses need four bits.
 
 ```ruby
 require 'circt/dsl'
@@ -62,26 +99,26 @@ dut.set_input(:we, 0)
 dut.set_input(:src, 9)
 dut.propagate
 raise 'wrong byte' unless dut.get_output(:value) == 42
+puts "address 9: #{dut.get_output(:value)}"
 ```
 
-To request a registered read, replace the read declaration with `sync_read :value, from: :cells, clock: :clk, addr: :src` and drive the next edge before checking it. For a ROM, omit writes and use `initial:` on the memory declaration to supply initial words. The library `ROM` also exposes `load_contents` for a Ruby testbench.
+```text
+address 9: 42
+```
 
-For a small fixed decoder, use [`case_select`](./combinational-logic.md#select-an-operation) with a default, or drive an address into a ROM. The memory DSL's `lookup_table` helper can evaluate entries in a direct Ruby test, but the pinned compiler can emit constant outputs for that table. Verify at least two distinct entries after compilation before relying on a decoder in a larger circuit.
+You can adapt the declaration in two ways:
 
-## Choose a storage layout
+- **Synchronous read:** replace the `async_read` line with `sync_read :value, from: :cells, clock: :clk, addr: :src`. Your test then has to drive another clock edge before checking the value.
+- **ROM:** leave out the write and give the `memory` line an `initial:` option with the starting values. The library `ROM` also has a `load_contents` method for use in Ruby tests.
 
-| Component | Default interface | Boundary worth testing |
-| --- | --- | --- |
-| `DualPortRAM` | Two address, data and write-enable groups, one clock | Simultaneous writes. Avoid writing the same location until the target's policy is defined. |
-| `RegisterFile` | Eight bytes, two read addresses, one write address | Read after a write to the same register |
-| `FIFO` | 16 bytes, read and write enables, empty, full, count and pointers | Last free slot, pointer wrap and an empty read |
-| `Stack` | Push, pop, empty, full and stack pointer | Pop order and stack limits |
+> [!WARNING]
+> Don't use the memory DSL's `lookup_table` helper in a circuit you plan to compile. It works in a direct Ruby test, but the compiler can turn the table into constant, incorrect outputs without reporting an error. For a small fixed table use [`case_select`](./combinational-logic.md#select-an-operation) with a default, or a ROM. Whichever you choose, check at least two different entries after compiling.
 
-`load_program`, `read_mem` and `write_mem` are testbench conveniences on the Ruby RAM. A compiled design exposes the pins you declared. Use the same pin transitions in [cross-engine tests](../tools/verification.md) and inspect the target's memory inference report during [FPGA synthesis](../synthesis/fpga-workflows.md).
+<a id="two-register-reads-in-one-cycle"></a>
 
-## Two register reads in one cycle
+## Read two registers at once
 
-The library register file stores eight bytes. Each read port selects an address independently. One write port updates a selected byte on a rising clock edge. Both read addresses can point to the same register.
+Processors often need two values at the same time, for example to add them. The library's `RegisterFile` holds eight bytes and has two read addresses, so it can output any two of them together. It has one write address.
 
 <figure class="circuit-figure">
   <div class="drawing flow">
@@ -93,9 +130,7 @@ The library register file stores eight bytes. Each read port selects an address 
   </div>
 </figure>
 
-Write 21 to register 2 and 34 to register 5. When both writes are complete, change only the two read addresses. The read ports are combinational.
-
-Set up the [workspace](../installation/getting-started.md). Save `operands.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib operands.rb`.
+This program writes 21 to register 2 and 34 to register 5, then changes only the read addresses. Save it as `operands.rb` and run `ruby operands.rb`.
 
 ```ruby
 require 'circt/components'
@@ -115,73 +150,33 @@ regs.set_input(:we, 0)
   regs.set_input(:raddr1, a)
   regs.set_input(:raddr2, b)
   regs.propagate
-  raise 'port order' unless [regs.get_output(:rdata1), regs.get_output(:rdata2)] == [x, y]
+  pair = [regs.get_output(:rdata1), regs.get_output(:rdata2)]
+  raise 'port order' unless pair == [x, y]
+  puts "registers #{a} and #{b}: #{pair.join(', ')}"
 end
 ```
 
-Changing the read addresses swaps the outputs without another write. When the inputs are equal, both outputs show 21. There is still only one stored copy of that byte.
-
-### Match memory ports to the workload
-
-| Part | Access pattern |
-| --- | --- |
-| `RegisterFile` | Two read addresses and one write address |
-| `RAM` | One address, synchronous write and asynchronous read |
-| `DualPortRAM` | Two address and data groups on one clock |
-| `ROM` | Read an initialized table |
-| `FIFO` and `Stack` | Read in arrival order or reverse order |
-
-The [RAM example](#ram-readback-at-both-address-boundaries) shows how to test writes using explicit edges. The [RISC-V walkthrough](https://circt.io/blog/series/risc-v/) shows why a processor sometimes needs to forward a value before it reaches the register file.
-
-## RAM readback at both address boundaries
-
-Write distinct values at opposite ends of memory. Reading them back after a disabled write checks both address decoding and the write-enable signal.
-
-Set an address and a nonzero input byte. Enable writes and step once. Now disable writes, change the data and step again. The output should still contain the first byte. Select a different address to see a different storage cell.
-
-A rising edge performs a write. Reading uses the address currently on the bus.
-
-<div data-lab="ram"></div>
-
-The output check deliberately happens after a disabled write. Reading the input data directly would fail because the data pin now holds a different value.
-
-Set up the [workspace](../installation/getting-started.md). Save `readback.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib readback.rb`.
-
-```ruby
-require 'circt/components'
-
-ram = CIRCT::HDL::RAM.new('scratch')
-def write(ram, address, byte, enabled)
-  ram.set_input(:addr, address)
-  ram.set_input(:din, byte)
-  ram.set_input(:we, enabled)
-  [0, 1].each do |level|
-    ram.set_input(:clk, level)
-    ram.propagate
-  end
-end
-
-write(ram, 0, 0x55, 1)
-write(ram, 255, 0xaa, 1)
-write(ram, 0, 0xff, 0)
-{ 0 => 0x55, 255 => 0xaa }.each do |address, expected|
-  ram.set_input(:addr, address)
-  ram.propagate
-  raise "address #{address}" unless ram.get_output(:dout) == expected
-end
+```text
+registers 2 and 5: 21, 34
+registers 5 and 2: 34, 21
+registers 2 and 2: 21, 21
 ```
 
-The final two reads need no new clock edge. To catch an address line stuck high or low, extend the test to pairs of addresses differing in exactly one bit.
+Both read ports can use the same address, as in the last line. If a processor needs a result before it has been written to the register file, it has to pass the value along directly. The [RISC-V walkthrough](https://circt.io/blog/series/risc-v/) shows how.
 
-### What a failure suggests
+<a id="choose-a-storage-layout"></a><a id="match-memory-ports-to-the-workload"></a>
 
-| Observation | Investigate |
-| --- | --- |
-| Both reads show 0xAA | Address decoding or aliasing |
-| Address zero shows 0xFF | Write-enable handling |
-| Output follows the previous address | Read latency or a missing settle step |
-| A write never appears | Clock transition and pin order |
+## Choose a storage component
 
-Try [two independent read ports](#two-register-reads-in-one-cycle) or trace an [Apple II text store](https://circt.io/blog/series/apple-ii/) into the display.
+| Component | What it provides | What to test |
+| --- | --- | --- |
+| `RAM` | 256 bytes, one address, synchronous write and asynchronous read | The first and last addresses |
+| `DualPortRAM` | Two sets of address, data and write-enable pins on one clock | Two writes in the same cycle. Avoid writing both ports to one address unless you know what the target hardware does. |
+| `ROM` | A table you load once and then only read | Two different entries after compiling |
+| `RegisterFile` | Eight bytes, two read addresses, one write address | Reading a register just after writing it |
+| `FIFO` | 16 bytes, read back in the order they arrived | Filling the last slot, wrapping around and reading when empty |
+| `Stack` | Values read back in reverse order | The order of reads, and pushing or popping at the limits |
+
+`load_program`, `read_mem` and `write_mem` are shortcuts for Ruby tests and don't exist in a compiled design, which has only the pins you declared. To test both the same way, change the pins as shown above and follow [Regression and compatibility tests](../tools/verification.md). If you are targeting an FPGA, also check the [toolchain's memory report](../synthesis/fpga-workflows.md) to see how the memory was built.
 
 **Reference** · [Component behavior](../reference/components.md)

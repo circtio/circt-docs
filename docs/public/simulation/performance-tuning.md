@@ -1,16 +1,16 @@
 ---
-title: "Measure simulation performance"
+title: "Measure and improve speed"
 tags:
   - simulation
   - performance
   - ruby
 ---
 
-Measure elaboration, compilation and session startup separately from execution. Setup latency can dominate a short vector test. For a guest boot, measure sustained cycles per second as well.
+A simulation spends time in two places: preparing the model, and running it. Preparation takes longest in a short test, while running takes longest when you boot an operating system. Measure the two separately, so that you improve the part that matters.
 
 ## Measure a repeatable workload
 
-Run `bundle exec ruby measure.rb` with the [native interpreter](../installation/dev-environment.md#add-native-simulation). This program builds a model once, warms the runtime and checks the last counter value after each timing run. Its measurements include the Ruby calls needed for each clock.
+This program builds a counter, warms up with 32 cycles and then times 1,000 cycles, five times over. After each one it checks the counter's final value, so a fast but wrong run can't go unnoticed. Save it as `measure.rb` and run `bundle exec ruby measure.rb` after [building the native engines](../installation/dev-environment.md#add-native-simulation).
 
 <!-- test:native -->
 ```ruby
@@ -37,24 +37,37 @@ runs = CIRCT::Session.open(model) do |sim|
     seconds
   end
 end
-p backend: backend, model: model.model_id, build_s: build_s,
-  median_cycles_per_second: (n / runs.sort[2]).round
+puts "#{backend}, model #{model.model_id[0, 8]}"
+puts format('build: %.3f s', build_s)
+puts "run: #{(n / runs.sort[2]).round} cycles per second (median)"
 ```
 
-A repeated build can reuse cached files. Record whether the cache was cold. Use a fresh temporary directory for an uncached run. Keep the top, width, inputs, number of cycles, host and tracing state constant when comparing `:interpreter`, `:jit` and `:compiler`. Include both model preparation and runtime figures.
+One run printed this. Your numbers will differ.
 
-## Identify simulation bottlenecks
+```text
+interpreter, model c7edcf4e
+build: 0.106 s
+run: 30845 cycles per second (median)
+```
 
-| Observation | Experiment |
+The running speed includes the Ruby calls made for each clock cycle.
+
+To get a fair comparison between `:interpreter`, `:jit` and `:compiler`, change only `backend:`. Keep the design, inputs, number of cycles, computer and tracing settings the same. Also check whether the model was built from scratch, because a second build can reuse cached files. Use a new temporary directory if you want to measure a build with no cache.
+
+<a id="identify-simulation-bottlenecks"></a>
+
+## Find out what is slow
+
+| What you notice | What to try |
 | --- | --- |
-| Most time goes into startup | Reopen a [saved model](../architecture/artifacts.md) and time the same workload. |
-| The test reads every pin on every edge | Compare the final value and a small watch list. Measure again with full tracing. |
-| Many independent inputs use identical combinational logic | Use [packed gate lanes](./gate-level-simulation.md) and report the number of vectors per evaluation. |
-| The browser is busy repainting | Close the waveform and memory panels. Increase **UI interval (cycles)** to request fewer refreshes. |
-| A board seems unresponsive to pause | Reduce **Cycles per frame** so the last in-flight batch finishes sooner. |
+| Most of the time goes into starting up | Reopen a [saved model](../architecture/artifacts.md) instead of building it again. |
+| The test reads every pin on every clock edge | Check only the final value and a few signals, then measure again. |
+| Many independent inputs go through the same logic | Test them together in [gate simulation lanes](./gate-level-simulation.md). |
+| The browser is slow to draw | Close the waveform and memory panels, and increase **UI interval (cycles)** to redraw less often. |
+| A board is slow to respond to **Pause** | Reduce **Cycles per frame**, so that each batch finishes sooner. |
 
-Report the unit you actually measured. An instruction can take several clocks. A Game Boy LCD frame spans many processor and display updates. [Embedded circuits](../tools/embedding.md) can step at instruction, memory transaction or frame boundaries, so their step counts are unsuitable as raw clock benchmarks.
+When you report a speed, say what you counted. One processor instruction can take several clock cycles, and one Game Boy frame covers thousands. [Embedded circuits](../tools/embedding.md) may step by instruction, memory access or frame, so their step counts can't be compared with clock cycles.
 
-If a faster engine fails a check, reduce the workload to the first divergent edge. Preserve the vectors, model IDs and a short [trace](../tools/debugging.md) before changing the design.
+If a faster engine gives a wrong answer, find the first clock edge where it differs. Before changing the design, save the inputs, the model IDs and a short [waveform](../tools/debugging.md).
 
-**Reference** · [Performance](../reference/performance.md)
+**Reference** · [Simulation performance](../reference/performance.md)

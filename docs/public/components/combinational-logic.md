@@ -6,11 +6,18 @@ tags:
   - ruby
 ---
 
-A combinational block computes its outputs from the current inputs. Set the inputs, propagate once and read the settled outputs. In a full adder, the operands can generate a carry or propagate an incoming carry.
+A combinational circuit has no memory. Its outputs depend only on its current inputs, so to test one you set the inputs, call `propagate` once and read the outputs. This guide covers four common kinds: an adder, an operation selector, an arithmetic unit and a priority encoder.
 
-## Full-adder carry generation and propagation
+You can [run every example](../installation/getting-started.md#run-the-examples) here with plain Ruby.
 
-**Generate** is high when both operands are one. **Propagate** is high when exactly one operand is one. A carry enters the next column if this column generates one, or if it propagates a carry from the previous column.
+<a id="full-adder-carry-generation-and-propagation"></a>
+
+## Add three bits
+
+A full adder adds two bits and a carry from the column to its right. It passes a carry on to the next column in either of two cases:
+
+- Both operands are 1, so this column **generates** a carry of its own.
+- Exactly one operand is 1, so this column **propagates** any carry that arrives.
 
 ```ruby
 require 'circt/dsl'
@@ -36,16 +43,21 @@ vectors = [0, 1].repeated_permutation(3).map do |a, b, cin|
   { inputs: { a: a, b: b, cin: cin },
     outputs: { sum: total & 1, cout: total >> 1 } }
 end
-CIRCT::Test.check(AddBit.new('one'), vectors)
+results = CIRCT::Test.check(AddBit.new('one'), vectors)
+puts "#{results.size} cases passed"
 ```
 
-In the lab, set both operands to one and toggle carry-in. Carry-out stays high. Now clear one operand and repeat. Carry-out follows carry-in. The lab exposes intermediate probes that the library's `FullAdder` keeps internal.
+```text
+8 cases passed
+```
+
+You can see both cases in the simulator. Set both operands to 1 and switch the carry input: the carry output stays high, because it was generated. Now clear one operand and switch the carry input again: this time the carry output follows it.
 
 <div data-lab="adder"></div>
 
 ## Select an operation
 
-A mux selects between two expressions. For several operations, use `case_select` with a complete default. This two-bit instruction field reserves value 3. Its default returns zero so a previous result can never leak into the next operation.
+A `mux` chooses between two values. For more than two, use `case_select`, and always give it a default. This circuit has a two-bit `op` input that selects AND, OR or XOR. The value 3 is unused, so the default returns zero for it.
 
 ```ruby
 require 'circt/dsl'
@@ -66,95 +78,33 @@ end
 vectors = [0x03, 0x3f, 0x3c, 0].each_with_index.map do |expected, op|
   { inputs: { a: 0x0f, b: 0x33, op: op }, outputs: { y: expected } }
 end
-CIRCT::Test.check(LogicUnit.new('logic'), vectors)
+results = CIRCT::Test.check(LogicUnit.new('logic'), vectors)
+%w[AND OR XOR unused].zip(results) { |name, row| puts format('%-6s 0x%02X', name, row[:y]) }
 ```
 
-## Read the arithmetic flags
-
-The [library ALU](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb) defaults to eight-bit inputs `a` and `b`, one-bit `cin` and a four-bit `op`. It returns `result`, `cout`, `zero`, `negative` and `overflow`. Choose the named `OP_` constants instead of hard-coding instruction numbers.
-
-| Opcode | Operations in increasing order |
-| --- | --- |
-| 0–3 | `ADD`, `SUB`, `AND`, `OR` |
-| 4–7 | `XOR`, `NOT`, `SHL`, `SHR` |
-| 8–11 | `SAR`, `ROL`, `ROR`, `MUL` |
-| 12–15 | `DIV`, `MOD`, `INC`, `DEC` |
-
-```ruby
-require 'circt/components'
-require 'circt/test'
-
-alu = CIRCT::HDL::ALU.new('alu')
-add = { op: CIRCT::HDL::ALU::OP_ADD, cin: 0, b: 1 }
-p CIRCT::Test.check(alu, [
-  { inputs: add.merge(a: 127), outputs: { result: 128, cout: 0, overflow: 1 } },
-  { inputs: add.merge(a: 255), outputs: { result: 0, cout: 1, overflow: 0 } }
-])
+```text
+AND    0x03
+OR     0x3F
+XOR    0x3C
+unused 0x00
 ```
 
-The first addition exceeds the signed limit of 127 and sets `overflow`. The second exceeds the unsigned limit of 255 and sets `cout`. Compare the two flags in **Trace**.
+<a id="read-the-arithmetic-flags"></a><a id="check-alu-flags-against-integer-arithmetic"></a><a id="four-boundary-cases"></a>
+
+## Read the carry and overflow flags
+
+The [library ALU](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb) (arithmetic logic unit) combines 16 operations in one component. It takes two eight-bit values `a` and `b`, a carry input `cin` and a four-bit `op`. Besides `result`, it returns four flags: `cout`, `zero`, `negative` and `overflow`.
+
+Two of those flags are easy to confuse, because each one says that the answer didn't fit, but for a different way of reading the numbers.
+
+- `cout` matters for **unsigned** values. It is set when the sum is more than 255.
+- `overflow` matters for **signed** values. It is set when the sum is above 127 or below −128.
+
+Try it here. Select ADD with a carry input of zero, then add 1 to 127 and afterwards 1 to 255. The first sets only `overflow`, and the second sets only `cout`.
 
 <div data-lab="alu"></div>
 
-For a wider product use `Multiplier`, whose two eight-bit inputs produce a 16-bit output. Use `Divider` when the design needs both quotient and remainder plus an explicit `div_by_zero` response. See [Signals and widths](../basics/signals-and-types.md) before combining a result with a differently sized bus.
-
-## Priority encoding and the valid bit
-
-Four peripherals can assert four independent request lines. A two-bit selector can identify the winner. If the lines are all low, every selector value still identifies a peripheral. Carry a separate valid bit so the receiver can tell when to ignore the result.
-
-<figure class="circuit-figure">
-  <div class="drawing flow">
-    <div class="node"><span>Request bits</span><small>Four independent inputs</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Encoder4to2</span><small>Highest set bit wins</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Selection</span><small>Two-bit index and valid flag</small></div>
-  </div>
-</figure>
-
-The Ruby reference uses integer bit length to compute the highest asserted index, independently of the hardware implementation.
-
-Set up the [workspace](../installation/getting-started.md). Save `priority.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib priority.rb`.
-
-```ruby
-require 'circt/components'
-require 'circt/test'
-
-encoder = CIRCT::HDL::Encoder4to2.new('requests')
-cases = 16.times.map do |mask|
-  { inputs: { a: mask },
-    outputs: { valid: mask.zero? ? 0 : 1, y: [mask.bit_length - 1, 0].max } }
-end
-results = CIRCT::Test.check(encoder, cases)
-p results.values_at(0, 1, 6, 9)
-```
-
-Masks 0 and 1 produce the same encoded index. Only `valid` distinguishes the two. For multiple asserted bits, the highest numbered request wins.
-
-### Read the priority rule
-
-| Mask | Selected index | Valid | Reason |
-| --- | --- | --- | --- |
-| 0000 | 0 | 0 | No request |
-| 0001 | 0 | 1 | Only request zero |
-| 0110 | 2 | 1 | Request two outranks one |
-| 1001 | 3 | 1 | Request three outranks zero |
-
-The priority decision has no memory. A permanently asserted high-priority input can starve another source. To rotate priority after a grant, add [sequential state](sequential-logic.md).
-
-## Check ALU flags against integer arithmetic
-
-The same addition can change the carry flag, the overflow flag or neither. Comparing four input pairs makes the distinction visible.
-
-Select ADD and set carry-in to zero. Add one to 127. Then add one to 255. A byte can represent unsigned values up to 255, but the largest positive signed byte is 127. Both additions cross a boundary.
-
-Check the high bit of the result alongside `overflow` and `cout`. The high bit alone tells you how to interpret the stored byte as a signed value.
-
-<div data-lab="alu"></div>
-
-Convert each operand to a signed integer before adding it. Independently compute the unsigned total. The circuit receives the same bit patterns for both interpretations.
-
-Set up the [workspace](../installation/getting-started.md). Save `flags.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib flags.rb`.
+This program checks four additions that cover every combination of the two flags. It works out each expected flag with ordinary Ruby arithmetic. Save it as `flags.rb` and run `ruby flags.rb`.
 
 ```ruby
 require 'circt/components'
@@ -169,20 +119,76 @@ vectors = pairs.map do |a, b|
     outputs: { result: total & 255, cout: total >> 8,
                overflow: mathematical.between?(-128, 127) ? 0 : 1 } }
 end
-p CIRCT::Test.check(CIRCT::HDL::ALU.new('alu'), vectors)
+results = CIRCT::Test.check(CIRCT::HDL::ALU.new('alu'), vectors)
+pairs.zip(results) do |(a, b), row|
+  puts format('%02X + %02X = %02X  carry %d  overflow %d', a, b, *row.values_at(:result, :cout, :overflow))
+end
 ```
 
-The last case adds two signed values of −128. Their sum falls below the range of an eight-bit signed integer. The unsigned result also needs nine bits, so both flags are set.
+```text
+03 + 05 = 08  carry 0  overflow 0
+7F + 01 = 80  carry 0  overflow 1
+FF + 01 = 00  carry 1  overflow 0
+80 + 80 = 00  carry 1  overflow 1
+```
 
-### Four boundary cases
+In the last row both flags are set. Read as signed numbers, the inputs are both −128, and their sum is too low for eight bits. Read as unsigned numbers they are both 128, and their sum of 256 is too high.
 
-| Input bytes | Result byte | Carry | Overflow |
-| --- | --- | --- | --- |
-| 03 + 05 | 08 | 0 | 0 |
-| 7F + 01 | 80 | 0 | 1 |
-| FF + 01 | 00 | 1 | 0 |
-| 80 + 80 | 00 | 1 | 1 |
+Refer to operations by constants such as `OP_ADD` instead of writing the numbers yourself.
 
-The operands and results above are hexadecimal. Continue with the [CPU8 series](https://circt.io/blog/series/cpu8/) to follow a result from the ALU into the accumulator and memory.
+| Opcode | Operations, in increasing order |
+| --- | --- |
+| 0–3 | `ADD`, `SUB`, `AND`, `OR` |
+| 4–7 | `XOR`, `NOT`, `SHL`, `SHR` |
+| 8–11 | `SAR`, `ROL`, `ROR`, `MUL` |
+| 12–15 | `DIV`, `MOD`, `INC`, `DEC` |
+
+The ALU's result is always as wide as its inputs. If you need the full 16-bit product of two bytes, use `Multiplier`. If you need a quotient and remainder together, or a signal that reports division by zero, use `Divider`.
+
+<a id="priority-encoding-and-the-valid-bit"></a><a id="read-the-priority-rule"></a>
+
+## Choose the highest-priority request
+
+Suppose four devices can each ask for attention at any time, and you can serve only one. A **priority encoder** picks the request with the highest number and outputs its position as a two-bit number.
+
+<figure class="circuit-figure">
+  <div class="drawing flow">
+    <div class="node"><span>Request bits</span><small>Four independent inputs</small></div>
+    <span aria-hidden="true">→</span>
+    <div class="node"><span>Encoder4to2</span><small>Highest set bit wins</small></div>
+    <span aria-hidden="true">→</span>
+    <div class="node"><span>Selection</span><small>Two-bit index and valid flag</small></div>
+  </div>
+</figure>
+
+Two bits can only count from 0 to 3, so the position alone can't say "nobody asked". The encoder therefore has a separate `valid` output. Save this as `priority.rb` and run `ruby priority.rb` to check all 16 request patterns.
+
+```ruby
+require 'circt/components'
+require 'circt/test'
+
+encoder = CIRCT::HDL::Encoder4to2.new('requests')
+cases = 16.times.map do |mask|
+  { inputs: { a: mask },
+    outputs: { valid: mask.zero? ? 0 : 1, y: [mask.bit_length - 1, 0].max } }
+end
+results = CIRCT::Test.check(encoder, cases)
+[0, 1, 6, 9].each do |mask|
+  puts format('%04b -> index %d, valid %d', mask, *results[mask].values_at(:y, :valid))
+end
+```
+
+```text
+0000 -> index 0, valid 0
+0001 -> index 0, valid 1
+0110 -> index 2, valid 1
+1001 -> index 3, valid 1
+```
+
+The first two rows have the same index, and only `valid` tells them apart. In the last two rows several requests are active and the highest one wins.
+
+Because the encoder has no memory, a device that keeps its request high can block the lower ones forever. To take turns, remember who was served last using [a register](./sequential-logic.md).
+
+To see an ALU at work in a processor, follow a result into memory in the [CPU8 series](https://circt.io/blog/series/cpu8/).
 
 **Reference** · [Component behavior](../reference/components.md)

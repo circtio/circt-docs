@@ -1,17 +1,23 @@
 ---
-title: "Migrating from RHDL"
+title: "Migrate from RHDL"
 tags:
   - migration
   - ruby
 ---
 
-The Ruby SDK changes both the namespace and the representation of compiled hardware. For example, `to_ir` now returns hardware MLIR text. Code that needs a typed Ruby module should call `to_circt_nodes`.
+This toolkit was previously called RHDL. If you have code written for RHDL, this page shows what to update. The Ruby namespace is now `CIRCT`, and compiled hardware is represented differently: `to_ir`, for example, now returns hardware MLIR text, so code that needs a typed Ruby module should call `to_circt_nodes` instead.
 
-## Workspace and package compatibility
+You will still see the old name in places. Environment variables such as `RHDL_MINIMAL_RUNTIME`, file paths such as `lib/rhdl` and the `.rhdp` file format keep it so that existing setups don't break.
 
-If you used the `0.0.1.pre.1` verifier, update your Gemfile to the [full SDK](../installation/ruby-sdk.md) at `0.1.0.pre.1` and install matching board gems. The public `rhdl` gem belongs to a different project. For source builds, use the [pinned workspace](../installation/getting-started.md#get-the-workspace) and its local Gemfile to keep all packages on compatible revisions.
+<a id="workspace-and-package-compatibility"></a>
 
-The SDK retains `require 'rhdl'` for existing consumers. New designs can load `circt/dsl`, reusable library parts can load `circt/components` and board programs can require an individual board. The [package guide](../installation/ruby-sdk.md) lists each entry point.
+## Update your packages
+
+If you used the `0.0.1.pre.1` verifier, update your Gemfile to the [full SDK](../installation/ruby-sdk.md) at `0.1.0.pre.1` and install matching board gems. The `rhdl` gem on RubyGems belongs to a different project, so don't install it. For source builds, use the [pinned workspace](../installation/getting-started.md#get-the-workspace) and its local Gemfile to keep all packages on compatible revisions.
+
+`require 'rhdl'` still works for existing code. In new code, load only what you need: `circt/dsl` to write components, `circt/components` for the component library, or a single board such as `circt/examples/cpu8`. The [Ruby SDK page](../installation/ruby-sdk.md#ruby-entry-points) lists every entry point.
+
+Before changing any compilation code, run this short check with the Ruby interpreter.
 
 ```ruby
 require 'circt/components'
@@ -20,12 +26,19 @@ adder = CIRCT::HDL::HalfAdder.new('sum')
 adder.set_input(:a, 1)
 adder.set_input(:b, 1)
 adder.propagate
-raise unless [adder.get_output(:cout), adder.get_output(:sum)] == [1, 0]
+raise 'wrong sum' unless [adder.get_output(:cout), adder.get_output(:sum)] == [1, 0]
+puts '1 + 1 = 10 in binary'
 ```
 
-Run this smoke test with the Ruby interpreter before changing compilation. It checks both output bits, so a reversed carry and sum will fail.
+```text
+1 + 1 = 10 in binary
+```
 
-## API migration table
+It checks both output bits, so it would also catch a swapped sum and carry.
+
+<a id="api-migration-table"></a>
+
+## Replace old API names
 
 | Earlier use | Current API |
 | --- | --- |
@@ -42,10 +55,12 @@ In the source checkout, [FIRRTL](../reference/compiler.md#compile-firrtl) and ML
 
 New compilation, netlist lowering and export require [the compiler installation](../installation/dev-environment.md). Apply an explicit top when a library has multiple roots. For a ROM initialized in Ruby, compile the loaded instance to capture its memory image.
 
-## Replay existing simulation artifacts
+<a id="replay-existing-simulation-artifacts"></a>
 
-Existing runtime JSON has a compatibility reader. The native IR simulator accepts `input_format: :circt` for that data and `:plan` for a binary execution plan. For new work, save the whole [model directory](../architecture/artifacts.md) with its manifest. Use a matching runtime and target, and rebuild if validation fails.
+## Reuse existing simulation files
 
-Re-run the same inputs on the original Ruby reference and the new session. Compare the value before each edge as well as after it. A missing clock transition can otherwise look like a broken import. See the [workspace migration table](https://github.com/circtio/circt-workspace/blob/main/CHANGELOG.md#circt-api-migration) for the original call names.
+You can still open runtime JSON saved by older versions. Pass `input_format: :circt` to the native IR simulator for that data, or `:plan` for a binary execution plan. For new work, save the whole [model directory](../architecture/artifacts.md) with its manifest instead. It opens only with a matching runtime and target, so rebuild it if validation fails.
+
+To confirm a migration, run the same inputs on the original Ruby component and on the new session. Compare the values before each clock edge as well as after it, because a missing clock transition can otherwise look like a broken import. See the [workspace migration table](https://github.com/circtio/circt-workspace/blob/main/CHANGELOG.md#circt-api-migration) for the original call names.
 
 **Reference** · [Compiler API](../reference/compiler.md) · [Import and regeneration](../reference/import.md)
