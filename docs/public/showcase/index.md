@@ -23,6 +23,11 @@ Each chapter opens at a named checkpoint. Change an input to replay the program,
 
 ## Imported reference designs
 
-[AO486](./ao486.md) exercises x86 CPU import and bounded comparison against reference RTL. [SPARC64](./sparc64.md) runs two physical cores and the W1 interconnect from one editable hierarchy. [OpenSPARC T1](./open-sparc-t1.md) runs Sun's chip8 verification targets on eight cores with 32 hardware threads. [riscv-mini](./riscv-mini.md) follows a register write through two elaborated Chisel implementations of the same three-stage RISC-V core. The [HDL import guide](../synthesis/legacy-ip-integration.md) covers module verification and Ruby generation. Compare imported behavior with the reference on a specified workload.
+- [AO486](./ao486.md) boots MS-DOS on an HDL board and compares the editable x86 CPU with the original RTL.
+- [SPARC64](./sparc64.md) runs two physical cores and the W1 interconnect from one editable hierarchy.
+- [OpenSPARC T1](./open-sparc-t1.md) runs Sun's chip8 verification targets on eight cores with 32 hardware threads.
+- [riscv-mini](./riscv-mini.md) follows a register write through two elaborated Chisel implementations of the same three-stage RISC-V core.
+
+The [HDL import guide](../synthesis/legacy-ip-integration.md) covers module verification and Ruby generation. Compare imported behavior with the reference on a specified workload.
 
 **Reference** · [Processors and systems](../reference/index.md#processors-and-systems)

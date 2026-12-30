@@ -9,13 +9,18 @@ Verilator, GHDL, Arcilator, LLVM and a C++ compiler. For SPARC64, put
 `llvm-objcopy`, `ld.lld` and a SPARCV9-capable `llvm-mc` on `PATH`.
 The image builder checks assemblers in path order and skips host-only
 copies such as the one in the Linux CIRCT distribution. Use Rust stable
-for native compilation and Bun for the browser tests.
+for native compilation and Bun for the browser tests. Source import checks
+also need Icarus Verilog, `patch` and the pinned Slang reader. CI uses
+Python 3.12 for the reader.
 
 ```bash
 bundle exec rake deps:install
 export PATH="$HOME/.local/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 bundle exec rake build:circt_host native:build native:check
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: pyslang==10.0.0
+export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
 ```
 
 The Apple II diagnostic ROM is distributed separately. Download
@@ -27,13 +32,14 @@ test verifies the digest before executing it.
 
 The workspace tracks the upstream hardware and operating systems separately
 from `packages/`. For a single board, pass only its path after `--`.
-The integration tests use five reference designs and xv6.
+The integration tests use six reference designs and xv6.
 
 ```bash
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/gameboy/reference \
   examples/ao486/reference examples/sparc64/reference \
-  examples/riscv_mini/reference examples/riscv/software/xv6
+  examples/sparc_t1/reference examples/riscv_mini/reference \
+  examples/riscv/software/xv6
 ```
 
 The [Linux build](./boards-risc-v.md#linux-build) also needs
@@ -88,8 +94,8 @@ whole level just to run that example.
 
 Omit the bracketed scope to run a level across the repository. The
 available scopes are `all`, `lib`, `hdl`, `ao486`, `gameboy`, `mos6502`,
-`apple2`, `riscv`, `riscv_mini` and `sparc64`. Each level supports `spec` for a single
-process and `pspec` for parallel workers. Bare `bundle exec rake`,
+`apple2`, `riscv`, `riscv_mini`, `sparc64` and `sparc_t1`. Each level supports
+`spec` for a single process and `pspec` for parallel workers. Bare `bundle exec rake`,
 `bundle exec rake spec` and `bundle exec rake pspec` default to short.
 The [browser suite](./tools-web.md#browser-tests) uses the same level names.
 
@@ -130,12 +136,26 @@ examples run.
 
 ## Continuous integration
 
-To run the main [integration checks](https://github.com/circtio/circt-workspace/blob/main/.github/workflows/tests.yml)
-locally, initialize the [reference sources](#reference-sources) and run
-these commands from the workspace root.
+The workspace [Test Suite](https://github.com/circtio/circt-workspace/blob/main/.github/workflows/tests.yml)
+runs when a pull request opens, updates or reopens and on pushes to
+`main`, `codex/import-integration` and `codex/import-sparct1`. To run it
+manually, choose **Actions → Test Suite → Run workflow**. For the broadest
+coverage, enable **Run cold ao486, SPARC64 and eight-core OpenSPARC T1 comparisons**
+(`native_imports`, off by default).
+
+| Trigger | Checks |
+| --- | --- |
+| Every run | Package and compiler checks, regenerated Verilog imports, T1 export and component tests, both riscv-mini configurations, web builds, Chromium and all non-slow RSpec examples |
+| Listed pushes or `native_imports` | Also compare two CPUs on the native AO486 board and two complete chip8 systems, rebuild the Ruby terminal with Emscripten 4.0.12 and test the terminal and DOS boots in Chromium |
+| `native_imports` only | Also run the extended AO486 CPU and DOS checks, SPARC64 guest comparisons and 240 original-boot module comparisons |
+
+To run the common checks locally, initialize the [reference sources](#reference-sources)
+and run these commands from the workspace root.
 
 ```bash
 bundle exec rake packages:verify packages:native packages:contracts
+bundle exec ruby packages/circt-contracts/test/schemas.rb
+node --test packages/circt-conformance/test/counter.test.mjs
 ruby packages/circt-runtime/test/layout.rb
 cargo test --locked --manifest-path packages/circt-rs/Cargo.toml
 cargo test --locked --manifest-path packages/circt-rs-examples/Cargo.toml
@@ -145,10 +165,10 @@ cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml --workspac
 bundle exec ruby packages/circt-rb/test/conformance.rb
 bundle exec ruby packages/circt-runtime/test/conformance.rb --all
 (cd packages/circt-visualizer && npm ci --ignore-scripts && npm test)
-(cd web && bun install --frozen-lockfile && bun run typecheck && bun run test:short)
-(cd web/desktop && bun install --frozen-lockfile && bun run typecheck && bun run test)
+(cd packages/circt-web && bun install --frozen-lockfile && bun run typecheck && bun run test:short)
+(cd packages/circt-desktop && bun install --frozen-lockfile && bun run typecheck && bun run test)
 bundle exec rake hygiene:check web:check
-(cd web && bun run verify:bundle)
+(cd packages/circt-web && bun run verify:bundle)
 git -C packages/circt-web diff --exit-code HEAD -- app/components/runner/config/generated_presets.{mjs,ts}
 RHDL_FAIL_ON_PENDING=1 bundle exec rake 'pspec[all]'
 ```
@@ -162,7 +182,8 @@ in Chromium.
 
 The longer suite includes original HDL comparisons, CPU benchmarks,
 disk boots and operating system shells. It can take several hours.
-Initialize the [reference sources](#reference-sources) before the full run.
+Initialize the [reference sources](#reference-sources) and install the
+[T1 diagnostic tools](#eight-core-opensparc-t1) before the full run.
 Install Node.js for the external emitter example and a Clang build that
 targets WebAssembly with `wasm-ld` for the Arcilator web test. Use a
 clean shell without `SPEC_OPTS` filters and check for zero pending examples.
@@ -202,45 +223,95 @@ each saved state, controller polling and subsequent LCD output. The
 [Chromium benchmark](../public/reference/performance.md#game-boy-presentation-timing) compares
 the shipped backends under the same browser workload.
 
-The AO486 and SPARC64 candidates load the checked-in Ruby source. Each
-test compiles fresh FIRRTL and checks the module origins. The independent
-reference builds the original staged Verilog in Verilator. Run the same
-checks from a workspace checkout. The full hardware tests compile large
-circuits and can take considerably longer than the normal suite. To run
-the cold comparisons in GitHub Actions, choose **Test Suite**, then **Run
-workflow**, and enable **Run the cold ao486 and SPARC64 reference comparisons**.
-Pull requests regenerate all editable imports and check both riscv-mini
-configurations even when this longer comparison is off.
+### Regenerate imported hardware
+
+The workspace verifier imports AO486, SPARC64 S1 and W1, and OpenSPARC T1
+in temporary directories. It compares the generated Ruby and reports with
+the checkout and lists [which widths remain reusable](../public/reference/import.md#how-much-of-a-design-stays-parameterized).
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install pyslang==10.0.0
-export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
 bundle exec ruby packages/circt-workspace/verify_imports.rb
 bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
-INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/import
-INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
-  spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
-INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/integration/{hdl_runtime,verilator_runner_boot_smoke}_spec.rb \
-  -e 'boots DOS and processes keyboard input' -e 'accepts keyboard input at the DOS 6.22 shell prompt'
 ```
 
-The verifier regenerates the CPU, two-core bridge and W1
-interconnect in temporary directories and checks all files and metadata.
-The `--fresh` command compiles the checked-in Ruby in a clean process.
-It compares the FIRRTL, MLIR, SystemVerilog and explorer hierarchy with
-the two web builds. It also regenerates the pin tables and C++ wrappers,
-then checks the hardware adapters, build scripts and compatibility code
-against each build record. It does not require Emscripten.
-On pushes and cold comparison runs, CI also builds the embedded Ruby
-terminal with Emscripten 4.0.12 and runs the packaged simulator in
-Chromium. It checks vector lengths and derived widths after parameter
-overrides in the terminal, boots DOS and runs the dual-core SPARC64 guest.
+The second command compiles the checked-in AO486 and S1 Ruby through
+FIRRTL in clean processes. It checks the CPU exports, explorer hierarchies,
+pin tables and C++ adapters against the packaged web assets. It also checks
+that both AO486 boards use the same CPU. This needs no Emscripten build.
 
-The cold workflow also checks the 190-file W1 inventory and runs
-240 individual Verilator comparisons. To repeat this part locally, run
-`INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit`.
-The per-module tests preserve the original boot sequence. The checked-in
+### Eight-core OpenSPARC T1
+
+Start with `bundle exec rake 'spec:short[sparc_t1]'` for import, build
+and trace checks. The Rake scope uses `sparc_t1` and the CLI uses `sparc-t1`.
+For the slow tests on x86-64 Linux, install the [Sun diagnostic tools](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md#linux-setup)
+in a fresh directory. CI selects the private Verilator 5.032 only for T1.
+Ubuntu 24.04's Verilator 5.020 takes much longer to simulate timed reset.
+
+```bash
+t1=$(mktemp -d)
+export CIRCT_T1_TOOLS="$t1/tools"
+examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+(
+  set -e
+  unset VERILATOR_ROOT VERILATOR_BIN
+  export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
+  verilator --version
+  bundle exec ruby exe/rhdl examples sparc-t1 export --out "$t1/export"
+  ruby examples/sparc_t1/tools/verify-wrappers "$t1/export/OpenSPARCT1.sv"
+  INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc_t1 --tag slow
+)
+```
+
+For all T1 specs, use `RHDL_FAIL_ON_PENDING=1 bundle exec rake 'spec:full[sparc_t1]'`
+in place of the last RSpec command. The whole-chip comparison is a separate
+command. Run it in the same shell after setup.
+
+```bash
+env -u VERILATOR_ROOT -u VERILATOR_BIN PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH" \
+  bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$t1/chip8" --jobs 2
+```
+
+The timed Sun RTL and the Ruby export run `red_pcr_pic:chip8_mini` on
+strand 0 and `tso_fs8cvs:chip8` on all 32 strands. Inspect
+`$t1/chip8/runs/<target>/comparison.json` for each result. The
+[T1 guide](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/README.md#run-the-sun-programs)
+explains how to replay the optional TLB and floating-point tests using
+`--build "$t1/chip8/build"`.
+
+### AO486 full board
+
+The [native board comparison](https://github.com/circtio/circt-workspace/blob/main/examples/ao486/README.md#native-console)
+builds MiSTer's `system.v` once with the exported Ruby CPU and once with
+the original Quartus CPU. Use GHDL with Verilog synthesis support and
+the system Verilator. Compare the guest milestones and final VGA text
+with the startup Backspace enabled, then with the full DOS timer wait.
+
+```bash
+board=packages/circt-web/tools/ao486/system
+python3 -B -m unittest discover -s "$board/test"
+python3 "$board/build.py" --workspace "$PWD" --native --test --jobs 2
+python3 "$board/build.py" --workspace "$PWD" --native --reference-cpu --jobs 2
+python3 "$board/test/compare_boot.py" --workspace "$PWD"
+python3 "$board/test/compare_boot.py" --workspace "$PWD" --no-startup-key
+```
+
+### Extended CPU checks
+
+These are the extra RSpec selections enabled by `native_imports`. The
+AO486 and SPARC64 candidates start from Ruby. Verilator runs the
+independently staged reference RTL.
+
+```bash
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/import
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/integration/{hdl_runtime,verilator_runner_boot_smoke}_spec.rb \
+  -e 'boots DOS and processes keyboard input' -e 'accepts keyboard input at the DOS 6.22 shell prompt'
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+  spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit
+```
+
+The last command checks the 190-file W1 inventory and runs 240 individual
+Verilator comparisons with the original boot sequence. The checked-in
 board uses the fast-boot patches for guest programs.
 
 The AO486 tests check exact bus outputs after reset, instruction fetches
@@ -251,18 +322,6 @@ warmup or on an inactive payload. Those bits must still match the two-state
 reference. Unexpected X values and all high-impedance outputs fail the test. The DOS checks cover boot and keyboard input
 at the guest prompt. The [FreeDOS check](https://github.com/circtio/circt-workspace/blob/main/prd/2026_03_09_ao486_cpu_top_dos_runner_prd.md#repeating-the-long-freedos-check)
 also exercises the boot menu and compares CPU and interrupt traces.
-
-The [riscv-mini example](https://github.com/circtio/circt-workspace/tree/main/examples/riscv_mini)
-needs Java 17, Coursier (`cs`) and Maven Central on first use.
-Regenerate both elaborated Chisel configurations and compare each with
-an independently compiled SystemVerilog CPU on all 41 upstream programs.
-Five candidates start from fresh FIRRTL. The sixth simulates the same
-Ruby hierarchy directly in a separate process with compiler tools off
-the search path. Use `--backend ruby` to run just that comparison.
-
-```sh
-bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
-```
 
 SPARC64 runs Game of Life, Mandelbrot, the prime sieve and a dual-core
 program on the Rust compiler, Arcilator and Verilator. Each acknowledged
@@ -279,6 +338,20 @@ sum of squares on two physical cores. Each core records its hardware
 strand ID and its partial sum. Both must read the other core's result
 and independently compute 1,027. The tests also park one core deliberately
 and corrupt one input to check that neither case can report success.
+
+### RISC-V and other system checks
+
+Every CI run checks the [riscv-mini example](../public/showcase/riscv-mini.md)
+with Java 17 and Coursier (`cs`). First use needs Maven Central.
+Regenerate both elaborated Chisel configurations and compare each with
+an independently compiled SystemVerilog CPU on all 41 upstream programs.
+Five candidates start from fresh FIRRTL. The sixth simulates the same
+Ruby hierarchy directly in a separate process with compiler tools off
+the search path. Use `--backend ruby` to run just that comparison.
+
+```sh
+bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
+```
 
 The xv6 suite runs JIT, dynamic and ahead-of-time compilation for both
 scalar and pipelined RISC-V, plus scalar Verilator and Arcilator. Each AOT
@@ -335,4 +408,4 @@ bundle exec rake 'bench:web[riscv]'
 bundle exec rake 'bench:web[gameboy]'
 ```
 
-See [performance measurements](../public/reference/performance.md) for the timing boundaries and [reference imports](../public/reference/cli.md#reference-imports) for the AO486, SPARC64 and Game Boy commands.
+See [performance measurements](../public/reference/performance.md) for the timing boundaries and [reference imports](../public/reference/cli.md#reference-imports) for the board commands.

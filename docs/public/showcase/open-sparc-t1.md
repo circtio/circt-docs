@@ -60,7 +60,7 @@ bundle exec circt examples sparc-t1 export --out build/t1-export
 
 The generated top exposes eight writeback-valid bits, eight thread identifiers, 48-bit virtual PCs and 40-bit physical PCs. The monitor samples after the delayed local clock edge. It identifies a strand by multiplying the core number by four and adding the local thread number.
 
-To replay Sun's diagnostics, install Verilator and the [diagnostic toolchain](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md). Use a fresh output directory for each build.
+To replay Sun's diagnostics, install the [diagnostic toolchain](https://github.com/circtio/circt-workspace/blob/main/examples/sparc_t1/docs/diagnostics.md#linux-setup) and select the included Verilator 5.032. Use a fresh output directory for each build.
 
 ```sh
 bundle exec circt examples sparc-t1 compare --out build/t1-check --jobs 2
@@ -82,7 +82,7 @@ bundle exec circt examples sparc-t1 replay --build build/t1-check/build --out bu
 
 To test translation lookaside buffers, keep the binaries and run
 `bundle exec circt examples sparc-t1 replay --build build/t1-check/build --out build/t1-tlb --diagnostic red_tlb:chip8_mini`.
-This longer test writes and reads all 64 entries of the instruction and data TLBs on strand 0. Sun's program checks that writing an invalid translation sets the used bit.
+This longer test writes and reads all 64 entries of the instruction and data TLBs on strand 0. Sun's program checks that writing an invalid translation sets the used bit. Both builds reached the hypervisor good trap after 250,974 cycles. All 1,572 writeback events and 1,705 DRAM read requests matched.
 
 The two models finished the counter test in 12,652 cycles with 51 matching writeback events. The false-sharing program finished in 27,168 cycles. All 32 strands passed, with 21,053 matching writeback events and 129 verified bytes in L2. These measurements used Verilator 5.032.
 

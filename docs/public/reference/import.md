@@ -154,9 +154,26 @@ The [workspace verifier](https://github.com/circtio/circt-workspace/blob/main/pa
 | [SPARC64 W1](../showcase/sparc64.md) | 264 | 14 | 215 | 493 | 17 of 28 |
 | [OpenSPARC T1](../showcase/open-sparc-t1.md) | 474 | 83 | 812 | 1,369 | 26 of 86 |
 
-All three groups have editable Ruby logic. For example, the ao486 multiplier accepts independent operand and product widths. Its FIFO and RAM models keep the parameters used by the CPU. On T1, the 26 reusable definitions account for 55,787 instances. Child connections that the importer cannot resize safely account for 68 of its 83 fixed classes. The verifier groups the remaining cases by the first limiting construct. Use the reported `fixed_reason` to find the corresponding line in the staged RTL.
+All three groups have editable Ruby logic. The report marks classes without parameters as `fixed` too. The table counts them separately when `parameters` is empty.
 
-[Berkeley riscv-mini](../showcase/riscv-mini.md) starts with Chisel FIRRTL. The area and simple configurations each produce eight fixed classes. Each configuration runs 41 upstream programs against the corresponding Chisel RTL.
+The ao486 multiplier accepts independent operand and product widths. Its FIFO and RAM models keep the parameters used by the CPU. On T1, the 26 reusable definitions account for 55,787 instances. Child connections that the importer cannot resize safely account for 68 of its 83 classes with fixed parameters. The verifier groups the remaining cases by the first limiting construct. To see which classes have fixed parameters and why, read the checked-in report from the workspace root. This command only needs Ruby.
+
+```sh
+ruby --disable-gems -rjson - examples/ao486/raised/import_report.json <<'RUBY'
+report = JSON.parse(File.read(ARGV.fetch(0)))
+report.fetch('source_import', report).fetch('modules').each do |name, info|
+  reason = info['fixed_reason']
+  next unless reason
+  puts [name, reason.fetch('code'), reason.fetch('source'), reason.fetch('line')].join(' ')
+end
+RUBY
+```
+
+For ao486, two FIFO classes point to a child connection on line 82 of `common/simple_fifo_mlab.v`. Six RAM classes point to subroutines in `models/altdpram.v` and `models/altsyncram.v`. Each `fixed_reason` gives the first limitation the importer encountered in the staged RTL.
+
+[Berkeley riscv-mini](../showcase/riscv-mini.md) starts with Chisel FIRRTL. The area and simple configurations each produce eight fixed classes. Each configuration runs 41 upstream programs against the corresponding Chisel RTL. To change a Scala generator option, elaborate Chisel again and reimport the new FIRRTL.
+
+The [Game Boy MiSTer importer](./game-boy.md) stages mixed Verilog and VHDL and raises an elaborated Core MLIR design. Its generated Ruby represents the selected configuration. That route does not recover the original HDL parameter interfaces, so the table excludes it.
 
 ## Inspect a translation unit
 

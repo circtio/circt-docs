@@ -109,8 +109,9 @@ Design hardware in Ruby, simulate a circuit and export Verilog. [Get started](./
 <li><a href="./showcase/apple-ii-system.md">Apple II</a></li>
 <li><a href="./showcase/game-boy-implementation.md">Game Boy</a></li>
 <li><a href="./showcase/risc-v-rv32i.md">RISC-V</a></li>
-<li><a href="./showcase/ao486.md">AO486 import</a></li>
+<li><a href="./showcase/ao486.md">AO486 DOS boot and CPU import</a></li>
 <li><a href="./showcase/sparc64.md">SPARC64 import</a></li>
+<li><a href="./showcase/open-sparc-t1.md">Eight-core OpenSPARC T1</a></li>
 <li><a href="./showcase/riscv-mini.md">Chisel riscv-mini import</a></li>
 </ul>
 </div>
