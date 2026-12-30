@@ -132,7 +132,8 @@ to build the inspection and conversion hosts. Only the import stages that
 need conversion passes load the larger set of libraries. The hosts are
 cached in `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`. Changes to
 their sources, compiler command or pinned CIRCT release cause a rebuild
-on use.
+on use. Run `bundle exec rake build:circt_host` in the workspace to compile
+both programs before the first timed spec. CI runs this step explicitly.
 
 Pure Ruby simulation and reopening a compatible saved model require no
 CIRCT installation. Build the native simulator
