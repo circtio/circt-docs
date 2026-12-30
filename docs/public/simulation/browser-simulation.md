@@ -9,7 +9,9 @@ The [browser simulator](https://circt.io/simulator/) opens on the Apple II in th
 
 ## Watch a system run
 
-Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. The sector count advances as the 486 reads the disk. The first boot can take a few minutes. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
+Choose **Demos** to start a board with a program already loaded. In the [486 demo](https://circt.io/simulator/?runner=ao486&demo=dos), the BIOS and MS-DOS 6.22 floppy load automatically. Leave the speed at **Max**. Boot can take a few minutes. Look for DDR requests and VGA frames while the screen is blank. The sector count advances when the BIOS reads the floppy. The [board](../showcase/ao486.md#boot-the-board) sends a single Backspace to skip the DOS startup wait. At `A:\>`, click the display, type `VER` and press Enter. You can also type a command beneath the display and choose **Send line**.
+
+Choose **AO486 · Full system** to watch each controller work. In **System**, numbers count events since reset and bars show the last six seconds of running time. Select a block to see what drives its counter. Try **Floppy** and **DMA** during boot, then **PS/2** while typing. Choose **Explore** to see the block in the schematic. **AO486 · CPU only** runs the same DOS image with simulated PC devices and a shorter boot sequence.
 
 Select a block on the system map to see what it does. **Explore** opens its schematic or highlights its hardware interface. The running display stays visible in an inset. Choose **← System** to return. **Activity** samples changes between batches, so it can miss short pulses. **Share** copies a link that starts a fresh run with the same view and speed. Typed input and memory contents stay in the current tab.
 
@@ -30,7 +32,8 @@ With the tab bar focused, use the left and right arrow keys to switch views. **H
 | [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Compiler | Interpreter |
 | [Apple II](https://circt.io/simulator/?runner=apple2) | Compiler | Interpreter, Arcilator, Verilator |
 | [Game Boy](https://circt.io/simulator/?runner=gameboy) | Verilator | Interpreter, Compiler, Arcilator |
-| [AO486 with MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos) | Verilator | — |
+| [AO486 full system with MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos) | Verilator | — |
+| [AO486 CPU only with MS-DOS](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu) | Verilator | — |
 | [SPARC64 dual core](https://circt.io/simulator/?runner=sparc64&demo=squares) | Verilator | — |
 | [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Interpreter | — |
 | [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Compiler | Interpreter, Arcilator, Verilator |

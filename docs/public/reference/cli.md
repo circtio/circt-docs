@@ -157,9 +157,13 @@ Guest files resolve under `examples/riscv/software/bin/`. Use a [RISC-V runner](
 
 ### AO486
 
-`examples ao486` starts the CPU runner. `--bios` loads the example firmware. `--dos` selects the default boot disk. Explicit `--dos-disk1 FILE` and `--dos-disk2 FILE` override the default disk selection and populate floppy slots 0 and 1. `--hdd [FILE]` mounts a hard disk image, defaulting to `fs.img`. The host supplies disk, timer interrupts and I/O ports. Keyboard input reaches the BIOS service and controller port `60h` through a shared queue. Consuming a key through either interface removes it.
+In the workspace, `examples ao486 system` builds and runs the [full HDL board](../showcase/ao486.md#boot-the-board) with native Verilator. It boots the supplied MS-DOS 6.22 floppy from reset. Use `--cycles N` to limit system clocks or `--benchmark` to report boot milestones and check two commands. Use `--software DIR` to select a local tree with the same ROM and disk layout. Add `--pgo` to train an optimized build with the selected firmware. This requires Clang, its profiling runtime and the matching `llvm-profdata`.
 
-Specify `--headless --cycles N` for a bounded test. With no cycle or speed limit the launcher can wait for the DOS prompt to stabilize between chunks. Use `--debug` to inspect guest state. See [AO486 parity](../showcase/ao486.md#interpret-a-parity-result) for the verification boundary.
+`examples ao486 --dos` boots the CPU runner with the bundled firmware and MS-DOS 6.22 disk. Use `--bios` alone to load the firmware without DOS. Explicit `--dos-disk1 FILE` and `--dos-disk2 FILE` override the default disk selection and populate floppy slots 0 and 1. `--hdd [FILE]` mounts a hard disk image, defaulting to `fs.img`. The host supplies disk, timer interrupts and I/O ports. Keyboard input reaches the BIOS service and controller port `60h` through a shared queue. Consuming a key through either interface removes it.
+
+The full board and all three CPU backends send a single Backspace during the bundled DOS startup wait. `--no-startup-key` preserves the wait. A key that you type before the shortcut cancels it for that boot.
+
+For the CPU runner, specify `--headless --cycles N` for a bounded test. With `-m verilog` or `-m circt`, the CPU and its PC devices run together in native batches. With no cycle or speed limit the launcher can wait for the DOS prompt to stabilize between chunks. Use `--debug` to inspect guest state. See [AO486 parity](../showcase/ao486.md#interpret-a-parity-result) for the verification boundary.
 
 ## Reference imports
 

@@ -23,6 +23,6 @@ Each chapter opens at a named checkpoint. Change an input to replay the program,
 
 ## Imported reference designs
 
-[AO486](./ao486.md) exercises x86 CPU import and bounded comparison against reference RTL. [SPARC64](./sparc64.md) stages a W1 system and runs two physical cores against shared RAM. Both use third-party HDL as input. The [HDL import guide](../synthesis/legacy-ip-integration.md) covers module verification and Ruby generation. Compare imported behavior with the reference on a specified workload.
+[AO486](./ao486.md) boots DOS on the HDL board and covers x86 CPU import and bounded comparison against reference RTL. [SPARC64](./sparc64.md) stages a W1 system and runs two physical cores against shared RAM. Both use third-party HDL as input. The [HDL import guide](../synthesis/legacy-ip-integration.md) covers module verification and Ruby generation. Compare imported behavior with the reference on a specified workload.
 
 **Reference** · [Processors and systems](../reference/index.md#processors-and-systems)
