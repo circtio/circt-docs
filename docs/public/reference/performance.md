@@ -22,7 +22,7 @@ A ten-cycle regression and a guest operating system boot spend time in different
 
 [Install the compiler and native runtimes](../installation/dev-environment.md). A workspace can build one extension and verify that it loads, for example `bundle exec rake 'native:build[ir_compiler]' 'native:check[ir_compiler]'`. The target names are `ir_interpreter`, `ir_jit`, `ir_compiler`, `netlist_interpreter`, `netlist_jit`, `netlist_compiler` and `isa_simulator`. The last target runs the MOS 6502 instruction model. Omitting the target builds or checks all extensions.
 
-Use `verilator --version` to confirm a local installation. The package is `verilator` in Debian, Ubuntu and Homebrew. Arcilator comparisons need `firtool`, `arcilator` and `llc` on the executable path. Use the matched versions from `bundle exec rake deps:circt`. Record the versions, CPU, available SIMD instructions and host load before comparing revisions.
+Run `bundle exec rake deps:verilator` from the workspace and [select the pinned release](../installation/dev-environment.md#install-verilator-5048). Confirm that `verilator --version` reports **5.048**. Arcilator comparisons need `firtool`, `arcilator` and `llc` on the executable path. Use the matched versions from `bundle exec rake deps:circt`. Record the versions, CPU, available SIMD instructions and host load before comparing revisions.
 
 ### Choose a backend by total time
 
