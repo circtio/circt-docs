@@ -159,7 +159,7 @@ Guest files resolve under `examples/riscv/software/bin/`. Use a [RISC-V runner](
 
 In the workspace, `examples ao486 system` builds and runs the [full HDL board](../showcase/ao486.md#boot-the-board) with native Verilator. It boots the supplied MS-DOS 6.22 floppy from reset. Use `--cycles N` to limit system clocks or `--benchmark` to report boot milestones and check two commands. Use `--software DIR` to select a local tree with the same ROM and disk layout.
 
-`examples ao486` starts the CPU runner. `--bios` loads the example firmware. `--dos` selects the default boot disk. Explicit `--dos-disk1 FILE` and `--dos-disk2 FILE` override the default disk selection and populate floppy slots 0 and 1. `--hdd [FILE]` mounts a hard disk image, defaulting to `fs.img`. The host supplies disk, timer interrupts and I/O ports. Keyboard input reaches the BIOS service and controller port `60h` through a shared queue. Consuming a key through either interface removes it.
+`examples ao486 --dos` boots the CPU runner with the bundled firmware and MS-DOS 6.22 disk. Use `--bios` alone to load the firmware without DOS. Explicit `--dos-disk1 FILE` and `--dos-disk2 FILE` override the default disk selection and populate floppy slots 0 and 1. `--hdd [FILE]` mounts a hard disk image, defaulting to `fs.img`. The host supplies disk, timer interrupts and I/O ports. Keyboard input reaches the BIOS service and controller port `60h` through a shared queue. Consuming a key through either interface removes it.
 
 The full board and all three CPU backends send a single Backspace during the bundled DOS startup wait. `--no-startup-key` preserves the wait. A key that you type before the shortcut cancels it for that boot.
 
