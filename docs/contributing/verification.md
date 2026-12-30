@@ -220,10 +220,17 @@ bundle exec ruby packages/circt-workspace/verify_imports.rb
 INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/import
 INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
   spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/ao486/integration/{hdl_runtime,verilator_runner_boot_smoke}_spec.rb \
+  -e 'boots DOS and processes keyboard input' -e 'accepts keyboard input at the DOS 6.22 shell prompt'
 ```
 
 The verifier regenerates the CPU, two-core bridge and W1
 interconnect in temporary directories and checks all files and metadata.
+For the full W1 inventory and individual Verilator comparisons, run
+`INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit`.
+The per-module tests preserve the original boot sequence. The checked-in
+board uses the fast-boot patches for guest programs.
+
 The AO486 tests check exact bus outputs after reset, instruction fetches
 and writes. Icarus compares the RAM models and signed products at widths
 other than the defaults. The DOS checks cover boot and keyboard input

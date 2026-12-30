@@ -38,7 +38,7 @@ Start with [a scan-disabled register](https://github.com/circtio/circt-workspace
 
 ## Regenerate the two profiles
 
-Install the [pinned compiler and host](../installation/dev-environment.md) and the system `patch` command. Python and Slang are only required for the Verilog reader. Both profiles use the same pinned RTL and fast-boot settings. The [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) detail the FPGA memory models, disabled scan pins, audited invalid results and write-forwarding patch.
+Install the [pinned compiler and host](../installation/dev-environment.md) and GNU `patch` and `diff`. Python and Slang are only required for the Verilog reader. Both profiles use the same pinned RTL and fast-boot settings. The [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) detail the FPGA memory models, disabled scan pins, audited invalid results and write-forwarding patch.
 
 ```sh
 git submodule update --init examples/sparc64/reference
