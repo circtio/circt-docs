@@ -234,6 +234,9 @@ The [riscv-mini example](https://github.com/circtio/circt-workspace/tree/main/ex
 needs Java 17, Coursier (`cs`) and Maven Central on first use.
 Regenerate both elaborated Chisel configurations and compare each with
 an independently compiled SystemVerilog CPU on all 41 upstream programs.
+Five candidates start from fresh FIRRTL. The sixth simulates the same
+Ruby hierarchy directly in a separate process with compiler tools off
+the search path. Use `--backend ruby` to run just that comparison.
 
 ```sh
 bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
@@ -246,7 +249,8 @@ data and selected byte lanes. The loaders start each program with a clean
 program and stack region while a plain reset preserves memory.
 The W1 integration test inserts the raised arbiter and interconnect
 between the two cores and the RAM and PROM models. It compares the
-resulting transfers against the same independent staged CPU.
+resulting transfers against the same independent staged CPU in all
+seven scenarios, including corrupted input and each stalled core.
 
 The [SPARC64 dual-core guest](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) runs a
 sum of squares on two physical cores. Each core records its hardware
