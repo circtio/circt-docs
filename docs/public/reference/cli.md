@@ -187,9 +187,10 @@ For the CPU runner, specify `--headless --cycles N` for a bounded test. With `-m
 ## Reference imports
 
 The [T2, A2O and BOOM examples](./processor-examples.md) share the commands
-`demo`, `source`, `import`, `verify`, `check`, `export`, `run` and `compare`.
+`demo`, `source`, `import`, `verify`, `check`, `export`, `run`, `compare` and `replay`.
 Use `--system` on `import`, `verify`, `export` or `compare` to select the complete
-processor. Each board has its own reference and tests.
+processor. Reuse a trusted comparison with `replay --build DIR --out NEW_DIR`.
+Add `--sweep` to run the extended input set on both existing binaries.
 
 `examples BOARD import` is a board-specific wrapper for source discovery, translation and generation. Initialize the matching reference submodule first. For instance, a Game Boy import uses the following paths.
 

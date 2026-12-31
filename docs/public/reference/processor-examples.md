@@ -134,6 +134,7 @@ bundle exec circt examples boom compare --system --input "$work/tile" --out "$wo
 | `export` | Elaborates the Ruby and writes FIRRTL, HW MLIR and SystemVerilog. |
 | `run` | Builds and runs the upstream processor on its test board. |
 | `compare` | Checks the guest results and compares every recorded event at the same cycle in both builds. |
+| `replay` | Repeats the comparison using trusted executables from `--build DIR`. |
 
 The `raised/` directory holds the small exercise and `system/` holds the
 complete configuration. `demo`, `check`, `export` and `compare` accept
@@ -141,7 +142,31 @@ complete configuration. `demo`, `check`, `export` and `compare` accept
 entirely from the Ruby export. Both runs use the same external harness.
 The logs are under `reference/` and `ruby/`. A successful run writes
 `summary.json` with the reference revision, tool version, input values,
-event counts and trace hashes.
+event counts, trace hashes and the hashes of both binaries.
+
+## Try more program inputs
+
+After a successful comparison, keep the build and write new logs to
+another directory. Only replay executables from a trusted source.
+The hashes detect accidental changes but cannot authenticate a build.
+
+```sh
+bundle exec circt examples boom replay --build "$work/system-run" --out "$work/repeated"
+bundle exec circt examples boom replay --build "$work/system-run" --out "$work/extended" --sweep
+```
+
+Replay checks the processor, source revision, harness and both binary
+hashes. The default inputs must also reproduce the saved event counts,
+cycle numbers and trace hashes. The extended runs include those defaults.
+
+| Board | Inputs with `--sweep` | Runs |
+| --- | --- | ---: |
+| T2 | Seven loop lengths with 18 strand masks, including each strand alone | 126 |
+| A2O | All loop lengths from 1 through 63 | 63 |
+| BOOM | 18 loop lengths at eight memory latencies from 1 to 32 cycles | 144 |
+
+The `--build` directory determines which binaries run. To test hardware
+edits, start a new `compare` build first.
 
 These are bounded two-state functional tests. The board READMEs document
 the memory, clock, scan and source adaptations for each configuration.
