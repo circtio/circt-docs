@@ -234,12 +234,19 @@ the checkout and lists [which widths remain reusable](../public/reference/import
 ```sh
 bundle exec ruby packages/circt-workspace/verify_imports.rb
 bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
+bundle exec ruby packages/circt-web/tools/processors/verify.rb "$PWD" --fresh
 ```
 
 The second command compiles the checked-in AO486 and S1 Ruby through
 FIRRTL in clean processes. It checks the CPU exports, explorer hierarchies,
 pin tables and C++ adapters against the packaged web assets. It also checks
 that both AO486 boards use the same CPU. This needs no Emscripten build.
+
+The third command checks the editable sources and board drivers for
+OpenSPARC T1, OpenSPARC T2, A2O, BOOM and NVDLA. With `--fresh` it also
+exports each Ruby system and compares the FIRRTL and SystemVerilog to
+the inputs recorded in its web package. Pass one or more runner IDs
+after `"$PWD"` to check a subset.
 
 ### Eight-core OpenSPARC T1
 

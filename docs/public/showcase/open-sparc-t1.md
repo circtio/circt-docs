@@ -10,6 +10,23 @@ OpenSPARC T1 is a server processor that Sun published as open-source Verilog. Th
 
 The guide starts with one of the chip's smallest parts, which you can change and test in seconds, and works up to comparing the whole chip with the original. For a smaller system with two cores, see [SPARC64](./sparc64.md).
 
+## Watch all 32 strands
+
+[Run the chip8 barrier](https://circt.io/simulator/?runner=sparc_t1&demo=barrier&speed=max).
+The worker starts from cold reset. The display counts pad events before
+the first monitored clock. A full run can take several minutes.
+
+For a quick look, [open T1 paused](https://circt.io/simulator/?runner=sparc_t1)
+and choose **Recorded run**. Move the slider to follow a separate native
+recording of Sun’s false-sharing diagnostic. Choose **Live chip** to return
+to the worker at the same clock you left it.
+
+Each column of the grid represents a core. All four strands on every core
+must arrive before any can leave. Each strand then stores its own word
+four times. After all 32 good traps the live worker advances another
+128 clocks, then checks the barrier byte and 32 four-byte words in the
+L2 arrays. The run finishes at monitored clock 27,168.
+
 <a id="select-a-data-input"></a>
 
 ## Change a small part

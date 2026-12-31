@@ -70,12 +70,32 @@ Add `?runner=` and an ID to the address to open a system directly. Without it, o
 | [`riscv_pipeline`](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | The pipelined RISC-V processor. Type a line at `Echo >` and it comes back. | Interpreter |
 | [`riscv`](https://circt.io/simulator/?runner=riscv) | RISC-V with the operating system xv6 | Compiler, Interpreter, Arcilator, Verilator |
 | [`riscv_linux`](https://circt.io/simulator/?runner=riscv_linux) | RISC-V with Linux | Compiler, Interpreter, Arcilator, Verilator |
+| [`sparc_t1`](https://circt.io/simulator/?runner=sparc_t1&demo=barrier) | [Eight cores and a 32-strand barrier](../showcase/open-sparc-t1.md#watch-all-32-strands) | Verilator |
+| [`sparc_t2`](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | One OpenSPARC T2 core draws and inverts rows on up to eight strands | Verilator |
+| [`a2o`](https://circt.io/simulator/?runner=a2o&demo=chains) | IBM A2O runs one or four multiply chains | Verilator |
+| [`boom`](https://circt.io/simulator/?runner=boom&demo=pixels) | SonicBOOM counts set bits and reports branch recoveries | Verilator |
+| [`nvdla`](https://circt.io/simulator/?runner=nvdla&demo=filters) | [NVIDIA NVDLA](../showcase/nvdla.md) filters an 8 × 8 image and checks all eight channels | Verilator |
 
 If you change the system, the engine you chose stays selected if the new system supports it. Check it before you compare speeds.
 
 If a system doesn't start, open **System** and then **Runner signals and event log**. A file may be missing.
 
 These IDs aren't the same as the [`preset`](../tools/embedding.md#settings) of an embedded circuit.
+
+### Run a fixed experiment
+
+The [processor experiments](./processor-examples.md#compare-programs-in-the-browser),
+T1 and NVDLA include their workload in the model. A link with just the
+runner ID opens the board paused. Adding its demo starts the run. Choose
+another variant in **System** to reset the model and run the new input.
+For example, [BOOM with alternating pixels](https://circt.io/simulator/?runner=boom&demo=pixels&variant=alternating)
+starts the same loop with a regular pattern.
+
+**Verified** means the board observed the expected results. Memory is
+read-only for these experiments. **Assembly** or **Layer code** opens
+the program. Use **Model source** for the complete, rebuildable source.
+The T1 **Recorded run** slider shows a separate native run and leaves
+the live simulation paused.
 
 <a id="clock-and-run-control"></a>
 

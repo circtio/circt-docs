@@ -5,7 +5,7 @@ tags:
   - examples
 ---
 
-These are complete processors and computers built with the toolkit. Each guide picks one or two interesting behaviors, shows them in a simulator you can control, and then tests them in a short Ruby program.
+Explore complete processors, computers and accelerators in the simulator. Each guide picks a behavior to watch and shows how to check it in Ruby.
 
 If you are new to processors, start with [CPU8](./8bit-cpu.md), the smallest one. To see how a processor finds its next instruction, read [Boxes Full of Instructions](https://circt.io/books/digital-logic/boxes-full-of-instructions/).
 
@@ -34,6 +34,8 @@ These designs were written in Verilog or Chisel, imported, and turned into Ruby 
 - [AO486](./ao486.md) is a 486 computer that boots MS-DOS.
 - [SPARC64](./sparc64.md) has two processor cores that share memory.
 - [OpenSPARC T1](./open-sparc-t1.md) is Sun's complete chip, with eight cores and 32 hardware threads.
+- [OpenSPARC T2, IBM A2O and SonicBOOM](../reference/processor-examples.md) follow an instruction from thread selection or register renaming through a guest program's final stores.
+- [NVIDIA NVDLA](./nvdla.md) applies a 3 × 3 filter to an image. Pick one pixel and check the signed arithmetic behind it.
 - [riscv-mini](./riscv-mini.md) is a small RISC-V core that was written in Chisel.
 
 To import a design of your own, see [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md).

@@ -70,6 +70,26 @@ The [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cl
 
 For the optional browser Ruby runtime, run `bundle exec rake web:mruby` with Emscripten activated before bundling. This builds mruby 3.4.0, mirb and the terminal worker. It embeds the gem sources from `packages/circt-rb/gems/*/lib` at installed require paths. Rebuild after changing those libraries. The [terminal regression](https://github.com/circtio/circt-web/blob/main/test/integration/terminal_mirb.test.ts) checks a Ruby register through reset and clock edges.
 
+## Rebuild a fixed hardware experiment
+
+The T1, T2, A2O, BOOM and NVDLA examples have their own Verilator builds.
+Their source archives include the exact SystemVerilog, driver and workload
+for each WebAssembly module. Follow the
+[processor build guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
+after changing the hardware, a board or a guest. Run these checks in the workspace.
+
+```sh
+bundle exec ruby web/tools/processors/verify.rb --fresh "$PWD" sparc_t1 sparc_t2 a2o boom nvdla
+python3 -B -m unittest discover -s web/tools/processors/test
+(cd web && bun run typecheck && bun run test:short && bun run build:prod)
+(cd web && RHDL_REQUIRE_CHROMIUM=1 RHDL_TEST_DIST_ONLY=1 bun test test/integration/processors.test.ts)
+```
+
+Set `CIRCT_WEB_CHIP8_FULL=1` for the long live T1 diagnostic. The normal
+smoke test exercises the cold reset, pause, restart and the independent
+recording. The full test waits for 32 good traps and checks 129 L2 bytes.
+Run `web:check` and `bun run verify:bundle` as above for the complete distribution.
+
 ## Adding a runner or backend
 
 1. Add the configuration to `RUNNER_CONFIG_PATHS` in the [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/web_generate_task.rb). The current sources are `examples/{8bit,mos6502,apple2,gameboy,riscv}/config.json` and `examples/riscv/config_linux.json`. The Linux and xv6 presets share a hardware model and have different startup assets.
