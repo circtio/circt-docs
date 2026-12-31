@@ -36,6 +36,7 @@ The [Game Boy](./web-simulator-game-boy.md) has its own [worker for playback](ht
 | Model of a system, its description, source code and schematic | `assets/fixtures/<runner>/ir/`, for example `apple2.rhdp` and `apple2.json` |
 | Compiled engines (WebAssembly) | `assets/pkg/` |
 | Programs for RISC-V | `assets/fixtures/riscv/software/bin/` |
+| T1, T2, A2O, BOOM and NVDLA signals, workload, hierarchy, notices and source | `assets/processors/<runner>/` |
 
 > [!WARNING]
 > Always update these files together, along with the worker scripts. An engine compiled for another system can load without an error and then run the wrong circuit.
@@ -45,6 +46,32 @@ Before it starts, the simulator [checks the model](https://github.com/circtio/ci
 The interactive Ruby interpreter needs special [server headers](../tools/desktop.md#fix-a-version-mismatch). The simulation works without them.
 
 Saved Apple II memory is a [JSON file](https://github.com/circtio/circt-web/blob/main/app/components/apple2/lib/snapshot.ts) of the kind `rhdl.apple2.ram_snapshot` or `rhdl.memory.snapshot`, version 1. It contains `dataB64`, `offset`, `length`, `label`, timestamps and, if known, `startPc`.
+
+## Fixed processor and accelerator models
+
+Each of the [fixed experiments](./web-simulator.md#run-a-fixed-experiment)
+loads one Verilator WebAssembly module on selection. The worker advances
+it by a bounded number of clocks and stops on completion, error or a
+board-specific timeout. The hardware and its board memory are recreated
+when you reset or choose another input.
+
+The System tab uses the board signals. The NVDLA display reads a copy of
+AXI memory from the same worker frame. T1 exposes progress during reset
+as pad events and counts monitored clocks once the chip starts. Its
+recorded timeline is a separate table of native trace events.
+
+The structure view shows two instance levels from the exported FIRRTL.
+The complete hierarchy is in the source download. The signal directory
+identifies which values the board exposes at runtime.
+
+Run the following from the workspace to compare the checked-in designs,
+board inputs and fresh RTL exports. See the
+[rebuild guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
+for the source archives and compiler versions.
+
+```sh
+bundle exec ruby web/tools/processors/verify.rb --fresh "$PWD" sparc_t1 sparc_t2 a2o boom nvdla
+```
 
 ## Check the AO486 and SPARC64 models
 

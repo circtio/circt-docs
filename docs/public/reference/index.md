@@ -44,6 +44,9 @@ Look up details here: a method, a pin, a command option or the exact timing of a
 
 ## Processors and systems
 
+The [T2, A2O and BOOM examples](./processor-examples.md) cover thread selection, out-of-order completion, branch recovery and cycle-by-cycle comparisons with the original hardware.
+The [NVIDIA NVDLA guide](../showcase/nvdla.md) follows a convolution from input pixels through INT8 conversion and AXI writes.
+
 | System | Reference | Introduction | Book |
 | --- | --- | --- | --- |
 | CPU8 | [CPU8 reference](./cpu8.md) | [Guide](../showcase/8bit-cpu.md) | [Volume 2](https://circt.io/books/cpu8/) |

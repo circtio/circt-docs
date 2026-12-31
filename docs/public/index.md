@@ -133,6 +133,8 @@ After that, look at a [complete eight-bit processor](./showcase/8bit-cpu.md), or
 <li><a href="./showcase/ao486.md">AO486: boot DOS on a 486</a></li>
 <li><a href="./showcase/sparc64.md">SPARC64: two cores sharing memory</a></li>
 <li><a href="./showcase/open-sparc-t1.md">OpenSPARC T1: an eight-core processor</a></li>
+<li><a href="./reference/processor-examples.md">OpenSPARC T2, IBM A2O and SonicBOOM</a></li>
+<li><a href="./showcase/nvdla.md">Find edges with NVIDIA NVDLA</a></li>
 <li><a href="./showcase/riscv-mini.md">riscv-mini: import a Chisel processor</a></li>
 </ul>
 </div>
