@@ -11,6 +11,6 @@ A Ruby component defines a circuit's ports, logic and state. A **testbench** is 
 - [Convert between Ruby and Verilog](./circt-vs-traditional-hdl.md) exports a multiplexer to Verilog, imports it again and checks that nothing changed.
 - [Migrate from RHDL](./migration.md) maps older API names to the current ones.
 
-To try the examples, follow [Getting started](../installation/getting-started.md). If you would rather start in a browser, open the experiments on [Boolean logic, adders and counters](https://circt.io/blog/series/foundations/).
+To try the examples, follow [Getting started](../installation/getting-started.md). If you would rather start in a browser, [try a circuit](https://circt.io/#examples) on the homepage. If hardware is new to you, the book [Building Digital Logic](https://circt.io/books/digital-logic/) begins with a single gate.
 
 **Reference** · [Technical reference](../reference/index.md) · [Glossary](../reference/glossary.md)

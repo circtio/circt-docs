@@ -75,6 +75,6 @@ This counter has four bits, so it goes from `1111` back to `0000` on the sixteen
 
 <div data-lab="counter"><a hidden href="https://circt.io/embed/v1/index.html?demo=counter&view=inspect">Open this circuit on circt.io</a></div>
 
-Next, add an enable input in [Build your first circuit](../installation/first-circuit.md), or see how a processor uses a counter to [step through a program](https://circt.io/blog/counter/).
+Next, add an enable input in [Build your first circuit](../installation/first-circuit.md), or see how a processor uses a counter to [step through a program](https://circt.io/books/digital-logic/boxes-full-of-instructions/#keeping-your-place).
 
 **Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

@@ -8,7 +8,7 @@ tags:
 
 CPU8 is a small eight-bit processor that comes with the examples. It has one main register, the **accumulator** (ACC), and one connection to memory for both instructions and data. Because everything shares that connection, an instruction takes several clock cycles.
 
-This page lists its pins, instructions and timing. To see it run first, read [CPU8: an 8-bit processor](../showcase/8bit-cpu.md). The [series on CPU8](https://circt.io/blog/series/cpu8/) has an interactive diagram of its parts.
+This page lists its pins, instructions and timing. To see it run first, read [CPU8: an 8-bit processor](../showcase/8bit-cpu.md). The [CPU8 book](https://circt.io/books/cpu8/) builds a processor like it, one part at a time.
 
 <a id="processor-interface"></a>
 
@@ -230,6 +230,6 @@ All 64 KiB of memory are the same to the processor. The [browser version](https:
 | `$00FE–$00FF` | Keyboard in the browser. The stack uses the same two bytes, so a program can't use both. |
 | `$0800–$0F7F` | Text screen in the browser, with 24 rows of 80 characters |
 
-To show a character, store its ASCII code (32 to 126) at `$0800 + 80 × row + column`, where both count from 0. From row 4 on, `80 × row` no longer fits in a byte, so calculate the address in two parts. The [display article](https://circt.io/blog/cpu8-display/#machine) shows how, and there is a [short example](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/asm/print_x_row10_col10.asm).
+To show a character, store its ASCII code (32 to 126) at `$0800 + 80 × row + column`, where both count from 0. From row 4 on, `80 × row` no longer fits in a byte, so calculate the address in two parts. There is a [short example](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/asm/print_x_row10_col10.asm).
 
 In the browser, the program Conway's Game of Life is loaded at address 0 and starts at `$0020`. The [catalog](https://github.com/circtio/circt-workspace/blob/main/examples/8bit/software/programs.json) lists the other programs, and the [tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/8bit/hdl/cpu/hdl_cpu_instructions_spec.rb) check every instruction.

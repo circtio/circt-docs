@@ -211,6 +211,6 @@ Here the test supplies the same value to both components. In a larger design you
 
 ## Next steps
 
-To decide what happens and when, for example to start a read, wait for the response and then store it, use a [state machine](./state-machines.md). The [CPU8 walkthrough](https://circt.io/blog/series/cpu8/) shows these components working together in a processor.
+To decide what happens and when, for example to start a read, wait for the response and then store it, use a [state machine](./state-machines.md). The book [From Digital Logic to an 8-bit CPU](https://circt.io/books/cpu8/) builds a processor from parts like these.
 
 **Reference** · [Component behavior](../reference/components.md)

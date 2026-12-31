@@ -44,12 +44,12 @@ Look up details here: a method, a pin, a command option or the exact timing of a
 
 ## Processors and systems
 
-| System | Reference | Introduction | Articles |
+| System | Reference | Introduction | Book |
 | --- | --- | --- | --- |
-| CPU8 | [CPU8 reference](./cpu8.md) | [Guide](../showcase/8bit-cpu.md) | [Series](https://circt.io/blog/series/cpu8/) |
-| MOS 6502 | [MOS 6502 reference](./mos-6502.md) | [Guide](../showcase/building-a-6502.md) | [Series](https://circt.io/blog/series/mos-6502/) |
-| Apple II | [Apple II reference](./apple-ii.md) | [Guide](../showcase/apple-ii-system.md) | [Series](https://circt.io/blog/series/apple-ii/) |
-| Game Boy | [Game Boy reference](./game-boy.md), [display and sound](./game-boy-display-and-sound.md), [cartridges](./game-boy-cartridges.md), [in the browser](./web-simulator-game-boy.md) | [Guide](../showcase/game-boy-implementation.md) | [Series](https://circt.io/blog/series/game-boy/) |
-| RISC-V | [RISC-V reference](./risc-v.md), [devices and operating systems](./risc-v-systems.md) | [Guide](../showcase/risc-v-rv32i.md) | [Series](https://circt.io/blog/series/risc-v/) |
+| CPU8 | [CPU8 reference](./cpu8.md) | [Guide](../showcase/8bit-cpu.md) | [Volume 2](https://circt.io/books/cpu8/) |
+| MOS 6502 | [MOS 6502 reference](./mos-6502.md) | [Guide](../showcase/building-a-6502.md) | [Volume 3](https://circt.io/books/mos-6502/) |
+| Apple II | [Apple II reference](./apple-ii.md) | [Guide](../showcase/apple-ii-system.md) | [Volume 4](https://circt.io/books/apple-ii/) |
+| Game Boy | [Game Boy reference](./game-boy.md), [display and sound](./game-boy-display-and-sound.md), [cartridges](./game-boy-cartridges.md), [in the browser](./web-simulator-game-boy.md) | [Guide](../showcase/game-boy-implementation.md) | [Volume 5](https://circt.io/books/game-boy/) |
+| RISC-V | [RISC-V reference](./risc-v.md), [devices and operating systems](./risc-v-systems.md) | [Guide](../showcase/risc-v-rv32i.md) | [Volume 6](https://circt.io/books/risc-v-linux/) |
 
 For systems that were imported from other projects, see [AO486](../showcase/ao486.md), [SPARC64](../showcase/sparc64.md), [OpenSPARC T1](../showcase/open-sparc-t1.md) and [riscv-mini](../showcase/riscv-mini.md).

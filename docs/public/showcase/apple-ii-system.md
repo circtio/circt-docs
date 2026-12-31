@@ -88,7 +88,7 @@ puts "#{visible.size} characters, #{1024 - visible.size} unused bytes"
 960 characters, 64 unused bytes
 ```
 
-The unused bytes are small gaps at the end of each group of three rows. A mistake in this calculation has a visible effect. In the Apple II series, you can [make a line wrap at column 41](https://circt.io/blog/apple-ii-cursor/#machine) instead of 40, and the next character lands eight rows further down.
+The unused bytes are small gaps at the end of each group of three rows. A mistake in this calculation has a visible effect. In [this demo](https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=echo&checkpoint=wrap), set **Wrap at** to 41 columns instead of 40, and the next character lands eight rows further down.
 
 <a id="keyboard-strobe-and-character-echo"></a>
 
@@ -162,7 +162,7 @@ rows.each { |bits| puts format('%05b', bits).tr('01', '.#') }
 - The [main hardware file](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb) connects the processor, timing, video, keyboard, speaker and disk controller.
 - [Open the Apple II in the full simulator](https://circt.io/simulator/?runner=apple2) to inspect and save its memory.
 - To start your own program, you need a [ROM with a reset vector](../reference/apple-ii.md#load-and-start-a-program), which tells the processor where to begin.
-- The disk controller is in slot 6. The browser has no disk inserted, but the [disk chapter](https://circt.io/blog/apple-ii-peripherals/#lab) tests the controller with one made in Ruby. To work with disk images, use the [disk commands](../tools/cli.md#work-with-apple-ii-disk-images).
-- The [Apple II series](https://circt.io/blog/series/apple-ii/) builds the keyboard program step by step.
+- The disk controller is in slot 6. The browser has no disk inserted. The book explains [how the drive works](https://circt.io/books/apple-ii/a-head-over-a-turning-disk/) and builds a controller for it. To work with disk images, use the [disk commands](../tools/cli.md#work-with-apple-ii-disk-images).
+- The [Apple II book](https://circt.io/books/apple-ii/) builds a computer like this one, starting with the picture.
 
 **Reference** · [Apple II reference](../reference/apple-ii.md)

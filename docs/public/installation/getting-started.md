@@ -109,6 +109,6 @@ If you plan to export Verilog or use a compiled engine, continue with [Developme
 1. [Build your first circuit](./first-circuit.md), a register with a clock, an enable and a reset.
 2. Learn the [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md).
 3. [Test a full adder with RSpec](../basics/testing-with-rspec.md) against all eight input combinations.
-4. See how a few [logic gates](https://circt.io/blog/gates/) control a processor's program counter.
+4. If hardware is new to you, read the book [Building Digital Logic](https://circt.io/books/digital-logic/). It begins with a single gate.
 
 **Reference** · [Command-line reference](../reference/cli.md) · [Glossary](../reference/glossary.md)

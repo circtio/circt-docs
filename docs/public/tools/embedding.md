@@ -43,14 +43,14 @@ The form can produce two kinds of HTML:
 | `demo` | The circuit to show, from the [catalog](#circuit-catalog) below |
 | `view` | `compact` is the default. `inspect` adds waveforms, a trace and tests next to the schematic. `cutaway` works only for the Game Boy, without a preset. |
 | `preset` | The program or scene to start with. Leave it out for the default. |
-| `checkpoint` | A named moment in one of the [six book programs](#reproduce-a-chapter-checkpoint). It sets the inputs, time and signals. |
+| `checkpoint` | A named moment in one of the [longer programs](#start-at-a-checkpoint). It sets the inputs, time and signals. |
 | `tick` | The time to start at, as a whole number in the program’s own unit |
 | `inputs` | Starting values in decimal, such as `a=127,b=1,op=0`. Separate them with commas and no spaces. |
 | `probes` | The signals to show in Inspect view, in order. Choose from one to eight. The gate, full adder and counter always show the same signals. |
 | `probe` | The signal to highlight. It must be one of the visible signals, and defaults to the first. |
 | `loading` | By default the circuit loads when the reader scrolls to it. Use `eager` to load it immediately. |
 
-The [catalog file](https://circt.io/embed/v1/catalog.json) lists every circuit's signals, presets and frame height, with the range and default of each input. Its `programs` array describes the six book programs.
+The [catalog file](https://circt.io/embed/v1/catalog.json) lists every circuit's signals, presets and frame height, with the range and default of each input. Its `programs` array describes the longer programs and their checkpoints.
 
 > [!NOTE]
 > If one entry in `inputs` is wrong, the whole list is ignored. Check for unknown or repeated names, malformed numbers and values outside the allowed range.
@@ -66,18 +66,20 @@ This example shows the three signals CPU8 uses to write to memory.
 
 Enter `1` and select **Run until** twice to stop at each write. At clock 7 the CPU writes `0x05` to address `0x000E`, and at clock 18 it writes `0x08` to `0x000F`. Each value reaches memory on the following clock edge. The [CPU8 guide](../showcase/8bit-cpu.md) explains the program.
 
-## Reproduce a chapter checkpoint
+<a id="reproduce-a-chapter-checkpoint"></a>
 
-Six circuits have programs from the [book chapters](https://circt.io/blog/), with named moments called **checkpoints**. Choosing one starts the circuit from reset, runs the same program as the chapter's Ruby download and stops at that moment. Choose **Inspect** to see the signals and the last 64 samples.
+## Start at a checkpoint
+
+Some circuits have a longer program with named moments, called **checkpoints**. Choosing one starts the circuit from reset, runs the program and stops at that moment. Choose **Inspect** to see the signals and the last 64 samples.
 
 | Demo | Preset | Checkpoint | Observation |
 | --- | --- | --- | --- |
-| `cpu` | `wrap` | `sum` | [Clock 3](https://circt.io/blog/full-adder/), a 16-bit address wraps to zero. |
-| `cpu` | `checksum` | `store` | [Clock 32](https://circt.io/blog/cpu8/), the CPU requests a zero write. |
-| `mos6502` | `checksum` | `indexed` | [Clock 23](https://circt.io/blog/mos-6502-addressing/), an indexed read crosses a page. |
-| `apple2` | `echo` | `write` | [Master tick 564](https://circt.io/blog/apple-ii-bus/), a key reaches text RAM. |
-| `gameboy` | `palette` | `joypad` | [LCD dot 66115](https://circt.io/blog/game-boy-joypad/), the CPU reads the direction row. |
-| `riscv` | `echo` | `transmit` | [Clock 14](https://circt.io/blog/risc-v-transmit/), the data bus addresses the UART. |
+| `cpu` | `wrap` | `sum` | [Clock 3](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=wrap&checkpoint=sum), a 16-bit address wraps to zero. |
+| `cpu` | `checksum` | `store` | [Clock 32](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=store), the CPU requests a zero write. |
+| `mos6502` | `checksum` | `indexed` | [Clock 23](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=indexed), an indexed read crosses a page. |
+| `apple2` | `echo` | `write` | [Master tick 564](https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=echo&checkpoint=write), a key reaches text RAM. |
+| `gameboy` | `palette` | `joypad` | [LCD dot 66115](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=joypad), the CPU reads the direction row. |
+| `riscv` | `echo` | `transmit` | [Clock 14](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=transmit), the data bus addresses the UART. |
 
 ```html
 <circt-widget demo="riscv" preset="echo" view="inspect"
@@ -96,8 +98,6 @@ These controls work inside a program:
 | **Restore** | Goes back to the checkpoint and settings the page started with |
 | **Embed** | Copies HTML for what you see now. **Copy HTML** in the form above copies the form's settings instead. |
 | **Tests** | Runs the original inputs on a separate copy, whatever you have changed |
-
-In a book chapter, the **Assertions** table compares the signals with values you can edit. The comparison pauses when you move away from the chapter's checkpoint.
 
 <a id="inspect-signals-and-run-tests"></a>
 

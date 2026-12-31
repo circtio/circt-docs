@@ -97,7 +97,7 @@ Change `a, b = 5, 3` to `a, b = 253, 3` and run the program again. The true sum 
 
 Try the same numbers in the simulator above. Memory at `$0F` was zero before the program ran, and it is still zero afterwards, so how do you know that anything was written? Look at `mem_write_en`. It is 1 at clock 18, which shows that the processor really did store a zero.
 
-The [checksum program](https://circt.io/blog/cpu8/#machine) in the CPU8 series does the same thing at clock 32.
+A longer [checksum program](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=store) does the same thing at clock 32.
 
 <a id="indirect-stores-to-display-memory"></a>
 
@@ -109,8 +109,8 @@ This program draws an X by storing `$58` at `$0B2A`. Find the moment when `mem_w
 
 <div data-lab="cpu" data-preset="x"><a hidden href="https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=x">Open this circuit on circt.io</a></div>
 
-The CPU8 series uses the same technique to show the [result of its checksum](https://circt.io/blog/cpu8-display/#machine) and to draw a [Mandelbrot set](https://circt.io/blog/cpu8-mandelbrot/#machine).
+The checksum program uses the same technique to [show its result](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=display), and another demo draws a [Mandelbrot set](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=pixel).
 
-Next, read the [CPU8 series](https://circt.io/blog/series/cpu8/) from the beginning, or [open CPU8 in the full simulator](https://circt.io/simulator/?runner=cpu) to explore its memory and schematic.
+Next, read the [CPU8 book](https://circt.io/books/cpu8/), or [open CPU8 in the full simulator](https://circt.io/simulator/?runner=cpu) to explore its memory and schematic.
 
 **Reference** · [CPU8 reference](../reference/cpu8.md)

@@ -8,7 +8,7 @@ tags:
 
 This page describes the Game Boy model: its pins, memory map, processor, interrupts, buttons, timer and serial link, and the ways to run it. Two parts have pages of their own: [display and sound](./game-boy-display-and-sound.md) and [cartridges](./game-boy-cartridges.md).
 
-To see it run first, read [Game Boy system](../showcase/game-boy-implementation.md) or the [series of articles](https://circt.io/blog/series/game-boy/).
+To see it run first, read [Game Boy system](../showcase/game-boy-implementation.md) or the [Game Boy book](https://circt.io/books/game-boy/).
 
 The model has two layers. The [core](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gb.rb) contains the processor, memory, timer, display and sound. The [wrapper](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) adds the buttons and the connections to the outside. The cartridge itself isn't part of it, so your program has to supply its contents.
 
@@ -72,7 +72,7 @@ These units of time appear throughout the documentation. "DMG" is the original G
 
 Reading an address where there is nothing returns `$FF`.
 
-The boot ROM ends by writing to `$FF50`, and the processor then continues in the cartridge at `$0100`. If a cartridge doesn't start, check that `cart_rd` is 1 and the address is `$0100` at that moment, and then that `cart_do` has the right byte. The [cartridge article](https://circt.io/blog/game-boy-cartridge/#machine) shows this step.
+The boot ROM ends by writing to `$FF50`, and the processor then continues in the cartridge at `$0100`. If a cartridge doesn't start, check that `cart_rd` is 1 and the address is `$0100` at that moment, and then that `cart_do` has the right byte. You can [open the demo at this step](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=handoff).
 
 <a id="sm83-instruction-execution"></a>
 

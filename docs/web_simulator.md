@@ -11,7 +11,7 @@ This old address is kept so that existing links still work. If you followed a li
 | <a name="settings-and-navigation"></a>Settings and navigation | [Browser simulator · Control a machine](public/simulation/browser-simulation.md#control-a-machine) |
 | <a name="trace-an-apple-ii-store-and-the-next-instruction-fetch"></a>Trace an Apple II store and the next instruction fetch | [Browser simulator · Stop the Apple II at an instruction](public/simulation/browser-simulation.md#stop-the-apple-ii-at-an-instruction) |
 | <a name="embeddable-widgets"></a>Embeddable widgets | [Embedding circuits in a web page · Configure an embed](public/tools/embedding.md#configure-an-embed) |
-| <a name="replay-a-chapter"></a>Replay a chapter | [Embedding circuits in a web page · Reproduce a chapter checkpoint](public/tools/embedding.md#reproduce-a-chapter-checkpoint) |
+| <a name="replay-a-chapter"></a>Replay a chapter | [Embedding circuits in a web page · Start at a checkpoint](public/tools/embedding.md#start-at-a-checkpoint) |
 | <a name="select-a-probe-and-a-sample"></a>Select a probe and a sample | [Embedding circuits in a web page · Select a wire and a moment](public/tools/embedding.md#select-a-wire-and-a-moment) |
 | <a name="follow-a-cpu8-addition-from-the-alu-to-ram"></a>Follow a CPU8 addition from the ALU to RAM | [CPU8: an 8-bit processor · Watch the addition happen](public/showcase/8bit-cpu.md#watch-the-addition-happen) |
 | <a name="read-gate-and-component-symbols"></a>Read gate and component symbols | [Embedding circuits in a web page · Choose which signals to show](public/tools/embedding.md#choose-which-signals-to-show) |

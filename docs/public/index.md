@@ -153,6 +153,6 @@ After that, look at a [complete eight-bit processor](./showcase/8bit-cpu.md), or
 
 <a id="implementation-guides"></a>
 
-## Articles
+## Books
 
-The [articles on circt.io](https://circt.io/blog/) go further, with circuits that you can try in the page. There are series on [logic gates and adders](https://circt.io/blog/series/foundations/), [CPU8](https://circt.io/blog/series/cpu8/), the [MOS 6502](https://circt.io/blog/series/mos-6502/), the [Apple II](https://circt.io/blog/series/apple-ii/), the [Game Boy](https://circt.io/blog/series/game-boy/) and [RISC-V](https://circt.io/blog/series/risc-v/).
+Six free [books](https://circt.io/books/) teach digital design from the beginning. Each one builds on the one before: [logic gates and adders](https://circt.io/books/digital-logic/), [an 8-bit processor](https://circt.io/books/cpu8/), the [MOS 6502](https://circt.io/books/mos-6502/), the [Apple II](https://circt.io/books/apple-ii/), the [Game Boy](https://circt.io/books/game-boy/) and [a RISC-V computer that runs Linux](https://circt.io/books/risc-v-linux/).

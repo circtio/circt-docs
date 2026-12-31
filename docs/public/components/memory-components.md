@@ -162,7 +162,7 @@ registers 5 and 2: 34, 21
 registers 2 and 2: 21, 21
 ```
 
-Both read ports can use the same address, as in the last line. If a processor needs a result before it has been written to the register file, it has to pass the value along directly. The [RISC-V walkthrough](https://circt.io/blog/series/risc-v/) shows how.
+Both read ports can use the same address, as in the last line. If a processor needs a result before it has been written to the register file, it has to pass the value along directly. [Handing On Results](https://circt.io/books/risc-v-linux/handing-on-results/) shows how.
 
 <a id="choose-a-storage-layout"></a><a id="match-memory-ports-to-the-workload"></a>
 

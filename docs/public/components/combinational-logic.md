@@ -189,6 +189,6 @@ The first two rows have the same index, and only `valid` tells them apart. In th
 
 Because the encoder has no memory, a device that keeps its request high can block the lower ones forever. To take turns, remember who was served last using [a register](./sequential-logic.md).
 
-To see an ALU at work in a processor, follow a result into memory in the [CPU8 series](https://circt.io/blog/series/cpu8/).
+To see an ALU at work in a processor, read [The First Processor](https://circt.io/books/cpu8/the-first-processor/).
 
 **Reference** · [Component behavior](../reference/components.md)

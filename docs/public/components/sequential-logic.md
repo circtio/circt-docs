@@ -187,7 +187,7 @@ q 255  zero 0  tc 0
 
 The `zero` flag is 1 whenever the value is 0. The `tc` flag (terminal count) marks the last value before a wrap, which is 255 when counting up and 0 when counting down. That explains the last row, where the value is 255 but `tc` is 0 because the counter is going down.
 
-For a processor's address, use `ProgramCounter`, which is 16 bits wide and can add any amount. If your counter needs to behave differently in different phases, use a [state machine](./state-machines.md). The [CPU8 counter chapter](https://circt.io/blog/counter/) puts one to work.
+For a processor's address, use `ProgramCounter`, which is 16 bits wide and can add any amount. If your counter needs to behave differently in different phases, use a [state machine](./state-machines.md). To see one at work, read [how a processor keeps its place](https://circt.io/books/digital-logic/boxes-full-of-instructions/#keeping-your-place).
 
 <a id="give-a-redirect-priority-over-a-stall"></a>
 
