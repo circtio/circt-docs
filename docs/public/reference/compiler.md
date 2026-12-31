@@ -35,11 +35,11 @@ If you compile an object, load its ROM contents first. A design keeps the conten
 > [!WARNING]
 > This needs the [workspace](../installation/dev-environment.md). The gem on RubyGems, `0.1.0.pre.1`, is older than the FIRRTL frontend and doesn't have it.
 
-Ruby designs are translated to FIRRTL 5.1 on the way to hardware:
+The [native compiler](../architecture/custom-frontends.md#use-the-native-compiler) translates Ruby designs to FIRRTL 5.1 on the way to hardware.
 
-1. Ruby fixes the parameters, creates the inner components and writes the whole circuit as FIRRTL, with source locations.
-2. LLVM CIRCT's `firtool` works out the remaining types and widths and converts the circuit to MLIR.
-3. The toolkit restores details that FIRRTL can't express, such as the power-on values of registers.
+1. Ruby evaluates generators and records the circuit and source locations. The Rust builder specializes the modules, checks the wiring and writes annotated FIRRTL.
+2. LLVM CIRCT's `firtool` parses the text. CIRCT passes infer the remaining types and widths and lower the circuit to hardware MLIR.
+3. A worker restores details carried by annotations, such as the power-on values of registers.
 4. `circt-opt` checks the result.
 
 This example prints both forms of a half adder. It then compiles the FIRRTL again and checks that the hardware is the same.
@@ -96,7 +96,7 @@ puts CIRCT::Codegen.verilog(design)
 
 ### Latches
 
-A latch keeps its value without a clock, as `CIRCT::HDL::SRLatch` does. The Ruby frontend handles known latches by itself. To compile their FIRRTL again, pass `allow_latches: true`. Any other logic that feeds back into itself is still an error, and some simulators don't support latches at all.
+A latch keeps its value without a clock, as `CIRCT::HDL::SRLatch` does. The native builder recognizes supported latches and selects a checked lowering path. To compile their FIRRTL again, pass `allow_latches: true`. Other combinational feedback is still an error, and some simulators don't support latches.
 
 ### Compile regenerated Ruby
 

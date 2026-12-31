@@ -8,6 +8,7 @@ Write user-facing content in [docs/public](../public/index.md). Edit guides for 
 | --- | --- |
 | Setup, integration and CI | [Reference checkouts, test levels and release checks](./verification.md) |
 | Package, native and browser builds | [Workspace Rake tasks](./verification.md#rake-tasks) |
+| Compiler integration | [Run the native compiler from Ruby, Rust and C](./native-core.md) |
 | Source layout and shared assets | [Repository hygiene](./repository-hygiene.md) |
 | Simulator and desktop | [Build, test and package the web applications](./tools-web.md) |
 | Performance | [Reproduce the measurements](./tools-benchmarks.md) |

@@ -1,6 +1,6 @@
 # Workspace verification
 
-Use [test levels](#test-levels) to choose the narrowest check for a change. See the [Rake task index](#rake-tasks) for package, toolchain and benchmark commands.
+Use [test levels](#test-levels) to choose the narrowest check for a change. See [native compiler checks](./native-core.md) for the Rust and C clients and the [Rake task index](#rake-tasks) for package, toolchain and benchmark commands.
 
 ## Dependencies
 

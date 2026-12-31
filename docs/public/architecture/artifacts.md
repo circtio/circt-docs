@@ -37,7 +37,9 @@ File.write('invert.path', File.dirname(model.path))
 puts "built model #{model.model_id[0, 8]}"
 ```
 
-A model is a **directory**, not a single file. Its manifest records the design, engine, platform, tool versions and options, along with a checksum for each file. With `debug: true`, it also contains `sources.json`, which connects signals to source code.
+A model is a **directory**. Its manifest records the design, engine, platform, tool versions and options, along with a checksum for each file. With `debug: true`, it also contains `sources.json`, which connects signals to source code.
+
+The Rust interpreter, JIT and compiler backends use a binary execution plan called RHDP. Arcilator and Verilator build native libraries from private copies of the design. Each backend prepares its own model from the same verified hardware.
 
 <a id="load-the-cached-model-in-a-separate-process"></a>
 
@@ -61,7 +63,7 @@ puts 'replay passed'
 replay passed
 ```
 
-To use a model on another computer, copy the whole directory. The other computer needs the same platform and a matching version of the engine.
+To use a model on another computer, copy the whole directory. The other computer needs the same platform and a matching version of the engine. A saved interpreter model or standalone RTL model can run without the CIRCT toolchain. JIT and compiler backends may need additional code generation tools.
 
 > [!WARNING]
 > Open only models you trust, because they can contain native code. The loader's checks find damaged or outdated files, but they can't tell you who made them.

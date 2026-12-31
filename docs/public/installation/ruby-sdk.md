@@ -18,7 +18,7 @@ ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-These docs use version `0.1.0.pre.1`. To fix that version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`.
+To fix the published version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`. The [native compiler](./dev-environment.md#source-and-prebuilt-compilers), FIRRTL frontend and source-aware import examples use the newer workspace checkout.
 
 If you only want to write and test small circuits, you can [install the DSL alone](./getting-started.md#install-the-interpreter).
 
@@ -33,7 +33,7 @@ Load a part of the SDK with `require`. [Run the examples](./getting-started.md#r
 | `circt/dsl` | `CIRCT::Component`, `CIRCT::SequentialComponent` and the reference interpreter |
 | `circt/components` | Reusable `CIRCT::HDL` gates, arithmetic units, registers and storage |
 | `circt/test` | `CIRCT::Test.check` for input vectors and assertions |
-| `circt/core` | `CIRCT.compile`, `CIRCT::Compiler`, verified designs, the host and code generation |
+| `circt/core` | `CIRCT.compile`, `CIRCT::Compiler`, verified designs and code generation through the native compiler |
 | `circt/import` | Typed import reports, mixed sources and staged VHDL |
 | `circt/raise` | Regeneration of supported MLIR as Ruby components |
 | `circt/synth` | Gate-level lowering |
@@ -109,12 +109,6 @@ If you change the SDK, run `bundle exec rake packages:check` in the workspace. I
 
 ## Other languages
 
-Ruby is the first language you can write components in. More are planned, and they will use the same compiler and simulators through its [frontend interface](../architecture/frontends-and-backends.md).
-
-| Language | Status |
-| --- | --- |
-| JavaScript | Coming soon |
-| Python | Coming soon |
-| Rust | Coming soon |
+The workspace provides a [Rust library and C API](../architecture/custom-frontends.md#use-the-native-compiler) for programs that want the same compiler without embedding Ruby. These are compiler interfaces. Each language can supply its own component syntax, generators and interactive shell. Tools that already emit FIRRTL or hardware MLIR can pass those formats directly to the compiler.
 
 **Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Command-line reference](../reference/cli.md)

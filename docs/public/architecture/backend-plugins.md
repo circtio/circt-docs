@@ -8,6 +8,12 @@ tags:
 
 A backend prepares a design and runs it. If you have your own simulator, you can add it as a backend and use it through the normal session API, with the same tests as the built-in engines.
 
+## Choose where to integrate
+
+Use the Ruby registry below for an application-specific engine. To build a model directly in Rust, implement [`circt_core::Backend`](https://github.com/circtio/circt-host/blob/main/crates/circt-backends/src/model.rs) and call `Design::build_with`. The `recipe` method declares the output file, tools, options and capabilities. The `compile` method writes the output into a private build directory. The core publishes the checked model. A custom format needs its own loader.
+
+The [Rust example](https://github.com/circtio/circt-host/blob/main/crates/circt-core/examples/compile.rs) implements a SystemVerilog exporter. To use a built-in engine from C, see [building and opening a session](https://github.com/circtio/circt-host/blob/main/test/session.c).
+
 <a id="a-table-driven-engine"></a>
 
 ## Try a small backend

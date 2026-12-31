@@ -50,7 +50,7 @@ The type `i5` means five bits. The compiler has expressed "invert" as an XOR wit
 
 Names that start with `%` are values. To find out where a value comes from, look for the line that defines it. The lines aren't steps in time: they all describe hardware that works at once.
 
-If you are curious about the step before this one, `puts design.firrtl` prints the [FIRRTL](../reference/glossary.md#firrtl) that the Ruby frontend produced.
+To see the step before this one, `puts design.firrtl` prints the [FIRRTL](../reference/glossary.md#firrtl) the native builder produced from the Ruby component.
 
 <a id="design-inspection-api"></a>
 

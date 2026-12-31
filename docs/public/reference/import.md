@@ -24,9 +24,9 @@ You don't always need Ruby code. If you only want to simulate or convert existin
 | Turn a design into Ruby text | `CIRCT::Raise.to_sources(design, strict: true)` | The text of each class |
 | Turn a design into classes you can use now | `CIRCT::Raise.to_components(design, strict: true)` | The classes, by name |
 
-Load `circt/import` for the first group and `circt/raise` for the methods of `CIRCT::Raise`. In the code, *raising* means creating Ruby from compiled hardware.
+Load `circt/import` for import reports and `circt/raise` for the methods of `CIRCT::Raise`. The [Rust importer](https://github.com/circtio/circt-host/blob/main/crates/circt-import/README.md) reads typed declarations and operations. *Raising* recovers the structure of the hardware from them. Ruby prints that structure as editable classes.
 
-Always check `success?` on the result. If it's false, `diagnostics` says why. Even when Ruby can't be created, the compiled design may still work.
+Check `success?` on import and raising reports. If it's false, `diagnostics` says why. Direct compilation returns a design or raises an exception.
 
 <a id="generate-ruby-from-source"></a>
 
@@ -36,7 +36,7 @@ These methods read the source before it's simplified, so the Ruby code stays clo
 
 ### Verilog and SystemVerilog
 
-This route also needs the Python package `pyslang`. Install it once.
+Only source-aware Verilog and SystemVerilog import needs the Python package `pyslang`. Python extracts facts from Slang. Rust checks the interfaces, instances and event controls against CIRCT's Moore reader with the same defines, includes and parameters. A disagreement stops the import.
 
 ```sh
 python3 -m venv .venv-circt
@@ -44,7 +44,7 @@ python3 -m venv .venv-circt
 export CIRCT_SLANG_PYTHON="$PWD/.venv-circt/bin/python"
 ```
 
-Set `CIRCT_SLANG_PYTHON` again in every new terminal. If it's missing, the import fails.
+Set `CIRCT_SLANG_PYTHON` again in every new terminal to use the virtual environment. Otherwise the importer uses `python3` on PATH.
 
 The following program writes a small SystemVerilog module and converts it. Save it as `echo.rb` and run `bundle exec ruby echo.rb`. It also creates `Echo.sv` and a `build` folder next to your program.
 
@@ -80,7 +80,7 @@ If your source uses include files or macros, pass `include_dirs: ['rtl/include']
 
 ### FIRRTL and CHIRRTL
 
-FIRRTL usually comes from Chisel. By the time it's written, all parameters have their final values, so the Ruby classes have fixed sizes. To change a parameter, run the Chisel generator again and import the new file.
+For Chisel output, the importer parses FIRRTL, lowers CHIRRTL and infers widths and resets. Rust reads the resulting typed circuit before it becomes hardware MLIR, preserving bundles, vectors and conditional connections. This path works without Python. The generator has already chosen the parameters, so it produces a fixed configuration. To change a parameter, run the Chisel generator again and import the new file.
 
 <!-- test:compiled -->
 ```ruby
@@ -230,7 +230,7 @@ The simulators know only 0 and 1, so logic that depends on X or Z is rejected. F
 
 A `?` in a `casez` or `casex` pattern is allowed, and means that the bit doesn't matter. An X in a `casez` pattern isn't.
 
-When you compare with the original, wait until registers have been given a value. Before that, the original can show X where the import shows 0.
+Inspect `startup_unknown` for uninitialized state. When you compare with the original, reset the circuit or fill the pipeline before checking affected outputs. Before that, the original can show X where the import shows 0. An unconnected input needs an explicit integer binding keyed by `Module.port`.
 
 <a id="clock-phases-and-memories"></a>
 
@@ -283,12 +283,17 @@ An `import.verify` error means that the MLIR itself is broken, and no option can
 
 ## How the source is prepared
 
+Direct Verilog and mixed-language compilation works without Python. It goes through hardware MLIR, where the generator parameters and original control flow may already be gone. To preserve those details, [start with the source](#generate-ruby-from-source).
+
 1. `circt-verilog` reads Verilog. For a [mixed project](../synthesis/legacy-ip-integration.md#import-vhdl-or-mixed-projects), GHDL first converts the VHDL to Verilog.
 2. The importer finds the registers, together with their resets and starting values.
 3. Loops are unrolled, and branches become multiplexers.
 4. The result is checked and can be compiled or turned into Ruby.
 
 Source locations refer to your files where possible. For VHDL, a location that starts with `generated_vhdl/` is in the converted file, because GHDL gave no original position.
+
+> [!WARNING]
+> The pinned Moore reader can drop an initializer on an output declaration such as `output reg q = 1'b1`. Direct compilation reports this when the variable points to the declaration in the main source file. Macros, includes and remapped locations can hide it. Use `initial q = 1'b1` for direct compilation or use `from_source` and `CIRCT::Raise.to_components` to preserve the initializer. Check the first cycle in the generated design.
 
 <a id="process-normalization"></a>
 

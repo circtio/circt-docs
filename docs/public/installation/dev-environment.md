@@ -14,7 +14,7 @@ Run every command below in an [initialized workspace](./getting-started.md#get-t
 
 ## Install the Ruby packages
 
-Use Ruby 3.3, which is the version tested in CI. You also need Bundler, a C++17 compiler, Make and the development headers for Ruby and libffi. The native engines are written in Rust, so building them needs stable Rust and Cargo as well.
+CI uses Ruby 3.3. Install Bundler, a C compiler, Make and the development headers for Ruby and libffi. The workspace builds the native compiler and simulator libraries from source, so install stable Rust and Cargo as well. Arcilator and Verilator models also need a C++ compiler.
 
 ```sh
 bundle install
@@ -27,16 +27,25 @@ The help output should list commands such as `diagram`, `export` and `import`. S
 
 ## Install the compiler
 
-The toolkit works with one specific LLVM CIRCT release, `firtool-1.143.0`. The setup task downloads it and builds the C++ helper programs that inspect and convert designs.
+Compiling a design requires the **full shared** distribution of [firtool-1.143.0](https://github.com/llvm/circt/releases/tag/firtool-1.143.0), including the CIRCT headers and shared libraries. The setup task installs it and prepares the [native compiler](../architecture/compilation-pipeline.md).
+
+| System | Before running setup |
+| --- | --- |
+| Linux x86-64 | The setup task uses the Linux x64 archive. |
+| Intel Mac, macOS 15 or later | Install the Xcode command line tools. |
+| Apple Silicon, macOS 15 or later | Install the Xcode command line tools and Rosetta. For a source build also run `rustup target add x86_64-apple-darwin`. |
+
+On Apple Silicon, Ruby loads an arm64 library. The pinned CIRCT tools and the worker programs that load CIRCT run as Intel processes under Rosetta. Keep the default arm64 Rust toolchain for the library.
 
 ```sh
-bundle exec rake deps:circt
 export PATH="$HOME/.local/bin:$PATH"
+bundle exec rake deps:circt
 circt-opt --version
 firtool --version
+bundle exec rake build:circt_host
 ```
 
-Both version reports should show `firtool-1.143.0`. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
+Both version reports should show `firtool-1.143.0`. The final command checks the library and prints ABI 1 and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
 
 On Linux, if a tool can't find a shared library, add the local library directory and check the versions again.
 
@@ -46,7 +55,13 @@ export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 
 To confirm that everything works together, [export the eight-bit register](./first-circuit.md#export-the-register-as-verilog).
 
-The helper programs are cached under `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`, and are rebuilt when their sources, the compiler command or the release changes. If you are about to time a test, run `bundle exec rake build:circt_host` first so that the build isn't included in the measurement.
+### Source and prebuilt compilers
+
+The workspace and the generic `circt-core` gem build the Rust library and workers on first use. Ruby caches them under `$XDG_CACHE_HOME/rhdl/host` or `~/.cache/rhdl/host`. The cache key includes the sources, release, installation path and Ruby platform.
+
+A matching [locally packaged platform gem](https://github.com/circtio/circt-rb/blob/main/tools/package_core.rb) includes the library and workers. Ruby checks the ABI, CIRCT release and file digests before loading them. This skips Cargo for the compiler build. You still need the pinned CIRCT distribution to compile a design and the appropriate runtime to run a model.
+
+To use a separate trusted build, set `CIRCT_HOST_BIN` to a directory containing `libcirctio.so` (on macOS, `libcirctio.dylib`), `circt-worker`, `circt-host` and `circt-host-import` from the same build. This overrides package selection. Unset it to restore automatic selection.
 
 ## Install Verilator 5.048
 

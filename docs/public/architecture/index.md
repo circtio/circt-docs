@@ -12,7 +12,7 @@ Four words appear throughout.
 | Word | Meaning |
 | --- | --- |
 | **Frontend** | Reads one kind of input, such as Ruby or Verilog |
-| **Design** | The checked circuit that results, stored in the compiler's own format |
+| **Design** | A selected top module, verified hardware MLIR bytecode and source information |
 | **Model** | A design prepared for one particular simulator |
 | **Session** | One run of a model, with its own register and memory values |
 
@@ -21,6 +21,7 @@ Start with [How a design is compiled](./compilation-pipeline.md), which follows 
 | What you want to do | Guide |
 | --- | --- |
 | See each step from Ruby to a running model | [How a design is compiled](./compilation-pipeline.md) |
+| Use Rust or call the C API from another language | [Use the native compiler](./custom-frontends.md#use-the-native-compiler) |
 | Read the compiler's version of your circuit | [Read a compiled design](./circt-ir-overview.md) |
 | Look at a single compiler step | [Dialects and passes](./dialects-and-passes.md) |
 | Compare the input formats and simulators | [Frontends and backends](./frontends-and-backends.md) |
