@@ -70,6 +70,25 @@ export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 
 To confirm that everything works together, [export the eight-bit register](./first-circuit.md#export-the-register-as-verilog).
 
+### Verification tools
+
+The workspace installer includes `FileCheck` for output checks and
+`circt-bmc` for bounded proofs. A previous partial installation can lack
+these executables. Re-run `bundle exec rake deps:circt` to restore them.
+For the [advanced typed checks](../reference/chisel-compatibility.md#reproduce-the-checks),
+install a compatible Z3 library, Icarus Verilog and the pinned Verilator.
+On Ubuntu 24.04, use the following packages for Z3 and Icarus.
+
+```sh
+sudo apt-get install libz3-dev iverilog
+FileCheck --version
+circt-bmc --version
+```
+
+Ordinary compilation and simulation can run without the solver.
+If building from source, include LLVM utilities and the CIRCT verification
+tools when installing into the shared prefix.
+
 ### Source and prebuilt compilers
 
 The workspace and the generic `circt-core` gem build the Rust library and workers on first use. Ruby caches them under `$XDG_CACHE_HOME/rhdl/host` or `~/.cache/rhdl/host`. The cache key includes the sources, release, installation path and Ruby platform.
