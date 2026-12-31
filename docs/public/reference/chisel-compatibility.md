@@ -76,11 +76,11 @@ combination of calls or compiler flags has been exercised.
 | `patterns` | BitPat, wildcard matching, bit sets and programmable logic arrays | `Typed::Types#bit_pat`, `Typed::BitSet`, `Typed::Definition#pla` | Portable | `oracle/utilities`, `decode` |
 | `sparse` | SparseVec selectors and missing entries | `Typed::Definition#sparse_vec` | Portable | `decode` |
 | `coding` | Gray codes, priority, one-hot encoding and decoding | `Typed::Definition#binary_to_gray`, `Typed::Definition#gray_to_binary`, `Typed::Definition#priority_encoder_oh`, `Typed::Definition#oh_to_uint` | Portable | `oracle/utilities`, `decode` |
-| `counter` | Counter range, stride, enable and wrap | `IP::Counter` | Portable | `ip` |
+| `counter` | Counter range, stride, enable and wrap | `IP::Counter` | Portable | `oracle/burst`, `ip` |
 | `handshake` | Valid, Decoupled, Irrevocable, fire, enqueue and dequeue | `Typed::Types#valid_io`, `Typed::Types#decoupled`, `Typed::Types#irrevocable`, `Typed::Value#fire` | Portable | `oracle/records`, `interfaces`, `packet_router` |
-| `arbiter` | Priority, round robin, locking and release | `IP::Arbiter`, `IP::RRArbiter`, `IP::LockingRRArbiter`, `IP::LockUntilReleaseRRArbiter` | Portable | `oracle/fifo`, `ip`, `packet_router` |
+| `arbiter` | Priority, round robin, locking and release | `IP::Arbiter`, `IP::RRArbiter`, `IP::LockingRRArbiter`, `IP::LockUntilReleaseRRArbiter` | Portable | `oracle/fifo`, `oracle/burst`, `ip`, `packet_router` |
 | `queue` | Queue, bypass, flow, pipe, flush, synchronous storage and shadow tags | `IP::Queue` | Portable | `oracle/fifo`, `oracle/bypass`, `oracle/sram`, `generators`, `ip`, `packet_router` |
-| `pipeline` | Pipe and enabled shift registers | `IP::Pipe`, `IP::ShiftRegister`, `Typed::Definition#shift_registers` | Portable | `ip`, `verification` |
+| `pipeline` | Pipe and enabled shift registers | `IP::Pipe`, `IP::ShiftRegister`, `Typed::Definition#shift_registers` | Portable | `oracle/burst`, `ip`, `verification` |
 | `random` | PRNG, Fibonacci and Galois LFSRs, seeds and taps | `IP::PRNG`, `IP::LFSR` | Portable | `ip` |
 
 ## Verification and integration
