@@ -66,7 +66,7 @@ combination of calls or compiler flags has been exercised.
 
 | Key | Chisel capability | Ruby entry points | Target | Checks |
 | --- | --- | --- | --- | --- |
-| `clocks` | Clock, reset kinds, clock scopes and simultaneous edges | `Typed::Definition#with_clock_and_reset`, `Typed::Types#async_reset`, `TypedComponent.require_reset` | Portable | `aggregates`, `composition` |
+| `clocks` | Clock, reset kinds, clock scopes and simultaneous edges | `Typed::Definition#with_clock_and_reset`, `Typed::Types#async_reset`, `TypedComponent.require_reset` | Portable | `oracle/clocks`, `aggregates`, `composition` |
 | `domains` | Clock and custom domains, relationships, domain selection and explicit crossings | `Typed::Definition#clock_domain`, `Typed::Domain#synchronous`, `Typed::Definition#domain_mux`, `Typed::Definition#unsafe_domain_cast` | Compiler | `domains` |
 | `registers` | Reg, RegInit, RegNext, RegEnable, priority, presets and reset | `Typed::Definition#reg`, `Typed::Definition#reg_init`, `Typed::Definition#reg_next`, `Typed::Definition#reg_enable` | Portable | `oracle/accumulate`, `inference`, `power_on` |
 | `memory` | Mem, SyncReadMem, per-lane writes, read latency, collisions and initialization | `Typed::Definition#memory`, `Typed::Definition#sync_read_mem`, `Typed::Definition#hex_file`, `Typed::Definition#binary_file` | Portable | `oracle/storage`, `memory`, `images` |
