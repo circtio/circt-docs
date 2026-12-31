@@ -4,16 +4,17 @@ tags:
   - simulation
 ---
 
-Use the Ruby interpreter to test a component directly. Compile the design to compare signal values across engines, inspect a gate netlist or run a complete board.
+Simulating a circuit means running it in software to see how it behaves. Begin with the Ruby interpreter, which needs no compiler. Compile the design when you want more speed, an independent check or a complete running system.
 
-| Task | Method |
+| What you want to do | How |
 | --- | --- |
-| Verify combinational logic | Run [input vectors](../basics/testing-with-rspec.md) against the Ruby component |
-| Check register timing | [Evaluate and commit](./rtl-simulation.md) each clock transition |
-| Compare a synthesized netlist with RTL | Run [gate-level simulation](./gate-level-simulation.md) over multiple vectors in parallel |
-| Locate a bus transaction | Inspect [browser traces](./browser-simulation.md) or set a [breakpoint](../tools/debugging.md) |
-| Measure execution time | Separate setup costs from [steady-state simulation](./performance-tuning.md) |
+| Check logic that has no clock | Run [test vectors](../basics/testing-with-rspec.md) in Ruby |
+| Check what a register does on each clock edge | [Simulate a compiled circuit](./rtl-simulation.md) |
+| Look inside a running processor or computer | Use the [browser simulator](./browser-simulation.md) |
+| Stop when a signal changes | Set a [breakpoint](../tools/debugging.md) |
+| Run many input combinations at once, or check a gate netlist | [Simulate a circuit as gates](./gate-level-simulation.md) |
+| Make a simulation faster | [Measure and improve speed](./performance-tuning.md) |
 
-The [CPU8 regression](../showcase/8bit-cpu.md) checks a six-instruction program. Use the [CPU8 simulator](https://circt.io/simulator/?runner=cpu) to inspect the individual bus cycles.
+For a first look at a whole processor, open [CPU8](https://circt.io/simulator/?runner=cpu) in the browser and follow its [six-instruction program](../showcase/8bit-cpu.md).
 
-**Reference** · [Simulation semantics](../reference/simulation.md)
+**Reference** · [Simulation API](../reference/simulation.md)

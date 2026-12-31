@@ -1,5 +1,5 @@
 ---
-title: CPU8 instruction timing
+title: "CPU8: an 8-bit processor"
 date: 2025-04-20
 tags:
   - showcase
@@ -7,11 +7,15 @@ tags:
   - tutorial
 ---
 
-CPU8 executes a six-instruction addition program in 21 clocks. The accumulator changes at clock 16, three clocks before the store completes. Compare the instruction trace below with the Ruby harness to distinguish arithmetic from memory writeback.
+CPU8 is the smallest processor in these examples. In this guide you follow it as it adds 5 and 3, first in the simulator and then in a Ruby program. The whole program has six instructions and takes 21 clock cycles.
 
-## Instruction encoding and memory layout
+<a id="instruction-encoding-and-memory-layout"></a>
 
-CPU8 has an 8-bit accumulator (ACC) and a 16-bit program counter (PC). Its 16-bit address bus selects one of 65,536 bytes of memory. This program starts at `$20` and uses two scratch locations, `$0E` and `$0F`. The dollar sign marks a hexadecimal number.
+## The program
+
+CPU8 does its arithmetic in one 8-bit register called the accumulator (ACC). A second register, the program counter (PC), holds the address of the next instruction. PC is 16 bits wide, so the processor can use 65,536 bytes of memory.
+
+The program starts at address `$20` and saves its results at `$0E` and `$0F`. The dollar sign marks a hexadecimal number.
 
 | Address | Bytes | Instruction | Effect |
 | --- | --- | --- | --- |
@@ -22,25 +26,34 @@ CPU8 has an 8-bit accumulator (ACC) and a 16-bit program counter (PC). Its 16-bi
 | `$26` | `2F` | `STA $0F` | Store the sum at `$0F` |
 | `$27` | `F0` | `HLT` | Halt |
 
-The [instruction decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/instruction_decoder.rb#L38-L61) uses the upper four bits to identify the operation. For `$A0`, the next byte supplies a value to load. In `$2E`, the lower four bits already give the store address, `$0E`.
+The [instruction decoder](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/instruction_decoder.rb#L38-L61) looks at the upper four bits of a byte to find out what to do. After `$A0`, the next byte is the value to load. In `$2E`, the 2 means "store" and the E is the address, `$0E`, so the whole instruction fits in one byte.
 
-## Trace an addition from the ALU to RAM
+<a id="trace-an-addition-from-the-alu-to-ram"></a>
 
-Keep the default inputs at 5 and 3. Open **Probes**, add `alu__result` and select **Apply**. Select `mem_addr` under **Probe**, enter `15` and choose **Run until**. The CPU drives the destination address at clock 18. Select the indicated clocks in **Trace** to inspect the same connections in the schematic and waveforms.
+## Watch the addition happen
 
-<div data-lab="cpu"></div>
+The sum is calculated before it is stored, and you can see each step on a different clock cycle.
 
-| Clock | What to inspect |
-| --- | --- |
-| 15 | `alu__result` is `0x08` between `alu.result` and `acc_mux.a`. The accumulator still drives `0x03` into `alu.a`. |
-| 16 | `acc_out` changes to `0x08` as the accumulator captures the result. Select **Mark** on the previous sample to compare the two values. |
-| 18 | `mem_addr = 0x000F`, `mem_data_out = 0x08` and `mem_write_en = 1`. Write enable distinguishes the store from a read of the same address. |
+1. Keep the inputs at 5 and 3.
+2. Open **Probes**, add `alu__result` and select **Apply**. This is the output of the ALU, the arithmetic unit.
+3. Under **Probe**, select `mem_addr`, enter `15` and choose **Run until**. The processor stops at clock 18, when it is about to store the answer at `$0F`.
+4. In **Trace**, select each of the clocks in the table below.
 
-Step once to commit the write. **Ruby** opens the source for the selected probe. **Tests** checks the arithmetic, store and halt on a separate CPU8 instance.
+<div data-lab="cpu"><a hidden href="https://circt.io/embed/v1/index.html?demo=cpu&view=inspect">Open this circuit on circt.io</a></div>
 
-## Run the CPU8 harness in Ruby
+| Clock | What you see | What it means |
+| --- | --- | --- |
+| 15 | `alu__result` is `0x08` but `acc_out` is still `0x03` | The ALU has the answer, but no register has stored it yet. |
+| 16 | `acc_out` changes to `0x08` | The accumulator has stored the answer. |
+| 18 | `mem_addr` is `0x000F`, `mem_data_out` is `0x08` and `mem_write_en` is 1 | The processor is asking memory to store the answer. |
 
-Follow [Getting started](../installation/getting-started.md) to initialize the workspace packages. Save the following program as `sum.rb` in the workspace root. Run it with `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib sum.rb`. You can run it without installing the CIRCT tools.
+Step once more to complete the write. **Tests** checks the same program on a separate copy of the processor.
+
+<a id="run-the-cpu8-harness-in-ruby"></a>
+
+## Run the same program in Ruby
+
+This program runs the same six instructions on your computer. Save it as `sum.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby sum.rb`. It needs the `circt-examples` gem but no compiler.
 
 ```ruby
 require 'circt/examples/cpu8'
@@ -62,8 +75,6 @@ raise 'CPU did not halt' unless cpu.halted
 raise 'Wrong sum' unless cpu.read_memory(0x0F) == ((a + b) & 0xFF)
 ```
 
-The [harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/harness.rb#L322-L350) connects the CPU to memory and drives the clock. Loading a program copies bytes into memory. Setting `cpu.pc` tells the processor where to start fetching them.
-
 ```text
 Clocks   PC   ACC   $0E   $0F
      5  $22     5     0     0
@@ -74,24 +85,32 @@ Clocks   PC   ACC   $0E   $0F
     21  $27     8     5     8
 ```
 
-Each row follows one instruction. The clock count is cumulative. The [control unit](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb#L134-L142) takes four clocks to fetch and decode `ADD`, read the saved byte and execute the addition. At clock 16 the accumulator holds 8. The bus trace shows the write to `$0F` at clock 18. The instruction-level harness first reports the updated byte at clock 19.
+The [harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/harness.rb#L322-L350) connects the processor to memory and drives its clock. `load_program` copies the bytes into memory, and setting `cpu.pc` tells the processor where to begin.
 
-## Verify eight-bit wraparound
+Each row shows the state after one instruction. `ADD` takes four clocks, because the [control unit](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb#L134-L142) has to fetch it, decode it, read the saved byte and then add. The write you saw at clock 18 appears here in the row for clock 19, because this program only looks at memory once the instruction has finished.
 
-Change `a, b = 5, 3` to `a, b = 253, 3` and run the block again. The sum is 256, or `$0100`. The 8-bit accumulator keeps the low byte, so both ACC and the result in memory end at zero. The check in the last line applies the same eight-bit mask to the Ruby sum.
+<a id="verify-eight-bit-wraparound"></a>
 
-In the simulator above, set the left operand to 253 and the right to 3. Memory at `$0F` stays zero. The built-in test checks `mem_write_en = 1` at clock 18 to distinguish a zero-value write from an idle bus.
+## Add numbers that don't fit
 
-The [checksum store](https://circt.io/blog/cpu8/#machine) uses the same operands in a longer program. At clock 32, `mem_write_en = 1` selects a write of zero to `$0D`. Set **Data byte** to `$05` and check that `mem_data_out` changes to `$08` while the address and write enable stay fixed.
+Change `a, b = 5, 3` to `a, b = 253, 3` and run the program again. The true sum is 256, which needs nine bits. The accumulator has only eight, so it keeps zero.
 
-## Indirect stores to display memory
+Try the same numbers in the simulator above. Memory at `$0F` was zero before the program ran, and it is still zero afterwards, so how do you know that anything was written? Look at `mem_write_en`. It is 1 at clock 18, which shows that the processor really did store a zero.
 
-In the drawing programs, `$0E` and `$0F` hold the high and low bytes of a display address. The **hash** preset stores `$23` at `$0800` and the **X** preset stores `$58` at `$0B2A`. Inspect the accumulator and the write address when the processor executes its indirect store.
+A longer [checksum program](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=store) does the same thing at clock 32.
 
-<div data-lab="cpu" data-preset="x"></div>
+<a id="indirect-stores-to-display-memory"></a>
 
-The [checksum verdict](https://circt.io/blog/cpu8-display/#machine) uses the same address as **X**. At clock 48 the bus carries `$59` (Y) while **Cell byte** still reads zero. Advance to clock 49 to see the committed byte. The [Mandelbrot renderer](https://circt.io/blog/cpu8-mandelbrot/#machine) uses the same indirect store for its first character at `$0800`.
+## Write a character to the screen
 
-Read the [CPU8 book](https://circt.io/blog/series/cpu8/) or [open a fresh CPU8 board](https://circt.io/simulator/?runner=cpu) to use the full signal, memory and schematic views.
+The screen is part of memory, so a program can draw a character by storing a byte at the right address. A screen address is too large to fit in a one-byte instruction. The program therefore puts the address in memory at `$0E` and `$0F`, and uses an **indirect store**, which looks up the address there.
 
-**Reference** · [CPU8](../reference/cpu8.md)
+This program draws an X by storing `$58` at `$0B2A`. Find the moment when `mem_write_en` is 1 and check the address.
+
+<div data-lab="cpu" data-preset="x"><a hidden href="https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=x">Open this circuit on circt.io</a></div>
+
+The checksum program uses the same technique to [show its result](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=display), and another demo draws a [Mandelbrot set](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=pixel).
+
+Next, read the [CPU8 book](https://circt.io/books/cpu8/), or [open CPU8 in the full simulator](https://circt.io/simulator/?runner=cpu) to explore its memory and schematic.
+
+**Reference** · [CPU8 reference](../reference/cpu8.md)

@@ -1,15 +1,17 @@
 ---
-title: "Ruby and Verilog interoperability"
+title: "Convert between Ruby and Verilog"
 tags:
   - introduction
   - comparison
 ---
 
-A one-bit multiplexer has two data inputs and one select input. Run all eight input combinations before and after converting the Ruby design to Verilog and back. A reversed data port or inverted select bit fails this test.
+You can export a Ruby component as Verilog, and turn Verilog back into Ruby. This guide does both with a one-bit multiplexer, a circuit that uses a select input to choose between two data inputs. Running the same test before and after the round trip shows whether the conversion kept the behavior.
 
-## Define and test the multiplexer
+<a id="define-and-test-the-multiplexer"></a>
 
-Save this as `choose.rb` at the [workspace root](../installation/getting-started.md). The same method tests either the original component or a component raised from imported hardware.
+## Write the multiplexer and its test
+
+Save this as `choose.rb` in the [workspace](../installation/getting-started.md#get-the-workspace), because the second step needs the compiler. You can already [run it](../installation/getting-started.md#run-the-examples) with `ruby choose.rb`.
 
 ```ruby
 # choose.rb
@@ -33,16 +35,23 @@ def check_selector(component)
     expected = select_b == 1 ? b : a
     raise [select_b, a, b].inspect unless dut.get_output(:y) == expected
   end
+  puts '8 input combinations passed'
 end
 
 check_selector(Choose)
 ```
 
-Inside `behavior`, `mux` builds logic with two data paths. In the testbench, the Ruby conditional selects the expected value for one concrete input. A Ruby conditional over a signal object would test the object's truthiness during elaboration.
+```text
+8 input combinations passed
+```
 
-## Export Verilog and regenerate Ruby
+The circuit and its test make the same choice in different ways. Inside `behavior`, `mux` builds hardware with two data paths. In the test, a plain Ruby conditional picks the expected value for one set of inputs. A Ruby conditional wouldn't work inside the circuit, because it runs only once, while the circuit is being built.
 
-After [installing the compiler](../installation/dev-environment.md), save this second program as `round_trip.rb` beside `choose.rb`. Run `bundle exec ruby round_trip.rb`. It writes `choice.v` in the working directory. Use a fresh directory if you already have a file with that name.
+<a id="export-verilog-and-regenerate-ruby"></a>
+
+## Export to Verilog and import it again
+
+[Install the compiler](../installation/dev-environment.md), save this second program as `round_trip_mux.rb` beside `choose.rb` and run `bundle exec ruby round_trip_mux.rb`. It writes `choice.v` in the current directory, so use a fresh directory if you already have a file with that name.
 
 <!-- test:compiled -->
 ```ruby
@@ -56,13 +65,21 @@ imported = CIRCT.compile('choice.v', frontend: :systemverilog, top: 'Choose')
 raised = CIRCT::Raise.to_components(imported.mlir, top: 'Choose', strict: true)
 raise 'Could not raise selector' unless raised.success?
 check_selector(raised.components.fetch('Choose'))
-puts '8 input combinations passed'
 ```
 
-## Check the regenerated component
+<a id="check-the-regenerated-component"></a>
 
-The exported file contains a module, ports and selection logic. `circt-verilog` reads it back into hardware MLIR. **Raising** converts supported operations into Ruby classes you can edit. The test checks the regenerated class against the same eight decisions, independent of the compiler's temporary wire names.
+```text
+8 input combinations passed
+8 input combinations passed
+```
 
-For a larger project, [import a source tree](../synthesis/legacy-ip-integration.md) and inspect its report before deciding which modules to regenerate. To build a circuit with several copies of this selector, use [hierarchical connections](../basics/ports-and-interfaces.md).
+The first line comes from `choose.rb`, which runs its own check when it is loaded. The second is the regenerated component.
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md) · [HDL export](../reference/export.md)
+## What the round trip checks
+
+The program writes a Verilog module, reads it back with LLVM CIRCT's `circt-verilog` and then **raises** the result, which means converting it into a Ruby class you can edit. The test only looks at input and output pins, so it doesn't matter that the regenerated class uses different names internally. A swapped data input or an inverted select bit would fail it.
+
+For a larger project, [import the source files](../synthesis/legacy-ip-integration.md) and read the import report before deciding which modules to turn into Ruby. To use several copies of the multiplexer in one design, see [Ports and interfaces](../basics/ports-and-interfaces.md).
+
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Import and export formats](../reference/export.md)

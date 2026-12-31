@@ -6,11 +6,25 @@ tags:
   - ruby
 ---
 
-`require 'circt/components'` loads 57 components under `CIRCT::HDL`. Instantiate a component in a Ruby testbench or connect it as a [child module](../basics/ports-and-interfaces.md).
+The library has 57 ready-made components, from single gates to an ALU and a FIFO queue. Load them with `require 'circt/components'` and find them under `CIRCT::HDL`. You can test one on its own or [connect it inside your own component](../basics/ports-and-interfaces.md).
 
-## Component groups and pin notation
+<a id="choose-another-part"></a>
 
-Each table shows the default pins. A bare name such as `clk` is one bit. The suffix in `a:8` means the pin named `a` carries eight bits. In Ruby use `:a` as the pin name.
+## Choose a component
+
+| Task | Start with | What to check |
+| --- | --- | --- |
+| Select one of four inputs | `Mux4` | The order of the inputs |
+| Count leading zeros | `LZCount` | An input of all zeros, and the width of the count |
+| Add two bytes | `RippleCarryAdder` | Carry and signed overflow |
+| Store a partial result | `Register` | Whether reset or enable wins |
+| Queue requests | `FIFO` | Empty, full, and wrapping around the end |
+
+<a id="component-groups-and-pin-notation"></a>
+
+## How to read the pin tables
+
+The tables below list each component's pins at their default widths. A name on its own, such as `clk`, is one bit wide. A number after a colon is a width, so `a:8` is a pin named `a` that is eight bits wide. In Ruby code the pin name is `:a`, without the width.
 
 - [Gates and bitwise logic](#gates-and-bitwise-logic) and [Routing and encoding](#routing-and-encoding)
 - [Arithmetic](#arithmetic) and [Comparison and bit manipulation](#comparison-and-bit-manipulation)
@@ -19,7 +33,7 @@ Each table shows the default pins. A bare name such as `clk` is one bit. The suf
 
 ## Gates and bitwise logic
 
-The single-bit gates use `a0` and `a1`. The byte-wide operators use `a` and `b`. When disabled, `TristateBuffer` drives zero. Model a high-impedance line separately if your target needs it.
+The single-bit gates name their inputs `a0` and `a1`, while the byte-wide versions use `a` and `b`. `TristateBuffer` outputs zero when it is disabled. It doesn't model a disconnected (high-impedance) line, so handle that separately if your target needs it.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -31,7 +45,7 @@ The single-bit gates use `a0` and `a1`. The byte-wide operators use `a` and `b`.
 
 ## Routing and encoding
 
-A mux selects one input. A demux routes an input to one selected output. The priority encoders return the index of the highest set bit. Check `valid` to distinguish a zero input from an input with only bit zero set.
+A mux passes one of several inputs to its output, and a demux sends one input to one of several outputs. The encoders return the position of the highest bit that is set. An input of zero and an input with only bit 0 set both give position 0, so use `valid` to tell them apart.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -47,7 +61,7 @@ A mux selects one input. A demux routes an input to one selected output. The pri
 
 ## Arithmetic
 
-For subtraction, `AddSub` raises `cout` on a borrow. `Divider` signals division by zero by setting `div_by_zero` and clearing both results. The [ALU reference](./combinational-logic.md#read-the-arithmetic-flags) covers all 16 operations and compares signed overflow with unsigned carry.
+When `AddSub` subtracts, its `cout` means that a borrow occurred. When `Divider` is asked to divide by zero, it sets `div_by_zero` and outputs zero for both results. The [ALU guide](./combinational-logic.md#read-the-carry-and-overflow-flags) lists all 16 operations and explains the difference between carry and overflow.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -63,7 +77,7 @@ For subtraction, `AddSub` raises `cout` on a borrow. `Divider` signals division 
 
 ## Comparison and bit manipulation
 
-For a signed comparison set `signed_cmp` high. Sign extension copies the high bit into every added bit. Zero extension fills them with zeros. See [signals and widths](../basics/signals-and-types.md) for bit indexing and slicing.
+Set `signed_cmp` high to compare two values as signed numbers. To make a value wider, use `SignExtend` for signed numbers, which copies the top bit, or `ZeroExtend` for unsigned numbers, which adds zeros. [Signals, widths and signed values](../basics/signals-and-types.md) explains how to select individual bits.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -77,7 +91,7 @@ For a signed comparison set `signed_cmp` high. Sign extension copies the high bi
 
 ## Flip-flops and latches
 
-The latch is level sensitive. With `en` high, reset wins if both `s` and `r` are set. For a flip-flop check [reset timing](./sequential-logic.md#reset-and-initialization) independently of the clock and enable pins.
+A flip-flop changes on a clock edge, while `SRLatch` has no clock and responds whenever `en` is high. If both `s` and `r` are set on the latch, reset wins. The flip-flops differ in when their reset takes effect, which [Reset options](./sequential-logic.md#reset-options) explains.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -89,7 +103,7 @@ The latch is level sensitive. With `en` high, reset wins if both `s` and `r` are
 
 ## Registers and counters
 
-The shift register has a serial input `d_in` and a parallel input `d`. A parallel load has priority over a shift. With `dir` low it shifts right, exposing the least significant bit on `d_out`. See the [counter test](./sequential-logic.md#count-up-load-or-hold) for load, hold and rollover.
+`ShiftRegister` can take one bit at a time on `d_in` or a whole byte on `d`. If you ask for both at once, loading the byte wins. With `dir` low it shifts right, so the lowest bit appears on `d_out` first. For `Counter`, the [counter example](./sequential-logic.md#counter-rollover-and-load-priority) shows loading, holding and wrapping.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -102,7 +116,7 @@ The shift register has a serial input `d_in` and a parallel input `d`. A paralle
 
 ## Memory and queues
 
-A RAM stores 256 bytes. The register file addresses eight registers, each one byte wide. The [memory guide](./memory-components.md) explains synchronous writes, read timing, initialization and queue boundaries.
+By default the RAMs and the ROM hold 256 bytes, `RegisterFile` holds eight and the queues hold 16. The [memory guide](./memory-components.md) explains when reads and writes take effect and what to test at the limits.
 
 | Component | Inputs | Outputs |
 | --- | --- | --- |
@@ -113,14 +127,16 @@ A RAM stores 256 bytes. The register file addresses eight registers, each one by
 | `FIFO` | `clk` `rst` `wr_en` `rd_en` `din:8` | `dout:8` `empty` `full` `count:5` `wr_ptr:4` `rd_ptr:4` |
 | `Stack` | `clk` `rst` `push` `pop` `din:8` | `dout:8` `empty` `full` `sp:5` |
 
-## Inspect port metadata in Ruby
+<a id="inspect-port-metadata-in-ruby"></a>
 
-Default widths differ. For example, the full adder takes three individual bits while the ripple adder takes two bytes and a one-bit carry. From the [workspace](../installation/getting-started.md), save this as `ports.rb` and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib ports.rb`. Change the list to inspect any part above.
+## List a component's ports in Ruby
+
+The tables above show default widths. To list the ports of any component yourself, save this as `ports.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby ports.rb`. Change the names in the first list to look at other parts.
 
 ```ruby
 require 'circt/components'
 
-%w[FullAdder RippleCarryAdder RegisterFile].each do |name|
+%w[FullAdder RegisterFile].each do |name|
   part = CIRCT::HDL.const_get(name, false)
   puts name
   part._ports.each do |pin|
@@ -132,15 +148,31 @@ ports = CIRCT::HDL::Register._ports(width: 16)
 raise 'width mismatch' unless ports.find { |pin| pin.name == :q }.width == 16
 ```
 
-`_ports` is class metadata in this SDK revision. It reports default widths unless supplied with parameter overrides. The last two lines check the output of a 16-bit register without constructing an instance. Use this for discovery. Test your design through its public pins.
+```text
+FullAdder
+  in a (1)
+  in b (1)
+  in cin (1)
+  out sum (1)
+  out cout (1)
+RegisterFile
+  in clk (1)
+  in we (1)
+  in waddr (3)
+  in raddr1 (3)
+  in raddr2 (3)
+  in wdata (8)
+  out rdata1 (8)
+  out rdata2 (8)
+```
 
-## Design a controller
+`_ports` reports the default widths unless you pass parameters. The last two lines pass `width: 16` and check that the register's output becomes 16 bits wide. This is a convenient way to explore the library, but the method isn't a stable API, so avoid relying on it in your own designs and tests.
 
-Use [state machines](./state-machines.md) to sequence a read, wait for a response and decide when a result is valid. The [CPU8 walkthrough](https://circt.io/blog/series/cpu8/) shows these decisions spread across a decoder, controller, accumulator and memory bus.
+<a id="cross-checking-zero-detection-with-population-count"></a>
 
-## Cross-checking zero detection with population count
+## Use two components together
 
-A population count gives the number of asserted bits. A zero detector asserts its flag when every bit is low. Both operate on the same byte, but the count needs four output bits to represent eight.
+`PopCount` counts how many bits of a byte are 1, and `ZeroDetect` reports whether all of them are 0. The two should always agree: the zero flag is 1 exactly when the count is 0. This program checks that for all 256 byte values. Save it as `library.rb` and run `ruby library.rb`.
 
 <figure class="circuit-figure">
   <div class="drawing flow">
@@ -151,10 +183,6 @@ A population count gives the number of asserted bits. A zero detector asserts it
     <div class="node"><span>Outputs</span><small>Four-bit count and one-bit flag</small></div>
   </div>
 </figure>
-
-A useful invariant connects these parts. The zero flag should be one exactly when the count is zero. Check every possible byte, including the all-ones case.
-
-Set up the [workspace](../installation/getting-started.md). Save `library.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib library.rb`.
 
 ```ruby
 require 'circt/components'
@@ -170,20 +198,19 @@ empty = CIRCT::HDL::ZeroDetect.new('empty')
   raise 'wrong count' unless n == byte.digits(2).sum
   raise 'wrong flag' unless empty.get_output(:zero) == (n.zero? ? 1 : 0)
 end
+puts '256 values passed'
 ```
 
-The testbench supplies the same value to two components. In a larger design a single parent port can fan out to both instances through explicit `port` connections.
+```text
+256 values passed
+```
 
-### Choose another part
+Here the test supplies the same value to both components. In a larger design you would connect one input port to both of them, as shown in [Ports and interfaces](../basics/ports-and-interfaces.md).
 
-| Task | Start with | Check |
-| --- | --- | --- |
-| Select one of four inputs | `Mux4` | Selector order |
-| Count leading zeros | `LZCount` | All-zero input and count width |
-| Add two bytes | `RippleCarryAdder` | Carry and signed overflow |
-| Store a partial result | `Register` | Enable and reset priority |
-| Queue requests | `FIFO` | Empty, full and pointer wrap |
+<a id="design-a-controller"></a>
 
-The [pin tables](#component-groups-and-pin-notation) include a pin discovery program. Use [hierarchy diagrams](../tools/diagrams.md) to check how the reusable parts connect.
+## Next steps
+
+To decide what happens and when, for example to start a read, wait for the response and then store it, use a [state machine](./state-machines.md). The book [From Digital Logic to an 8-bit CPU](https://circt.io/books/cpu8/) builds a processor from parts like these.
 
 **Reference** · [Component behavior](../reference/components.md)

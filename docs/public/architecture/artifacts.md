@@ -1,26 +1,28 @@
 ---
-title: "Artifacts, source maps and caches"
+title: "Compiled models and other build files"
 tags:
   - architecture
   - compiler
   - artifacts
 ---
 
-Use MLIR text for code review, bytecode to resume compilation and the compiled model directory to run a simulation on a compatible worker. The directory includes a manifest that identifies the design, backend, toolchain and build options.
+Compiling a design can produce several kinds of file. This page explains which one to keep, how to run a saved model on another computer, and how the cache works.
 
-| Artifact | Keep it for |
+| File or value | Keep it to |
 | --- | --- |
-| `design.firrtl` | Replaying the [original FIRRTL input](../reference/compiler.md#compile-firrtl) from the Ruby or FIRRTL frontend |
-| `design.mlir` | Human inspection of the full verified unit |
-| `design.bytecode` | Binary input to `frontend: :mlir` with the pinned toolchain |
-| `design.debug_map.to_h` | Source locations, operation identifiers and signal mappings |
-| `CIRCT::Codegen.verilog(design)` | External HDL tools and synthesis |
-| Model directory | Running a particular backend, target and ABI |
-| VCD trace | Reviewing a specific simulation and its stimulus |
+| `CIRCT::Codegen.verilog(design)` | Use the design in other hardware tools |
+| Model directory | Run a simulation again without compiling |
+| `design.bytecode` | Continue compiling later with the same compiler version |
+| `design.mlir` | Read or review the compiled circuit |
+| `design.firrtl` | Repeat the compilation from its [FIRRTL input](../reference/compiler.md#compile-firrtl) |
+| `design.debug_map.to_h` | Connect signals to the source code that drives them |
+| VCD recording | Review what happened in one simulation |
 
-## Build and cache a simulation model
+<a id="build-and-cache-a-simulation-model"></a>
 
-Use the [native interpreter setup](../installation/dev-environment.md#add-native-simulation). Save the following as `build_model.rb` and run `bundle exec ruby build_model.rb`. It creates a cache under `build/models` and writes the path of the resulting directory to `invert.path`.
+## Build and save a model
+
+This program builds a model of a five-bit inverter in `build/models` and writes its location to `invert.path`. [Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) first, then save it as `build_model.rb` and run `bundle exec ruby build_model.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -32,15 +34,16 @@ design = CIRCT.compile(CIRCT::HDL::BitwiseNot, frontend: :ruby,
 model = CIRCT::Backends.default.build(design, backend: :interpreter,
                                       cache: 'build/models', debug: true)
 File.write('invert.path', File.dirname(model.path))
-puts model.model_id
-p model.manifest.fetch('ports')
+puts "built model #{model.model_id[0, 8]}"
 ```
 
-The manifest includes the top, port types, model ID, design fingerprint, profile, backend, target, tool versions, options, capabilities, ABI and artifact digests. `debug: true` additionally writes `sources.json`. Copy the **whole directory** to a compatible host. A file path on the build host is only a convenience for this local example.
+A model is a **directory**, not a single file. Its manifest records the design, engine, platform, tool versions and options, along with a checksum for each file. With `debug: true`, it also contains `sources.json`, which connects signals to source code.
 
-## Load the cached model in a separate process
+<a id="load-the-cached-model-in-a-separate-process"></a>
 
-Run `bundle exec ruby replay.rb` from the same directory. The plugin knows how to open its model. Pass build options when building, and leave them off when opening an existing model.
+## Run the saved model
+
+This second program opens the model without compiling anything. Save it as `replay.rb` in the same directory and run `bundle exec ruby replay.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -51,21 +54,34 @@ CIRCT::Session.open(model) do |sim|
   sim.poke(:a, 2).evaluate.expect(:y, 29)
   sim.poke(:a, 31).evaluate.expect(:y, 0)
 end
-p model.origins('y')
+puts 'replay passed'
 ```
 
-Only open trusted artifacts. The loader checks identities and digests to catch corruption and stale files. These checks do not establish who produced a native binary. A mismatch is an error. Rebuild from the pinned sources into a fresh cache directory and compare the manifests.
+```text
+replay passed
+```
 
-## Resolve a signal to its Ruby source
+To use a model on another computer, copy the whole directory. The other computer needs the same platform and a matching version of the engine.
 
-`design.debug_map.resolve('y')` returns source spans. The version 1 map ties operations, operands, typed results and origins to verified bytecode. One fused operation can have multiple origins. A map can survive saving the verified bytecode, while `design.fingerprint` also records the original compiler input. The older `design.source_map` describes elaborated modules and reuse.
+> [!WARNING]
+> Open only models you trust, because they can contain native code. The loader's checks find damaged or outdated files, but they can't tell you who made them.
 
-When compiling saved content with `hints:`, include the source files used by the emitter. Changed file contents invalidate their hints. In a debugger use the signal's physical name from the flat design or schematic. The [debugging guide](../tools/debugging.md) walks from a trace back to Ruby.
+If the loader reports a mismatch, build the model again in an empty cache directory.
 
-## Cache behavior
+<a id="resolve-a-signal-to-its-ruby-source"></a>
 
-The default model cache lives under `$XDG_CACHE_HOME/rhdl/models`, falling back to `~/.cache/rhdl/models`. Changing the top, parameters, memory image, backend options or tool identity can select a different entry. Each new session has its own runtime state.
+## Find the source of a signal
 
-Board runners also maintain build receipts for device wrappers. Their [build manifest](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/build_manifest.rb) tracks HDL, included headers, tools and options. Arcilator receipts cover the executable and state layout together. Keep a board snapshot with the compatible model and layout. A browser snapshot has a different contract from a native model directory.
+`design.debug_map.resolve('y')` returns the places in your Ruby code that drive the signal `y`. There can be more than one, because the compiler sometimes joins several operations together. Use the signal's full name, as shown in the schematic or in a recording. [Debug a circuit](../tools/debugging.md) shows how to get from a wrong value to the code behind it.
+
+If you compile saved MLIR and pass `hints:`, include the original source files as well. Hints are ignored for any file that has changed. You may also see `design.source_map`, which is an older version of this feature that describes whole modules.
+
+<a id="cache-behavior"></a>
+
+## How the cache works
+
+Models are cached in `$XDG_CACHE_HOME/rhdl/models`, or in `~/.cache/rhdl/models` if that variable isn't set. The cache notices when you change the top module, parameters, memory contents, engine options or tools, and builds a new model. Sessions never share register or memory values, even when they use the same model.
+
+The larger example boards keep an extra [build record](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/build_manifest.rb) of their Verilog, headers, tools and options. If you save the state of a board, keep it together with the model it came from, because it won't load into a different one. Browser snapshots use another format and can't be opened as models.
 
 **Reference** · [Compiler API](../reference/compiler.md)

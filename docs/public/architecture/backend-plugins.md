@@ -1,18 +1,20 @@
 ---
-title: "Register a simulator backend"
+title: "Write a simulation backend"
 tags:
   - architecture
   - simulation
   - ruby
 ---
 
-A backend turns a verified design into a runnable model and opens independent runtimes over that model. The compiler continues to choose how the input is read. The registry decides where the result can run.
+A backend prepares a design and runs it. If you have your own simulator, you can add it as a backend and use it through the normal session API, with the same tests as the built-in engines.
 
-## A table-driven engine
+<a id="a-table-driven-engine"></a>
 
-The workspace includes a [small Ruby backend](https://github.com/circtio/circt-workspace/blob/main/examples/backends/truth_table.rb). It enumerates a combinational design with the native interpreter once. The resulting table needs one index per input combination. A three-bit input has eight rows. Twelve bits require 4,096 rows.
+## Try a small backend
 
-Save this in the workspace root as `table.rb`. Install the [native interpreter](../installation/dev-environment.md#add-native-simulation) and run `bundle exec ruby table.rb`.
+The workspace contains a [short example in Ruby](https://github.com/circtio/circt-workspace/blob/main/examples/backends/truth_table.rb). It works out the answer to every possible input in advance and stores the answers in a table, so running it only means looking up a row.
+
+[Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines), which the example uses to fill its table. Save this as `table.rb` at the workspace root and run `bundle exec ruby table.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -29,27 +31,53 @@ registry.register(:table, TruthTable::Builder.new, capabilities: [:signals])
 vectors = 8.times.map { |a| { inputs: { a: a }, outputs: { y: 7 - a } } }
 
 CIRCT::Session.open(design, backend: :table, registry: registry) do |sim|
-  p CIRCT::Test.check(sim, vectors)
+  results = CIRCT::Test.check(sim, vectors)
+  puts results.each_with_index.map { |row, a| "#{a}->#{row[:y]}" }.join(' ')
 end
 ```
 
-The table supports at most twelve input bits, one output of 1–64 bits and combinational logic only. Multiple outputs would need a different encoding. A sequential design would also need to include its current state in each transition.
+```text
+0->7 1->6 2->5 3->4 4->3 5->2 6->1 7->0
+```
 
-## Implement a builder
+A table doubles in size with every extra input bit. Three bits need eight rows and twelve bits need 4,096, which is the most this example accepts. It also accepts only one output, up to 64 bits wide, and no clock.
 
-| Method | Responsibilities |
+<a id="implement-a-builder"></a>
+
+## Prepare a design: the builder
+
+A backend has two parts. The first is a builder with two methods.
+
+| Method | What it should do |
 | --- | --- |
-| `build(design, target:, **options)` | Validate supported constructs and widths, lower the design, return a model or in-memory handle. |
-| `open(model)` | Allocate a new runtime with private state for this session. |
+| `build(design, target:, **options)` | Reject anything you don't support, translate the design and return a model |
+| `open(model)` | Start a new run with its own registers and memory |
 
-`CIRCT::Model.build` can store a file with its [build identity](./artifacts.md). Record the backend name, target, engine version, tool dependencies, options and capabilities. The registry checks a persisted model's backend, target, design fingerprint and top. A private in-memory handle leaves identity checks to the plugin.
+To save models to disk, use `CIRCT::Model.build`, which stores the [information needed to recognize them later](./artifacts.md). Record your backend's name, target, version, tools, options and capabilities. When someone opens a saved model, the registry checks that it matches. If you only keep models in memory, that check is up to you.
 
-## Implement and test a runtime
+<a id="implement-and-test-a-runtime"></a>
 
-For `:signals`, implement `has_signal?`, `poke`, `peek`, `evaluate`, `tick` and `close`. The session passes string names. Reject attempts to drive outputs. `evaluate` settles inputs and `tick` commits pending edges using old state before exposing the next outputs. A combinational engine can make `tick` an alias of `evaluate`.
+## Run a design: the runtime
 
-Register only the supported `targets:`, `profiles:` and `capabilities:`. Defaults select the current Ruby platform and `hw-comb-seq-1`. The session intersects registry capabilities with those in a saved manifest. Add trace or checkpoint operations only when the runtime implements them. Unsupported operations raise `CIRCT::Sim::Unsupported`.
+The second part is the object that `open` returns. It needs these methods.
 
-Test the smallest and largest supported widths, a rejected circuit, two sessions with different inputs, a cache reload and cleanup after an assertion failure. The [session contract](../simulation/rtl-simulation.md) and [verification guide](../tools/verification.md) cover the same checks from the caller's side.
+| Method | What it should do |
+| --- | --- |
+| `has_signal?`, `poke`, `peek` | Find, set and read a signal. Names arrive as strings. Refuse to set an output. |
+| `evaluate` | Let the logic settle |
+| `tick` | Apply the pending clock edges. Every register must use the values from before the edge. If you don't support clocks, this can do the same as `evaluate`. |
+| `close` | Free any resources |
 
-**Reference** · [Compiler API](../reference/compiler.md) · [Simulation semantics](../reference/simulation.md)
+When you register the backend, list only the `targets:`, `profiles:` and `capabilities:` it really supports. The default target is the platform Ruby is running on, and the default profile is `hw-comb-seq-1`. Add recording or save-and-restore only if you implement them. Anything you leave out raises `CIRCT::Sim::Unsupported` when it's used.
+
+Before relying on your backend, test these cases:
+
+- the smallest and largest widths you accept
+- a circuit you should reject
+- two sessions open at once, with different inputs
+- a model loaded from the cache
+- a check that fails, to make sure that `close` still runs
+
+[Simulate a compiled circuit](../simulation/rtl-simulation.md) describes how sessions behave for the person using your backend.
+
+**Reference** · [Compiler API](../reference/compiler.md) · [Simulation API](../reference/simulation.md)

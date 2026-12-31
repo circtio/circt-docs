@@ -1,12 +1,12 @@
 ---
-title: "Compilation pipeline"
+title: "How a design is compiled"
 tags:
   - architecture
   - compiler
   - ruby
 ---
 
-Compile after selecting the parameters, memory contents and top module. Keep the returned `CIRCT::Design` and pass it to each consumer. This makes the compiler input reproducible even if a testbench later changes the Ruby object.
+`CIRCT.compile` turns a component into a **design**: a checked circuit with fixed widths, memory contents and pins. You can then simulate that design, draw it or export it as Verilog. Because all of these start from the same design, they always describe the same circuit.
 
 <figure class="circuit-figure">
   <div class="drawing">
@@ -30,27 +30,59 @@ Compile after selecting the parameters, memory contents and top module. Keep the
       <a class="node" href="../synthesis/gate-synthesis.md"><span>Netlist</span><small>Lower to gates</small></a>
     </div>
   </div>
-  <figcaption>Choose one source at the top. Once verified, the same design can feed all three consumers. Follow any block to inspect its interface.</figcaption>
+  <figcaption>A design starts from one of the sources at the top. After it has been checked, you can use it for anything at the bottom. Select a block to read more about it.</figcaption>
 </figure>
 
-## Follow a design through the compiler
+<a id="follow-a-design-through-the-compiler"></a>
 
-| Stage | Input → result | Check at this boundary |
+## The steps of a compilation
+
+| Step | What happens | If something looks wrong, check |
 | --- | --- | --- |
-| Elaboration | Ruby class and parameters → component hierarchy | Port widths, instance names, parameter values |
-| Ruby emission | Hierarchy → FIRRTL circuit | Specialized modules, source locations and memory images |
-| FIRRTL lowering | Circuit → HW, Comb and Seq MLIR | Width inference, register resets and SDK annotations |
-| Verification | Hardware MLIR → verified bytecode | Compiler release, diagnostics, unknown operations |
-| Projection | Verified unit → typed module views | Top interface and source locations |
-| Target preparation | Design → netlist, HDL or backend model | Target capabilities and test vectors |
+| 1. Build the circuit (elaboration) | Ruby runs your class with its parameters and connects the components inside it | Port widths, instance names and parameter values |
+| 2. Write FIRRTL | The Ruby frontend describes the circuit in [FIRRTL](../reference/glossary.md#firrtl), a hardware language used by compilers | Module names, source locations and memory contents |
+| 3. Translate to hardware MLIR | LLVM CIRCT's `firtool` works out any missing widths and turns the circuit into basic hardware operations | Register resets |
+| 4. Verify | The compiler checks that every operation is well formed and saves the result as bytecode | The compiler version, error messages and unknown operations |
+| 5. Read the result | Ruby loads the checked modules so that you can inspect them | The top module's pins |
+| 6. Prepare the output | The design becomes a simulation model, a netlist or Verilog | What the simulator supports, and your test vectors |
 
-A tool that produces [FIRRTL](../reference/compiler.md#compile-firrtl) can start at the lowering stage. Existing hardware MLIR and normalized HDL imports join at verification. Every compiled backend receives a verified design. The reference interpreter executes Ruby directly.
+Not every design goes through all six. A tool that already produces [FIRRTL](../reference/compiler.md#compile-firrtl) starts at step 3, and imported Verilog or existing MLIR starts at step 4. The Ruby interpreter skips compilation altogether and runs your class directly.
 
-`CIRCT.compile` creates a compiler for a single call. Keep a `CIRCT::Compiler` object when you need [local registered frontends](./custom-frontends.md).
+<a id="specializing-an-interface-at-elaboration"></a>
 
-## Capture the contents of a ROM
+## Compile one class at two widths
 
-Run this with `bundle exec ruby capture.rb` after [compiler setup](../installation/dev-environment.md). Each compile captures the current image in an initialized ROM. The first design retains its own identity when the Ruby testbench replaces a byte.
+Parameters are fixed when the circuit is built. A width of 5 decides how many wires there are, while the number 5 on an input is only a value travelling along them. To change a width, you compile another design.
+
+This program compiles the same inverter at two widths. After [setting up the compiler](../installation/dev-environment.md), save it as `interfaces.rb` at the workspace root and run `bundle exec ruby interfaces.rb`.
+
+<!-- test:compiled -->
+```ruby
+require 'circt/components'
+require 'circt/core'
+
+designs = [5, 8].map do |bits|
+  d = CIRCT.compile(CIRCT::HDL::BitwiseNot, frontend: :ruby,
+                    top: 'Invert', parameters: { width: bits })
+  puts d.interface.map { |port| "#{port.name} is #{port.width} bits wide" }.join(', ')
+  raise 'width mismatch' unless d.interface.all? { |pin| pin.width == bits }
+  d
+end
+raise 'reused an incompatible design' if designs.map(&:fingerprint).uniq.size != 2
+```
+
+```text
+a is 5 bits wide, y is 5 bits wide
+a is 8 bits wide, y is 8 bits wide
+```
+
+Each design has a **fingerprint**, an identifier calculated from its contents. The program checks that the two are different, which is how the toolkit avoids using a model built for the wrong width.
+
+<a id="capture-the-contents-of-a-rom"></a>
+
+## Compile a ROM with its contents
+
+Memory contents are part of the design as well. If you load a ROM and compile it, the design keeps the bytes that were in it at that moment, even if you change the Ruby object later. Save this as `capture.rb` and run `bundle exec ruby capture.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -65,14 +97,20 @@ rom.load_contents([0x11, 0x20])
 second = CIRCT.compile(rom, frontend: :ruby, top: 'Boot')
 raise 'image change missing' if first.fingerprint == second.fingerprint
 raise 'interface changed' unless first.interface.map(&:to_h) == second.interface.map(&:to_h)
-puts first.fingerprint, second.fingerprint
+puts 'same pins, different designs'
 ```
 
-Use a **class** with `parameters:` to specialize the hardware. Use an **instance** when a loader has already initialized memory or chosen parameter values. An instance has fixed parameters and cannot accept a second set at compile time. Distinct child images can require distinct definitions even if both children share a Ruby class.
+```text
+same pins, different designs
+```
 
-## Compile a saved unit
+This example compiles an **object**, because the ROM had already been loaded. In most other cases, compile a **class** and pass `parameters:`. You can't pass parameters along with an object, because its parameters are already fixed.
 
-This independent example reloads bytes directly. `frontend: :mlir` takes the contents, so use `File.binread` for a file. Supply the top explicitly when a library contains more than one possible root.
+<a id="compile-a-saved-unit"></a>
+
+## Load a design you saved
+
+You can save a design's bytecode and compile it again later without the original Ruby class. `frontend: :mlir` expects the contents and not a filename, so read a file with `File.binread` first. If the file contains several modules, name the one you want with `top:`. Save this as `reload.rb` and run `bundle exec ruby reload.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -83,63 +121,27 @@ original = CIRCT.compile(CIRCT::HDL::FullAdder, frontend: :ruby, top: 'Add')
 loaded = CIRCT.compile(original.bytecode, frontend: :mlir, top: 'Add')
 raise 'wrong top' unless loaded.top_name == 'Add'
 raise 'changed interface' unless loaded.interface.map(&:to_h) == original.interface.map(&:to_h)
-puts CIRCT::Codegen.verilog(loaded)
+puts "loaded #{loaded.top_name} with #{loaded.interface.size} pins"
 ```
 
-Text and bytecode can describe the same hardware while carrying different build fingerprints. Use a shared [test vector suite](../tools/verification.md) to check behavior. Use the [artifact identity](./artifacts.md) to decide whether a stored model matches a build.
-
-## Locate a failed stage
-
-A `CIRCT::FrontendError` points to input dispatch, frontend options or a source translator. A `CIRCT::InvalidModule` reports verifier diagnostics. If top selection fails, inspect the module names and pass the exact symbol, including case. A successful import can still contain an external declaration or operation an engine cannot execute. Check the [import report](../synthesis/legacy-ip-integration.md) and the engine's supported profile before building a model.
-
-## Specializing an interface at elaboration
-
-One component can supply a testbench, a schematic and an HDL export. The verified design keeps the top module and its pin types consistent across those consumers.
-
-A software build can specialize an implementation before runtime. The hardware equivalent is elaboration. A width of five determines how many bits a circuit contains. A value of five is one possible input to that circuit.
-
-<figure class="circuit-figure">
-  <div class="drawing flow">
-    <div class="node"><span>Source</span><small>Ruby class, loaded instance or HDL</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Verified design</span><small>Typed ports, modules and wiring</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Consumer</span><small>Session, schematic, netlist or Verilog</small></div>
-  </div>
-</figure>
-
-The runtime acts on a particular design. Changing a ROM image or a width means compiling another design. Changing the input bits takes a simulation step or evaluation.
-
-The two generated inverters use the same Ruby definition. Their port widths and design fingerprints differ. Both expose the same pair of signal names.
-
-Set up the [compiler environment](../installation/dev-environment.md). Save `interfaces.rb` at the workspace root and run `bundle exec ruby interfaces.rb`.
-
-<!-- test:compiled -->
-```ruby
-require 'circt/components'
-require 'circt/core'
-
-designs = [5, 8].map do |bits|
-  d = CIRCT.compile(CIRCT::HDL::BitwiseNot, frontend: :ruby,
-                    top: 'Invert', parameters: { width: bits })
-  p d.interface.map { |port| [port.name, port.width] }
-  raise 'width mismatch' unless d.interface.all? { |pin| pin.width == bits }
-  d
-end
-raise 'reused an incompatible design' if designs.map(&:fingerprint).uniq.size != 2
+```text
+loaded Add with 5 pins
 ```
 
-Inspect `designs.first.mlir` to see the five-bit constant and XOR. `designs.first.bytecode` contains the verified binary representation. The compiler can read either form.
+The text and bytecode versions of a design can have different fingerprints even though they describe the same circuit. To find out whether two designs *behave* the same, run the same [test vectors](../tools/verification.md) on both. Use the fingerprint only to decide whether a saved model belongs to a design.
 
-### Choose a boundary to test
+<a id="locate-a-failed-stage"></a><a id="choose-a-boundary-to-test"></a>
 
-| Boundary | What to verify | Guide |
+## If compilation fails
+
+| What you see | What it means | What to do |
 | --- | --- | --- |
-| Elaboration | Expected port names, parameters and memory contents | [Compilation stages](#follow-a-design-through-the-compiler) |
-| Verification | Valid operations and a unique top | [Dialects](dialects-and-passes.md) |
-| Model build | Backend, target and artifact identity | [Artifacts](artifacts.md) |
-| Execution | A known output after each input transition | [Session tests](../tools/verification.md) |
+| `CIRCT::FrontendError` | The input couldn't be read or translated | Check the frontend name, its options and the source |
+| `CIRCT::InvalidModule` | The circuit was translated but isn't valid | Read the verifier's messages, which name the operation |
+| The top module can't be chosen | There are several candidates, or the name doesn't match | Pass the exact name with `top:`, including upper and lower case |
+| Compilation succeeds but the simulator refuses the design | It uses something this simulator doesn't support, or a module without source code | Read the [import report](../synthesis/legacy-ip-integration.md) and try another engine |
+| Everything succeeds but the answers are wrong | The circuit is valid but doesn't do what you intended | [Test its behavior](../basics/testing-with-rspec.md) |
 
-Bring in a [custom frontend](custom-frontends.md) to change which source objects are accepted. Register a [backend plugin](backend-plugins.md) to change how a verified design runs.
+`CIRCT.compile` creates a new compiler for each call. Keep a `CIRCT::Compiler` object of your own only if you [add a frontend](./custom-frontends.md).
 
 **Reference** · [Compiler API](../reference/compiler.md)

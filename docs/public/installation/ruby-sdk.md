@@ -6,11 +6,11 @@ tags:
   - packages
 ---
 
-The Ruby SDK is split into small gems. A test that only needs gates can load the component library. A compiler service can inspect a design without loading the Ruby hardware frontend. The workspace pins the versions used together in these guides.
+The Ruby SDK is made up of small gems, so a program can load only the parts it uses. This page shows how to install them, and lists what each one provides.
 
 ## Install from RubyGems
 
-Use Ruby 3.1 or later. The [CIRCT prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) installs the 17 SDK gems, including the test library and CLI. Building `fiddle` requires a C compiler, Make and the development headers for libffi and your Ruby version. For system Ruby on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
+You need Ruby 3.1 or later. The [`circt` gem](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) installs all 17 SDK gems, including the test library and the command-line tool. One of its dependencies, `fiddle`, is compiled during installation, so you also need a C compiler, Make and the development headers for libffi and Ruby. If you use the system Ruby on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
 gem install circt --pre
@@ -18,11 +18,15 @@ ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-The examples use version `0.1.0.pre.1`. To pin this version with Bundler, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile. Run `bundle install` and prefix Ruby commands with `bundle exec`. For small circuits that only need the interpreter, [install the DSL alone](./getting-started.md#install-the-interpreter).
+These docs use version `0.1.0.pre.1`. To fix that version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`.
 
-## Ruby entry points
+If you only want to write and test small circuits, you can [install the DSL alone](./getting-started.md#install-the-interpreter).
 
-With the installed SDK, run `ruby example.rb`. From an [initialized source checkout](./getting-started.md#get-the-workspace), use `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb` for simple components. For full SDK programs follow [Development environment](./dev-environment.md), then use `bundle exec ruby example.rb`.
+<a id="ruby-entry-points"></a>
+
+## What each package provides
+
+Load a part of the SDK with `require`. [Run the examples](./getting-started.md#run-the-examples) explains which command to use for each kind of program.
 
 | Require path | What it provides |
 | --- | --- |
@@ -44,11 +48,11 @@ With the installed SDK, run `ruby example.rb`. From an [initialized source check
 | `circt/cli` | CLI and task implementations |
 | `circt` | SDK umbrella, built-in session adapters and compatibility layer |
 
-For an individual gem name, replace the slash in a require path with a dash, including both slashes in `circt/sim/gates`. The [entry point tests](https://github.com/circtio/circt-rb/blob/main/test/entrypoints.rb) load each in isolation. `circt/verifier` is a focused entry point in `circt-core`.
+To install one part on its own, turn its require path into a gem name by replacing each slash with a dash. For example, `circt/sim/gates` is in the gem `circt-sim-gates`. The exception is `circt/verifier`, a smaller entry point inside `circt-core`. The [entry point tests](https://github.com/circtio/circt-rb/blob/main/test/entrypoints.rb) load each part separately.
 
 ## Test a library half adder
 
-Save the following as `half_adder.rb`. The two one-bit inputs can produce a two-bit answer. The carry travels on its own wire.
+A half adder adds two one-bit numbers. The answer can need two bits, so it comes out as a sum and a carry. Save this as `half_adder.rb` and run `ruby half_adder.rb`.
 
 ```ruby
 require 'circt/components'
@@ -62,22 +66,28 @@ end
 p CIRCT::Test.check(adder, vectors).last
 ```
 
-Run `ruby half_adder.rb` with the SDK installed. The final row has `sum` equal to 0 and `cout` equal to 1. The [test API](../basics/testing-with-rspec.md) raises on the first mismatched pin.
+```text
+{:sum=>0, :cout=>1}
+```
 
-## Board packages
+The program prints the last case, where 1 + 1 gives a sum of 0 and a carry of 1. Newer Ruby versions print the same result as `{sum: 0, cout: 1}`. If any pin had the wrong value, [`CIRCT::Test.check`](../basics/testing-with-rspec.md) would have stopped with an error.
 
-Install the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1) to run the processor and system examples. The assembler command below encodes a 6502 load of 42 as the bytes `[169, 42]`.
+<a id="board-packages"></a>
+
+## Install the example boards
+
+The processors and computer systems in these docs come as [seven more libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1). To check the installation, the second command below assembles a 6502 instruction. It should print `[169, 42]`.
 
 ```sh
 gem install circt-examples --pre
 ruby -rcirct/examples -e 'p CIRCT::Examples::MOS6502::Assembler.new.assemble(%q(LDA #$2A))'
 ```
 
-For a Bundler project add `gem 'circt-examples', '0.1.0.pre.1'` to the same Gemfile. The full system runners use the workspace. ROM images and disks are separate inputs.
+In a Bundler project, add `gem 'circt-examples', '0.1.0.pre.1'` to the same Gemfile. The gems contain the hardware only. To run a full system with its display and controls, use the [workspace](./getting-started.md#get-the-workspace), and supply any ROM images or disks yourself.
 
-The umbrella `require 'circt/examples'` loads board code on demand. A focused require such as `require 'circt/examples/cpu8'` brings in one board directly.
+`require 'circt/examples'` loads each board when you first use it. To load a single board directly, add its name, as in `require 'circt/examples/cpu8'`.
 
-| Suffix after `circt/examples/` | Entry point inside `CIRCT::Examples` |
+| Name after `circt/examples/` | Main class inside `CIRCT::Examples` |
 | --- | --- |
 | [cpu8](../showcase/8bit-cpu.md) | `CPU8::Harness` |
 | [mos6502](../showcase/building-a-6502.md) | `MOS6502::CPU`, `MOS6502::Assembler` |
@@ -87,20 +97,24 @@ The umbrella `require 'circt/examples'` loads board code on demand. A focused re
 | [ao486](../showcase/ao486.md) | `AO486::Import::CpuImporter` |
 | [sparc64](../showcase/sparc64.md) | `SPARC64::Import::SystemImporter` |
 
-The five handwritten designs support Ruby simulation. Importers require the full compiler setup. `circt/examples/gameboy/import` selects the separate Game Boy import path. Set `CIRCT_EXAMPLES_ROOT` before requiring the gem if a runner needs assets outside the usual workspace layout.
+The first five are handwritten in Ruby, so they run in the Ruby interpreter. The last two are importers for existing hardware and need the [full compiler setup](./dev-environment.md). The Game Boy also has a separate importer, `circt/examples/gameboy/import`. If a runner's files are outside the usual workspace layout, set `CIRCT_EXAMPLES_ROOT` before loading the gem.
 
-## Package isolation checks
+<a id="package-isolation-checks"></a>
 
-Use `bundle exec rake packages:check` from the workspace. It builds and checks the gems in isolation, which catches references to undeclared neighbors. When using installed native plugins, build their libraries before starting a new Ruby process. See [installation and engine selection](./dev-environment.md#add-native-simulation).
+## Check the packages after a change
 
-## Frontend roadmap
+If you change the SDK, run `bundle exec rake packages:check` in the workspace. It builds and tests each gem on its own, which catches a gem that uses another one without declaring it. If you use native engines, [build them](./dev-environment.md#build-the-native-simulation-engines) before starting the Ruby process that loads them.
 
-Ruby is the first supported language for writing components. The compiler accepts [interchangeable frontends](../architecture/frontends-and-backends.md) that emit a common design representation. The Ruby DSL, test API and examples are available now. Additional language frontends are planned.
+<a id="frontend-roadmap"></a>
 
-| Frontend | Status |
+## Other languages
+
+Ruby is the first language you can write components in. More are planned, and they will use the same compiler and simulators through its [frontend interface](../architecture/frontends-and-backends.md).
+
+| Language | Status |
 | --- | --- |
 | JavaScript | Coming soon |
 | Python | Coming soon |
 | Rust | Coming soon |
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md) · [Command-line options](../reference/cli.md)
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Command-line reference](../reference/cli.md)

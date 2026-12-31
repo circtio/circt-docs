@@ -217,19 +217,19 @@ boots the game, plays part of Level 1 and compares LCD output on the
 directly imported, freshly raised, staged and handwritten designs. The
 handwritten board runs both on Verilator and in the native compiler.
 
-In the [web simulator](../public/reference/web-simulator.md#game-boy-runner), the handwritten hierarchy
+In the [web simulator](../public/reference/web-simulator-game-boy.md), the handwritten hierarchy
 produces the Rust compiler input and both external models. Arcilator
 compiles the HW/Seq design. Verilator compiles its firtool Verilog export.
 All three share the Rust cartridge and LCD interface. `web:check` exercises
 each saved state, controller polling and subsequent LCD output. The
-[Chromium benchmark](../public/reference/performance.md#game-boy-presentation-timing) compares
+[Chromium benchmark](../public/reference/performance.md#measure-the-game-boy-display) compares
 the shipped backends under the same browser workload.
 
 ### Regenerate imported hardware
 
 The workspace verifier imports AO486, SPARC64 S1 and W1, and OpenSPARC T1
 in temporary directories. It compares the generated Ruby and reports with
-the checkout and lists [which widths remain reusable](../public/reference/import.md#how-much-of-a-design-stays-parameterized).
+the checkout and lists [which widths remain reusable](../public/reference/import.md#how-much-of-a-real-project-stays-adjustable).
 
 ```sh
 bundle exec ruby packages/circt-workspace/verify_imports.rb
@@ -407,4 +407,4 @@ bundle exec rake 'bench:web[riscv]'
 bundle exec rake 'bench:web[gameboy]'
 ```
 
-See [performance measurements](../public/reference/performance.md) for the timing boundaries and [reference imports](../public/reference/cli.md#reference-imports) for the board commands.
+See [performance measurements](../public/reference/performance.md) for the timing boundaries and [reference imports](../public/reference/cli.md#import-an-examples-original-hardware) for the board commands.

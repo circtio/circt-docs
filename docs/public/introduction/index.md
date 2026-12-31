@@ -1,14 +1,16 @@
 ---
-title: "Hardware development model"
+title: "Introduction"
 ---
 
-A Ruby component defines a circuit's ports, logic and state. A testbench drives its inputs and checks its outputs. The same test vectors can run against the Ruby component and a compiled simulation model.
+These pages explain what the toolkit does and why you might describe hardware in Ruby. Each one is built around a small circuit you can run.
 
-- [CIRCT overview](./what-is-circt.md) covers components, compiler inputs and simulation backends.
-- [Hardware generation in Ruby](./why-ruby-for-hardware.md) shows how a width parameter changes a counter's rollover period.
-- [Ruby and Verilog interoperability](./circt-vs-traditional-hdl.md) checks all eight input combinations of a multiplexer before and after export and import.
-- [Migrating from RHDL](./migration.md) maps older APIs to typed modules, MLIR and simulation sessions.
+A Ruby component defines a circuit's ports, logic and state. A **testbench** is the ordinary Ruby code that drives the circuit's inputs and checks its outputs. The same checks can run against the Ruby component and against a compiled simulation model, so you can tell whether compilation changed the behavior.
 
-Use the [Ruby workspace](../installation/getting-started.md) to run the examples locally or inspect [Boolean logic, adders and counters](https://circt.io/blog/series/foundations/) in a browser.
+- [What is CIRCT?](./what-is-circt.md) introduces components, the compiler and the simulation engines.
+- [Generate circuit variants with Ruby](./why-ruby-for-hardware.md) builds two counters of different widths from one definition.
+- [Convert between Ruby and Verilog](./circt-vs-traditional-hdl.md) exports a multiplexer to Verilog, imports it again and checks that nothing changed.
+- [Migrate from RHDL](./migration.md) maps older API names to the current ones.
 
-**Reference** · [Technical reference](../reference/index.md)
+To try the examples, follow [Getting started](../installation/getting-started.md). If you would rather start in a browser, [try a circuit](https://circt.io/#examples) on the homepage. If hardware is new to you, the book [Building Digital Logic](https://circt.io/books/digital-logic/) begins with a single gate.
+
+**Reference** · [Technical reference](../reference/index.md) · [Glossary](../reference/glossary.md)

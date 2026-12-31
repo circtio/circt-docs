@@ -23,7 +23,7 @@ git -c core.symlinks=true submodule update --init --recursive -- packages
 
 ## Build pipeline
 
-Install the [pinned compiler](../public/installation/dev-environment.md#install-the-pinned-compiler), Ruby bundle and Bun. The shared build tracks twelve hardware simulator binaries. W1 and the two AO486 binaries have separate build recipes and content hashes. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
+Install the [pinned compiler](../public/installation/dev-environment.md#install-the-compiler), Ruby bundle and Bun. The shared build tracks twelve hardware simulator binaries. W1 and the two AO486 binaries have separate build recipes and content hashes. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
 
 ```sh
 bundle exec rake web:check
@@ -81,13 +81,13 @@ The shell lives in `web/index.html`. Lit components under `app/components/*/ui/`
 
 When changing a view, check both visibility transitions. Hidden panels should stop drawing. Reopening a paused display must refresh the current image. Trace capture can continue across tab changes. Components still need current values with recording off. The [visibility test](https://github.com/circtio/circt-web/blob/main/test/integration/renderer_visibility.test.ts) counts draws, schematic requests and table renders.
 
-For the [schematic](../public/reference/web-simulator.md#runtime-architecture), cache the layout until the diagram changes. Drawing updates send the viewport, palette and activity bytes for nets, pins and wires. WebGL 2 batches routed wire segments in an instanced pass. Canvas 2D consumes the same render list. Exercise both paths, including a lost or unavailable drawing worker after canvas transfer. A replacement canvas must preserve the simulation and probe selection.
+For the [schematic](../public/reference/web-simulator-internals.md#parts-of-the-program), cache the layout until the diagram changes. Drawing updates send the viewport, palette and activity bytes for nets, pins and wires. WebGL 2 batches routed wire segments in an instanced pass. Canvas 2D consumes the same render list. Exercise both paths, including a lost or unavailable drawing worker after canvas transfer. A replacement canvas must preserve the simulation and probe selection.
 
 ## Game Boy worker
 
 The [clock adapter](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/clock.ts) schedules hardware batches and input levels against a private worker instance. It can queue up to three frames with scheduled whole-frame playback. The foreground board accepts a returned checkpoint and LCD only while that work remains valid. After a debugger edit, reinitialize from the accepted state before resuming. Destroy the transport when replacing the cartridge or changing runners. Late work must leave the foreground and trace unchanged.
 
-The [session](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/session.ts) and [debugger](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/debugger.ts) bridge playback with single-dot inspection. Check both paths after changing the scheduler. Verify the title and menu, joystick samples, reset, banked memory and a local cartridge. Compare scheduled and plain Verilator at the same dot. The [timing protocol](../public/reference/performance.md#game-boy-presentation-timing) distinguishes correct replay, canvas delivery and clock drift.
+The [session](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/session.ts) and [debugger](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/debugger.ts) bridge playback with single-dot inspection. Check both paths after changing the scheduler. Verify the title and menu, joystick samples, reset, banked memory and a local cartridge. Compare scheduled and plain Verilator at the same dot. The [timing protocol](../public/reference/performance.md#measure-the-game-boy-display) distinguishes correct replay, canvas delivery and clock drift.
 
 ```sh
 (cd web && bun test test/components/gameboy/)
@@ -115,7 +115,7 @@ cmp web/assets/fixtures/gameboy/roms/pop.verilator.checkpoints "$out/pop.verilat
 
 The [bundle format](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/checkpoints.ts) starts with `RHDLGB02` and three SHA-256 hashes over the UTF-8 descriptor, firmware and cartridge. Three equal-sized engine states follow in title, menu and level order. A final SHA-256 covers all preceding bytes. State space 11 transfers one complete state of at most 256 KiB. The [runtime format](https://github.com/circtio/circt-runtime/blob/main/ir/common/gameboy_core_checkpoint.rs) records signal words, memory, previous clock levels, the bus and LCD. The interpreter has a different layout and supports live state transfer without a packaged checkpoint.
 
-Use the [scene table](../public/reference/web-simulator.md#start-and-reset-behavior) for the exact dot, PC and frame. Every saved scene also requires scanline 148, `joystick=0xff`, `speedup=1`, `reset=0` and its expected LCD hash. The generator restores into a second simulator, advances both by 1,024 dots and compares the complete state digests. A matching screenshot alone cannot establish continuation.
+Use the [scene table](../public/reference/web-simulator-game-boy.md) for the exact dot, PC and frame. Every saved scene also requires scanline 148, `joystick=0xff`, `speedup=1`, `reset=0` and its expected LCD hash. The generator restores into a second simulator, advances both by 1,024 dots and compares the complete state digests. A matching screenshot alone cannot establish continuation.
 
 ## Browser tests
 

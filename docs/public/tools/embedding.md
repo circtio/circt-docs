@@ -1,49 +1,61 @@
 ---
-title: "Circuit embeds"
+title: "Embedding circuits in a web page"
 tags:
   - tools
   - browser
   - embedding
 ---
 
-Embed a compiled model in a design review or documentation page. Each circuit runs in a browser worker. The host can set inputs, request a trace and run the model’s tests.
+You can put any of the interactive circuits from these docs in your own web page. Embedding one takes a few lines of HTML. Your page can choose the starting inputs, and its JavaScript can control the circuit, read its signals and run its tests.
 
 ## Configure an embed
 
-Select **8-bit ALU** and **Inspect · schematic and waveforms**. Keep the initial inputs `a=127,b=1,op=0,cin=0` and select **Preview circuit**. The circuit computes an eight-bit addition with no carry input.
+The quickest way to start is to set up a circuit in this form and copy the HTML.
+
+1. Select **8-bit ALU** and **Inspect · schematic and waveforms**.
+2. Keep the inputs `a=127,b=1,op=0,cin=0`, which add 127 and 1.
+3. Select **Preview circuit**.
 
 <div data-embed-config></div>
 
-In the preview, open **Probes**, add `negative` and `zero`, then select **Apply**. Change **A** to 255 inside the running circuit to retain both input vectors. Changing the initial inputs in the form starts a new simulation.
+In the preview, open **Probes**, add `negative` and `zero` and select **Apply**. Then change **A** to 255 inside the running circuit. The waveform now shows both additions.
 
 | Addition | `result` | `overflow` | `cout` | `negative` | `zero` |
 | --- | --- | --- | --- | --- | --- |
 | 127 + 1 | `0x80` | 1 | 0 | 1 | 0 |
 | 255 + 1 | `0x00` | 0 | 1 | 0 | 1 |
 
-The first sum exceeds the signed byte range. The second requires a ninth bit for the unsigned result. Select the `overflow` wire and compare both samples with the [Ruby ALU test](../components/combinational-logic.md#read-the-arithmetic-flags).
+The [ALU guide](../components/combinational-logic.md#read-the-carry-and-overflow-flags) explains why these two sums set different flags.
 
-**Copy HTML** includes the initial inputs, visible probes and selected signal. Opening that HTML starts a new simulation. Use **CSV** inside the circuit to save measurements from the current run.
+**Copy HTML** copies the starting inputs, the visible signals and the selected signal. It doesn't copy what you did inside the preview, so anyone who opens the page starts a new simulation. To keep the measurements from your own run, use **CSV** inside the circuit.
 
-For **Custom element**, include the module once and add a `circt-widget` per instance. Use **iframe** if the host restricts scripts. Check the frame height at the narrowest supported width.
+The form can produce two kinds of HTML:
 
-## Views and inputs
+- **Custom element** loads a script once and then uses a `circt-widget` element for each circuit. It gives you the most control.
+- **iframe** works on sites that don't allow scripts. Check that its height still fits on a narrow screen.
+
+<a id="views-and-inputs"></a>
+
+## Settings
 
 | Setting | Effect |
 | --- | --- |
-| `demo` | Select one of the model IDs below. Each instance owns its own simulation worker. |
-| `view` | `compact` is the default. `inspect` links the schematic to Waveforms, Trace and Tests. `cutaway` is available for Game Boy without a preset. |
-| `preset` | Choose a named starting program or scene. Leave it empty for the default. |
-| `checkpoint` | Load an execution point in one of the six program presets below. The checkpoint defines the default inputs, time and probes. |
-| `tick` | Override the execution time with a nonnegative decimal integer in the program’s own time unit. |
-| `inputs` | Set comma-separated decimal pin values such as `a=127,b=1,op=0`. Use one entry per pin with no spaces. |
-| `probes` | In Inspect view, set the ordered signal IDs visible in the drawing and waveform. Choose one to eight unique IDs from the circuit's list. The gate, full adder and counter have fixed layouts. |
-| `probe` | Highlight a signal on both sides. With a custom group, use an ID in that group. The first ID is selected if this setting is omitted. |
-| `loading` | Lazy by default. Choose `eager` to load immediately. |
+| `demo` | The circuit to show, from the [catalog](#circuit-catalog) below |
+| `view` | `compact` is the default. `inspect` adds waveforms, a trace and tests next to the schematic. `cutaway` works only for the Game Boy, without a preset. |
+| `preset` | The program or scene to start with. Leave it out for the default. |
+| `checkpoint` | A named moment in one of the [longer programs](#start-at-a-checkpoint). It sets the inputs, time and signals. |
+| `tick` | The time to start at, as a whole number in the program’s own unit |
+| `inputs` | Starting values in decimal, such as `a=127,b=1,op=0`. Separate them with commas and no spaces. |
+| `probes` | The signals to show in Inspect view, in order. Choose from one to eight. The gate, full adder and counter always show the same signals. |
+| `probe` | The signal to highlight. It must be one of the visible signals, and defaults to the first. |
+| `loading` | By default the circuit loads when the reader scrolls to it. Use `eager` to load it immediately. |
 
-The [v1 catalog](https://circt.io/embed/v1/catalog.json) lists probe IDs, titles, frame heights, presets and input ranges. Each default input entry gives its minimum, maximum and initial value. The `programs` array describes program-specific controls, including choice IDs, limits and checkpoint definitions. Unknown pins, duplicate pins, malformed numbers and out-of-range values reject the entire input list.
+The [catalog file](https://circt.io/embed/v1/catalog.json) lists every circuit's signals, presets and frame height, with the range and default of each input. Its `programs` array describes the longer programs and their checkpoints.
 
-For a CPU8 store, start with the three signals the memory interface needs. Select `mem_write_en` to find the clock on which the CPU presents the write.
+> [!NOTE]
+> If one entry in `inputs` is wrong, the whole list is ignored. Check for unknown or repeated names, malformed numbers and values outside the allowed range.
+
+This example shows the three signals CPU8 uses to write to memory.
 
 ```html
 <script type="module" src="https://circt.io/embed/v1/embed.js"></script>
@@ -52,117 +64,151 @@ For a CPU8 store, start with the three signals the memory interface needs. Selec
   probe="mem_write_en"></circt-widget>
 ```
 
-Enter `1` and select **Run until** twice. At clock 7 the CPU presents `0x05` at address `0x000E`. At clock 18 it presents `0x08` at `0x000F`. The next edge commits each store. See [CPU8 instruction timing](../showcase/8bit-cpu.md) for the instruction sequence.
+Enter `1` and select **Run until** twice to stop at each write. At clock 7 the CPU writes `0x05` to address `0x000E`, and at clock 18 it writes `0x08` to `0x000F`. Each value reaches memory on the following clock edge. The [CPU8 guide](../showcase/8bit-cpu.md) explains the program.
 
-## Reproduce a chapter checkpoint
+<a id="reproduce-a-chapter-checkpoint"></a>
 
-Choose the circuit and program in the builder above, then select a checkpoint. Each widget starts from reset, loads the same program image as the downloadable Ruby experiment and simulates to the selected time. Choose **Inspect** to see the measured connections, waveform lanes and most recent 64 samples. The worker reads hardware pins directly. Additional readings such as a memory cell or transmitted byte count come from the board’s memory or I/O interface.
+## Start at a checkpoint
+
+Some circuits have a longer program with named moments, called **checkpoints**. Choosing one starts the circuit from reset, runs the program and stops at that moment. Choose **Inspect** to see the signals and the last 64 samples.
 
 | Demo | Preset | Checkpoint | Observation |
 | --- | --- | --- | --- |
-| `cpu` | `wrap` | `sum` | [Clock 3](https://circt.io/blog/full-adder/), a 16-bit address wraps to zero. |
-| `cpu` | `checksum` | `store` | [Clock 32](https://circt.io/blog/cpu8/), the CPU requests a zero write. |
-| `mos6502` | `checksum` | `indexed` | [Clock 23](https://circt.io/blog/mos-6502-addressing/), an indexed read crosses a page. |
-| `apple2` | `echo` | `write` | [Master tick 564](https://circt.io/blog/apple-ii-bus/), a key reaches text RAM. |
-| `gameboy` | `palette` | `joypad` | [LCD dot 66115](https://circt.io/blog/game-boy-joypad/), the CPU reads the direction row. |
-| `riscv` | `echo` | `transmit` | [Clock 14](https://circt.io/blog/risc-v-transmit/), the data bus addresses the UART. |
+| `cpu` | `wrap` | `sum` | [Clock 3](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=wrap&checkpoint=sum), a 16-bit address wraps to zero. |
+| `cpu` | `checksum` | `store` | [Clock 32](https://circt.io/embed/v1/index.html?demo=cpu&view=inspect&preset=checksum&checkpoint=store), the CPU requests a zero write. |
+| `mos6502` | `checksum` | `indexed` | [Clock 23](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=indexed), an indexed read crosses a page. |
+| `apple2` | `echo` | `write` | [Master tick 564](https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=echo&checkpoint=write), a key reaches text RAM. |
+| `gameboy` | `palette` | `joypad` | [LCD dot 66115](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=joypad), the CPU reads the direction row. |
+| `riscv` | `echo` | `transmit` | [Clock 14](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=transmit), the data bus addresses the UART. |
 
 ```html
 <circt-widget demo="riscv" preset="echo" view="inspect"
   checkpoint="transmit" inputs="byte=0"></circt-widget>
 ```
 
-The UART write data is zero. An idle bus could show the same value. Check that `data_we` is high and `data_addr` is `0x10000000`. Select **Step**. At clock 15 the TX count increases from zero to one. The transferred byte was NUL. Select **Back**, change **First byte** to `0x41` and repeat. The same store transfers A.
+In this one, the processor sends a byte with the value zero. The data bus also reads zero when nothing is happening, so how can you tell that a byte was really sent? Check that `data_we` is high and `data_addr` is `0x10000000`, the address of the serial port. Then select **Step**. At clock 15 the count of transmitted bytes goes from zero to one. To send a letter instead, select **Back**, change **First byte** to `0x41` and repeat. This time the byte is an A.
 
-Editing a stimulus restarts the hardware and returns to the current time or the end of the new workload, whichever comes first. Changing the numbered checkpoint also replaces the probe group. **Reset** returns to the default program at time zero. **Restore** returns to the initial checkpoint with its input, probe and time overrides. Use **Embed** inside the program to share the current experiment. The builder’s **Copy HTML** uses the form’s initial values.
+These controls work inside a program:
 
-The chapter’s **Assertions** table lets you change expected values and compare them with the live sample at that chapter’s time. Moving off the checkpoint suspends the comparison. **Tests** runs reference inputs on another instance, even after you edit a live input.
-
-## Inspect signals and run tests
-
-### Select a wire and a clock
-
-Click a wire or select the signal under **Probe**. With a keyboard, tab to the wire’s **Inspect** control and press Enter. The schematic and waveform highlight the same signal. **Ruby** opens its implementation. Direct probe buttons on live values such as the CPU8 accumulator return to the latest sample.
-
-- **Waveforms** opens first. Select a cell to set the signal and time. Selecting a lane label keeps the current time.
-- **Trace** lists the newest sample first. Select a time in the first column, then select a column heading to inspect another signal at that time.
-- The history slider moves one observation at a time. **Previous change** and **Next change** skip to a different reading on the selected signal. **Mark** retains the current sample for comparison. **Clear** removes the mark.
-- Choosing a sample pauses the simulation. The schematic shows the values at that sample. **Live** follows the newest sample. **Step** advances the live machine from its current state.
-
-Read the timestamp in the circuit’s unit. The default Apple II samples text RAM writes, which can be many clocks apart. The default MOS 6502 uses bus reads. Their book programs sample individual master ticks and processor clocks respectively. Game Boy uses LCD dots. Combinational circuits use input vectors.
-
-### Change the probe set
-
-Where available, **Probes** pauses playback and opens **Schematic probes**. For longer lists, filter by signal ID, description, HDL net or module. Filtering keeps your selections. Select one to eight signals and choose **Apply** to update the drawing, waveform lanes and trace columns. At eight, clear a checkbox before adding another signal. **Defaults** restores the preset’s choices in the dialog. Select **Apply** to keep them or **Cancel** to discard changes.
-
-The schematic and waveform sit side by side when the embed is at least 790 pixels wide. In a documentation lab, choose **Expand circuit** to use the available screen width without resetting the machine or its trace. On narrow screens the waveform sits immediately below the schematic. **Schematic** collapses or expands the drawing.
-
-Processor and board diagrams show one connection per probe. A slash marks a bus and its width in bits. The readout includes the HDL net name when it differs from the probe ID. A dashed wire indicates a missing sample. **Hex** and **Dec** switch the display of buses wider than four bits.
-
-| Probe | Connection or sampling point |
+| Control | What it does |
 | --- | --- |
-| CPU8 `acc_out` | The accumulator drives the eight-bit ALU input from `acc.q` to `alu.a`. |
-| Apple II `byte` | The CPU drives the eight-bit net `d` from `cpu.do_out`. |
-| MOS 6502 `addr`, `nextAddr` | Both read the same 16-bit address pin. `addr` captures the completed read address before the edge and `nextAddr` captures the next address after it. |
+| Changing an input | Restarts the hardware and runs back to the same moment, or to the end of the new program if that comes first |
+| Changing the checkpoint | Moves to that moment and shows its signals |
+| **Reset** | Goes back to the default program at time zero |
+| **Restore** | Goes back to the checkpoint and settings the page started with |
+| **Embed** | Copies HTML for what you see now. **Copy HTML** in the form above copies the form's settings instead. |
+| **Tests** | Runs the original inputs on a separate copy, whatever you have changed |
 
-The smaller circuits use gate or component symbols. In the full adder, select **Truth table**, choose `a=1, b=0, cin=1` and return to **Circuit**. Probe the final OR gate to see `generate_bit = 0` and `carry_in_bit = 1` produce `cout = 1`. On the counter, register and RAM, a triangle marks the rising clock edge. The ALU settles when its inputs change.
+<a id="inspect-signals-and-run-tests"></a>
 
-### Check a measured value
+## Use a circuit in Inspect view
 
-In **Waveforms** or **Trace**, enter an unsigned value in decimal, hex (`0x`) or binary (`0b`). **Check** compares it with the selected pin at the cursor. For clocked models, **Run until** resumes the live model and stops on the next match, a halt or the 64-sample limit. Run it again to find the next match.
+<a id="select-a-wire-and-a-clock"></a>
 
-Opening **Tests** for the first time runs the preset’s built-in checks automatically. Failed checks appear first with the expected and observed values. Select **Run tests** to repeat the suite. Each run uses a fresh model in an isolated worker and preserves the live state and trace.
+### Select a wire and a moment
+
+Click a wire, or choose a signal under **Probe**. From the keyboard, tab to the wire’s **Inspect** control and press Enter. The schematic and waveform highlight the same signal, and **Ruby** shows the source code behind it.
+
+- **Waveforms** shows signals over time. Select a cell to choose a signal and a moment, or a label to change only the signal.
+- **Trace** shows the same samples as a table, with the newest first.
+- The **history slider** moves one sample at a time. **Previous change** and **Next change** jump to where the selected signal changes.
+- **Mark** remembers a sample so that you can compare it with another. **Clear** forgets it.
+- **Live** returns to the newest sample. Choosing an older sample pauses the simulation, but **Step** always continues from the newest one.
+
+Each circuit measures time in its own unit.
+
+| Circuit | One sample is |
+| --- | --- |
+| Circuits without a clock | One set of inputs |
+| Counter, register, RAM, CPU8 and RISC-V | One clock cycle |
+| Apple II | One write to text memory, or one master clock tick in its book program |
+| MOS 6502 | One bus read, or one processor clock in its book program |
+| Game Boy | One LCD dot |
+
+<a id="change-the-probe-set"></a>
+
+### Choose which signals to show
+
+Select **Probes** to open the list of signals. Choose from one to eight and select **Apply**. You can search the list by name, description or module. **Defaults** brings back the original choice.
+
+The schematic and waveform sit side by side if the embed is at least 790 pixels wide, and one above the other if it's narrower. In these docs, **Expand circuit** uses the full width of the screen without restarting the circuit.
+
+In the drawing, a slash with a number marks a bus and its width. A dashed wire means that no value was recorded. **Hex** and **Dec** change how buses wider than four bits are shown. For processors and boards, the drawing has one connection for each signal you chose. Some signals need a little explanation.
+
+| Signal | What it shows |
+| --- | --- |
+| CPU8 `acc_out` | The value the accumulator sends to the ALU |
+| Apple II `byte` | The byte the CPU is sending |
+| MOS 6502 `addr`, `nextAddr` | The same address pin at two moments. `addr` is the address just read, before the clock edge, and `nextAddr` is the next one, after it. |
+
+<a id="check-a-measured-value"></a>
+
+### Check a value
+
+In **Waveforms** or **Trace**, enter a value in decimal, hex (`0x`) or binary (`0b`). **Check** compares it with the selected signal at the current moment. If the circuit has a clock, **Run until** continues until the signal reaches that value, the circuit stops or 64 samples have passed. Select it again to find the next match.
+
+**Tests** runs the circuit’s built-in checks and lists any failures first. It uses a separate copy, so your own session isn't affected.
 
 ## Circuit catalog
 
-| Demo | Experiment and optional presets |
+| Demo | What to try, and optional presets |
 | --- | --- |
-| `gates` | Toggle `a` and `b` and compare each Boolean output. |
-| `adder` | Add `cin` and select a carry or sum probe. |
-| `counter` | Step a four-bit counter through rollover. |
-| `register` | Present a byte on `d`. Change `en` and `rst` between edges. |
-| `alu` | Drive byte operands, `cin` and one of 16 [opcodes](../components/combinational-logic.md#read-the-arithmetic-flags). |
-| `ram` | Set `addr`, `din` and `we`. Step a write, then inspect a different byte. |
-| `pipeline` | Set `example` from 0 through 4 to compare EX/MEM priority, MEM/WB, load-use, redirect and register zero. |
+| `gates` | Switch `a` and `b` and compare the output of each gate. |
+| `adder` | Add three bits and follow the sum or carry. |
+| `counter` | Step a four-bit counter until it wraps from 15 to 0. |
+| `register` | Store a byte with `d` and `en`, and clear it with `rst`. |
+| `alu` | Set two bytes, `cin` and one of 16 [operations](../components/combinational-logic.md#read-the-carry-and-overflow-flags). |
+| `ram` | Write a byte with `addr`, `din` and `we`, then read a different address. |
+| `pipeline` | Set `example` from 0 to 4 to see a RISC-V pipeline take a value from one stage ahead, take it from two stages ahead, wait for a load, follow a jump and handle register zero. |
 | `cpu` | Add `lhs` and `rhs` one instruction at a time, or run `hash` and `x` drawing programs. |
-| `mos6502` | Compare indirect jumps through pointers 254 and 255. Use `absolute` for a direct jump. |
-| `apple2` | Follow text stores, or start `keyboard` to observe keyboard echo. |
-| `gameboy` | Step LCD frames or use the synthetic `fetch`, `stop` and `stripes` programs for instruction fetch, STOP/wake and LCD stripes. |
-| `riscv` | Set signed 12-bit operands and `bit13`, or choose `registers` and `store` to follow writeback and a UART store. |
+| `mos6502` | Compare indirect jumps through addresses 254 and 255. Use `absolute` for a direct jump. |
+| `apple2` | Follow writes to the text screen, or use `keyboard` to see typed characters appear. |
+| `gameboy` | Step through video frames, or use `fetch` to watch instructions being read, `stop` to stop and wake the processor and `stripes` to draw a pattern. |
+| `riscv` | Add two signed 12-bit numbers, or use `registers` and `store` to follow a register write and a byte sent to the serial port. |
 
-## Host controls and events
+<a id="host-controls-and-events"></a>
 
-Commands are asynchronous. Listen for events on each element and read `event.detail`. The last 32 commands can queue before `ready`. Automatic clocks pause offscreen. Explicit commands still run.
+## Control a circuit from JavaScript
 
-Changing `demo`, `view`, `preset`, `checkpoint`, `tick`, `inputs`, `probes` or `probe` on the custom element replaces its frame and clears the trace. To select a different signal on a running ALU, use `control('probe', 'overflow')`. This preserves the current inputs and sample history.
+A `circt-widget` element has methods you can call and events you can listen for. Methods don't return a result. Listen for the matching event and read its `event.detail`. You can call methods before the circuit is ready, and up to 32 of them are kept until it is.
 
-| Interface | Contract |
+> [!NOTE]
+> Changing an attribute such as `inputs` or `probe` on the element restarts the circuit and clears its history. To change something while it runs, use `control` instead, for example `control('probe', 'overflow')`.
+
+| Method or event | What it does |
 | --- | --- |
-| `ready` | Startup has completed. |
-| `action(name)` | Request `step`, `run`, `pause` or `reset` on a clocked circuit. The six program presets also support `back` and `restore`. |
-| `control('checkpoint', id)` | On a program preset, load a named execution point. Use `control('seek', tick)` for a specific time and `control('byte', 65)` to change a RISC-V echo input. |
-| `control(name, value)` | Set a scalar control. In Inspect view, `probe` selects a pin by probe ID. `cursor` selects a retained row, starting at zero for the oldest, or `-1` for live data. |
-| `sample` | New live state. Event detail contains `pins`, `ticks`, `running` and an optional `gate`. |
-| `inspect` | Current selection. Event detail contains `signal`, `index`, `pins`, `ticks`, `unit`, `live` and the optional comma-separated `probes` list. |
+| `ready` event | The circuit has started. |
+| `action(name)` | `step`, `run`, `pause` or `reset` a circuit with a clock. The six book programs also accept `back` and `restore`. |
+| `control('checkpoint', id)` | In a book program, go to a checkpoint. `control('seek', tick)` goes to any time, and `control('byte', 65)` changes the byte in the RISC-V program. |
+| `control(name, value)` | Set an input. In Inspect view, `probe` selects a signal and `cursor` selects a sample. Samples start at 0 for the oldest, and `-1` means the live value. |
+| `sample` event | There is a new sample. Its detail has `pins`, `ticks`, `running` and sometimes `gate`. |
+| `inspect` event | The reader selected something. Its detail has `signal`, `index`, `pins`, `ticks`, `unit`, `live` and sometimes `probes`. |
 
-Host methods can pause on a pin value, subscribe to samples or run independent checks.
+Circuits that run automatically pause while they are off the screen, but your own calls still work.
 
-- `runUntil(signal, expected)` sets a one-shot breakpoint on a clocked model in `view="inspect"`. Supply an unsigned integer that fits the pin. Check the resulting `sample` for a match. On [CPU8](../showcase/8bit-cpu.md), `runUntil('mem_addr', 15)` stops at clock 18 with `mem_write_en = 1`.
-- `requestTrace()` in `view="inspect"` emits `trace` immediately and after each new sample. Each event contains `unit` and `rows` of `ticks` and `pins`. Use `ticks` for sample time and the `inspect` event’s `index` for position in the retained window.
-- `runTests()` runs the preset’s cases in isolation. The `testresult` event reports `passed`, `total` and `results`. Each result contains `label`, `signal`, `ticks`, `expected` and `actual`. A `testerror` event carries a `message` if execution fails.
-- `compareFrames()` on the default Game Boy model compares idle and right-button input from the same checkpoint. Each `frames` event contains `offset`, `frame`, `ticks` and two pixel arrays, `neutral` and `right`. The comparison covers frames 801–831 and requires the board media. Listen for `frameerror` if replay fails.
+Four more methods run or record something for you. The first two need `view="inspect"`.
 
-## Verify a CSV trace in Ruby
+- **`runUntil(signal, expected)`** runs a clocked circuit until a signal has a value. It can also stop without a match, so check the `sample` event that follows. On [CPU8](../showcase/8bit-cpu.md), `runUntil('mem_addr', 15)` stops at clock 18 with `mem_write_en = 1`.
+- **`requestTrace()`** sends a `trace` event now and after every new sample. Its detail has the `unit` of time and the `rows`, each with `ticks` and `pins`.
+- **`runTests()`** runs the circuit's tests on a separate copy. The `testresult` event has `passed`, `total` and `results`, where each result has a `label`, `signal`, `ticks`, `expected` and `actual`. If the tests can't run, you get a `testerror` event with a `message`.
+- **`compareFrames()`** works only on the default Game Boy. It plays frames 801–831 twice, with no button and with the right button pressed. Each `frames` event has `offset`, `frame`, `ticks` and two arrays of pixels, `neutral` and `right`. It needs the game file, and sends `frameerror` if it fails.
 
-In **Waveforms** or **Trace**, select **CSV** to export up to 64 samples, including rows after the cursor. The first column gives the time in the model’s unit. The remaining columns include available probes outside the visible set. A blank cell indicates missing data. Zero is a measured value.
+<a id="verify-a-csv-trace-in-ruby"></a>
 
-In **Tests**, **CSV** exports one row per assertion. For example, `circt-riscv-tests.csv` has the columns `case,clock,signal,expected,actual,passed`. The time column uses the model’s unit.
+## Check exported samples in Ruby
 
-Select **Open live circuit**. The four-bit counter feeds Q through an incrementer back to D. Select the Q wire to probe `count`, enter `15` and choose **Run until**. At clock 15, select **Mark**, then **Live** and **Step**. The register wraps from 15 to 0 at clock 16. Select **Trace** to compare the two clocks, then **CSV** to export the samples.
+You can save the samples from a circuit and check them with your own program. **CSV** in **Waveforms** or **Trace** saves up to 64 samples. The first column is the time, and the others include signals that aren't currently shown. An empty cell means that no value was recorded, which is different from a zero.
 
-<div data-lab="counter"></div>
+Try it with this four-bit counter.
 
-Save the script as `check_trace.rb` and run `ruby check_trace.rb circt-counter-trace.csv` to verify consecutive clocks modulo 16. Without a filename, the script checks the three inline samples.
+1. Select **Open live circuit** if the circuit hasn't started.
+2. Select the Q wire, enter `15` and choose **Run until**.
+3. At clock 15, select **Mark**, then **Live** and **Step**. The counter wraps from 15 to 0 at clock 16.
+4. Select **CSV** to save the samples.
+
+<div data-lab="counter"><a hidden href="https://circt.io/embed/v1/index.html?demo=counter&view=inspect">Open this circuit on circt.io</a></div>
+
+Save this as `check_trace.rb` and run `ruby check_trace.rb circt-counter-trace.csv`. It checks that the counter went up by one on every clock and wrapped after 15. If you leave out the filename, it checks three samples of its own.
 
 ```ruby
 require 'csv'
@@ -179,10 +225,22 @@ end
 puts "Checked #{rows.size} samples."
 ```
 
-## Self-hosting
+```text
+Checked 3 samples.
+```
 
-Serve the complete `embed/v1/` tree over HTTPS or localhost. Preserve relative asset paths. For a separate origin, allow the module with CORS, allow the document to frame the publisher and limit script and frame sources to trusted origins. The element checks message origin and source. The worker checks the compiled assets before running them.
+**CSV** in **Tests** saves the test results instead, with one row per check. For example, `circt-riscv-tests.csv` has the columns `case,clock,signal,expected,actual,passed`.
 
-From the initialized workspace, `bundle exec ruby web/tools/compile_widgets.rb --check` verifies the circuit models, Ruby source references and schematic connections. Run `bun run build:widgets` in `packages/circt-web` for a local bundle. Optional board media has separate distribution requirements. Use only assets you can distribute. The [full simulator](../simulation/browser-simulation.md) provides board and memory tools.
+<a id="self-hosting"></a>
 
-**Reference** · [Web simulator](../reference/web-simulator.md)
+## Host the circuits yourself
+
+You can serve the circuits from your own site instead of circt.io.
+
+- Copy the complete `embed/v1/` directory and keep its structure, because the files refer to each other by relative path.
+- Serve it over HTTPS, or from localhost.
+- If the circuits and your pages are on different domains, allow the script with CORS and allow your pages to load the frame. In your content security policy, list only the domains you trust.
+
+To build the directory from an initialized workspace, run `bun run build:widgets` in `packages/circt-web`. Then check the circuits, their source links and their schematics with `bundle exec ruby web/tools/compile_widgets.rb --check`. Some boards use game or system files that have their own licenses, so include only files you are allowed to distribute.
+
+**Reference** · [Web simulator reference](../reference/web-simulator.md)

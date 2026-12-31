@@ -1,27 +1,28 @@
 # Compiling with CIRCT
 
-Current manual · [Compiler API and source maps](public/reference/compiler.md)
+> [!NOTE]
+> **This page has moved.** Read [Compiler API](public/reference/compiler.md) instead.
 
-Use this index to find a section from an earlier edition.
+This old address is kept so that existing links still work. If you followed a link to a section, find its new location in the table.
 
-| Previous section | Current location |
+| Old section | New location |
 | --- | --- |
 | <a name="install-the-ruby-sdk"></a>Install the Ruby SDK | [Ruby SDK · Install from RubyGems](public/installation/ruby-sdk.md#install-from-rubygems) |
 | <a name="try-the-ruby-interpreter"></a>Try the Ruby interpreter | [Getting started · Test a one-bit inverter](public/installation/getting-started.md#test-a-one-bit-inverter) |
-| <a name="add-board-libraries"></a>Add board libraries | [Ruby SDK · Board packages](public/installation/ruby-sdk.md#board-packages) |
+| <a name="add-board-libraries"></a>Add board libraries | [Ruby SDK · Install the example boards](public/installation/ruby-sdk.md#install-the-example-boards) |
 | <a name="pin-a-bundler-project"></a>Pin a Bundler project | [Ruby SDK · Install from RubyGems](public/installation/ruby-sdk.md#install-from-rubygems) |
 | <a name="set-up-the-workspace"></a>Set up the workspace | [Getting started · Get the workspace](public/installation/getting-started.md#get-the-workspace) |
-| <a name="install-the-compiler"></a>Install the compiler | [Development environment · Install the pinned compiler](public/installation/dev-environment.md#install-the-pinned-compiler) |
-| <a name="compile-firrtl"></a>Compile FIRRTL | [Compiler API and source maps · Compile FIRRTL](public/reference/compiler.md#compile-firrtl) |
+| <a name="install-the-compiler"></a>Install the compiler | [Development environment · Install the compiler](public/installation/dev-environment.md#install-the-compiler) |
+| <a name="compile-firrtl"></a>Compile FIRRTL | [Compiler API · Compile FIRRTL](public/reference/compiler.md#compile-firrtl) |
 | <a name="compile-and-simulate-in-nodejs"></a>Compile and simulate in Node.js | [Frontend integration tests · Compile and simulate in Node.js](contributing/experimental-frontends.md#compile-and-simulate-in-nodejs) |
-| <a name="migrating-from-1x"></a>Migrating from 1.x | [Migrating from RHDL · API migration table](public/introduction/migration.md#api-migration-table) |
-| <a name="compile-once-and-run"></a>Compile once and run | [Artifacts, source maps and caches · Build and cache a simulation model](public/architecture/artifacts.md#build-and-cache-a-simulation-model) |
-| <a name="backend-capabilities"></a>Backend capabilities | [Simulation semantics and backend APIs · Native models and adapters](public/reference/simulation.md#native-models-and-adapters) |
-| <a name="legacy-payloads"></a>Legacy payloads | [Compiler API and source maps · Model identity and compatibility](public/reference/compiler.md#model-identity-and-compatibility) |
-| <a name="extending-the-toolchain"></a>Extending the toolchain | [Compiler API and source maps · Emitter contract](public/reference/compiler.md#emitter-contract) |
-| <a name="operation-source-maps"></a>Operation source maps | [Compiler API and source maps · Operation source maps](public/reference/compiler.md#operation-source-maps) |
-| <a name="import-and-regeneration"></a>Import and regeneration | [HDL import and Ruby regeneration](public/reference/import.md) |
-| <a name="round-trip-a-counter"></a>Round-trip a counter | [HDL import and Ruby regeneration · Round-trip a counter](public/reference/import.md#round-trip-a-counter) |
+| <a name="migrating-from-1x"></a>Migrating from 1.x | [Migrate from RHDL · Replace old API names](public/introduction/migration.md#replace-old-api-names) |
+| <a name="compile-once-and-run"></a>Compile once and run | [Compiled models and other build files · Build and save a model](public/architecture/artifacts.md#build-and-save-a-model) |
+| <a name="backend-capabilities"></a>Backend capabilities | [Simulation API · Compiled engines](public/reference/simulation.md#compiled-engines) |
+| <a name="legacy-payloads"></a>Legacy payloads | [Compiler API · Saved models and older formats](public/reference/compiler.md#saved-models-and-older-formats) |
+| <a name="extending-the-toolchain"></a>Extending the toolchain | [Compiler API · Add a frontend](public/reference/compiler.md#add-a-frontend) |
+| <a name="operation-source-maps"></a>Operation source maps | [Compiler API · Find the source of a signal](public/reference/compiler.md#find-the-source-of-a-signal) |
+| <a name="import-and-regeneration"></a>Import and regeneration | [Importing HDL as Ruby](public/reference/import.md) |
+| <a name="round-trip-a-counter"></a>Round-trip a counter | [Importing HDL as Ruby · Example: convert a counter to Verilog and back](public/reference/import.md#example-convert-a-counter-to-verilog-and-back) |
 | <a name="verify-the-transition"></a>Verify the transition | [Workspace verification · Dependencies](contributing/verification.md#dependencies) |
 | <a name="reference-sources"></a>Reference sources | [Workspace verification · Reference sources](contributing/verification.md#reference-sources) |
 | <a name="ruby-reference-and-backend-parity"></a>Ruby reference and backend parity | [Workspace verification · Ruby reference and backend parity](contributing/verification.md#ruby-reference-and-backend-parity) |

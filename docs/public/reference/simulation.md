@@ -1,30 +1,26 @@
 ---
-title: "Simulation semantics and backend APIs"
+title: "Simulation API"
 tags:
   - reference
   - simulation
   - ruby
 ---
 
-A test needs a sampling point. For combinational logic, read the outputs after propagation. For a pipeline, specify the clock edges and the stage latency. For software, decide whether to compare each bus transaction or only the architectural state at an instruction boundary.
+This page describes the ways to run a design and the methods each one offers. For a gentler start, see [Simulate a compiled circuit](../simulation/rtl-simulation.md).
 
-| Execution path | Input | Advance operation |
+Most examples here follow one byte as it passes through two registers, first in Ruby and then as a compiled model.
+
+| Way to run it | What you give it | How to move it forward |
 | --- | --- | --- |
-| [Ruby component](#ruby-signals-and-wires) | An instance of a component class | Drive its pins and call `propagate` |
-| [Ruby scheduler](#scheduler-and-dependencies) | Registered components and clocks | `step` settles, `run(n)` toggles clocks |
-| [RTL session](#session-contract) | Verified design or compatible saved model | `evaluate` settles, `commit` captures edges, `step(:clk)` generates an edge |
-| [Gate simulator](./gate-level.md) | One-bit netlist | `evaluate` settles, `tick` processes state in parallel lanes |
-| [Instruction simulator](#instruction-boundaries) | A program, memory and CPU state | One instruction per `step` on the 6502 example |
-
-See the [RTL guide](../simulation/rtl-simulation.md) for a single-register test. The examples here follow a byte through two registers and compare the Ruby and compiled results.
+| [Ruby component](#component-evaluation) | An object | Set its pins and call `propagate` |
+| [Ruby scheduler](#run-components-with-a-clock) | Several objects and clocks | `run(n)` for `n` clock cycles, or `step` to let the logic settle |
+| [Compiled session](#session-methods) | A design or a saved model | `step(:clk)` for a clock cycle, or `evaluate` and `commit` separately |
+| [Gate simulator](./gate-level.md) | A netlist | `evaluate` to settle, `tick` for a clock cycle |
+| [Instruction simulator](#compare-hardware-with-an-emulator) | A program | `step` for one instruction |
 
 ## Ruby signals and wires
 
-[`CIRCT::Sim::SignalValue`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/signal_value.rb) holds a value and a width, defaulting to one bit. Integer construction keeps the low `width` bits, including for a negative integer. `[0]` reads the least significant bit, `to_i` returns the unsigned value and `to_s` shows the full binary word. Equality compares stored values. `zero?` recognizes integer zero and `high?` recognizes a known nonzero value.
-
-The special markers `SignalValue::X` and `SignalValue::Z` survive indexing and display as repeated letters. Both convert to zero through `to_i`. A Ruby wire can carry such a marker, but a numeric read loses the distinction. Avoid relying on four-state propagation or electrical bus resolution.
-
-Run the direct Ruby examples with the [SDK](../installation/ruby-sdk.md) or, from the workspace, `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb`.
+In Ruby, a **wire** carries a value with a fixed width and can tell you when the value changes. You rarely need to create one yourself, but every pin of a component is a wire. [Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code on this page.
 
 ```ruby
 require 'circt/dsl'
@@ -38,28 +34,40 @@ raise 'unexpected transition' unless events == ['01000010']
 raise 'bit order' unless [bus.get, bus.bit(6), bus.bit(0)] == [66, 1, 0]
 ```
 
-[`Wire#set`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/wire.rb) wraps an integer at the wire width. An existing `SignalValue` passes through unchanged, so connect matching widths. A value change calls each listener with the new object, then marks registered readers dirty. `get` returns an integer. `value` returns the object and `bit(i)` indexes it.
+The wire is eight bits wide, so `0x142` is stored as `0x42`. Setting `0x42` afterwards isn't a change, and the listener runs only once.
 
-`CIRCT::Component.connect(source, sink)` copies the current value, attaches a listener for later changes, sets `sink.driver` and records the destination in `source.sinks`. Use one driver per sink. Replacing the `driver` field does not detach an earlier listener.
+| [Wire method](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/wire.rb) | What it does |
+| --- | --- |
+| `set(value)` | Changes the value, keeping only the bits that fit |
+| `get` | Returns the value as an integer |
+| `bit(i)` | Returns one bit |
+| `value` | Returns a [`SignalValue`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/signal_value.rb), which holds the value together with its width |
+| `on_change { … }` | Runs a block whenever the value changes |
+
+To connect two wires, use `CIRCT::Component.connect(source, sink)`. It copies the current value and every later change. Make sure that the widths match, and connect only one source to each destination. A connection can't be replaced later.
+
+`SignalValue` also has two special values, `X` for unknown and `Z` for disconnected, but both turn into zero as soon as you read them as a number. The simulators work only with 0 and 1, so don't rely on these.
 
 ## Component evaluation
 
-The [component base class](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/component.rb) exposes `inputs`, `outputs` and `internal_signals` as hashes of wires. Symbol names match the [Ruby declarations](./ruby-dsl.md).
+These methods run a [component](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/component.rb) directly in Ruby.
 
-| Operation | Effect |
+| Method | What it does |
 | --- | --- |
-| `set_input(name, value)` | Drive an input if present. A misspelled name is silently ignored. Use `inputs.fetch(name).set(value)` for a checked write. |
-| `get_output(name)` | Read an output integer or return `nil` for a missing pin. |
-| `in_val(name)`, `out_set(name, value)` | Internal helpers. A missing input reads as zero. A write targets a matching output or internal signal. |
-| `propagate` | Evaluate the leaf or settle and advance the hierarchy at the current clock levels. |
+| `set_input(name, value)` | Sets an input |
+| `propagate` | Lets the logic settle, and updates registers if the clock has just risen |
+| `get_output(name)` | Returns an output as an integer, or `nil` if there is no such pin |
+| `inputs`, `outputs`, `internal_signals` | The component's wires, by name |
+| `in_val(name)`, `out_set(name, value)` | Read an input or set an output from inside a component you write yourself |
 
-Many combinational leaves propagate on every changed input. Changing two pins in sequence can therefore expose an intermediate value to a listener. Clocked components and hierarchies need explicit propagation. Drive the entire stimulus before each sample.
+> [!WARNING]
+> `set_input` ignores a misspelled pin name without an error, so your test runs with the old value. Use `part.inputs.fetch(:name).set(value)` if you want a mistake to stop the test.
 
-A [behavior context](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/context.rb) presents input, output and expression proxies. Combinational assignments are masked to the destination width. Reading an already assigned signal in the block can see its pending value. The context publishes each wire's final assignment on return and releases temporary proxies. Keep integers for the next test step. Clocked assignments use a shared pre-update snapshot.
+Set all the inputs first, then call `propagate` once and read the outputs. Some small components update every time an input changes, so if you are listening to an output, you may see a temporary value between two `set_input` calls. Components with a clock, or with other components inside them, change only when you call `propagate`.
 
 ## Registers in a hierarchy
 
-Save this class as `pipe.rb`. Both registers receive the same clock, reset and enable. The first stage's output connects directly to the second stage's input.
+This component passes a byte through two registers, one after the other. Both share the same clock, reset and enable. Save it as `pipe.rb`.
 
 ```ruby
 # pipe.rb
@@ -82,9 +90,15 @@ class BytePipe < CIRCT::Component
 end
 ```
 
-A propagation of the root first settles combinational logic and asynchronous reads. It collects pending register and memory updates throughout the hierarchy before publishing them. Each synchronous memory port responds to its own clock. A read on the same edge as a write sees the old contents. After updates the hierarchy settles again. A change in stage one can therefore reach stage two's **input** on the same edge, while stage two's **output** still holds the previous byte.
+When you call `propagate` on the outer component, every register and memory inside it is updated as if at the same moment:
 
-Save the next example beside `pipe.rb`. It checks the first three rising edges, then holds both registers for an extra period.
+1. All the logic settles.
+2. Every register and memory works out its new value from the old ones.
+3. All of them change together, and the logic settles again.
+
+So after one clock edge, a new byte has reached the first register's output but not the second's. It takes two edges to get through.
+
+Save the next example as `run_pipe.rb` beside `pipe.rb` and run it. It sends three bytes, then turns the enable off for one cycle.
 
 ```ruby
 require_relative 'pipe'
@@ -109,41 +123,56 @@ raise 'hold' unless pipe.get_output(:q) == 98
 raise 'phase' unless [sim.time, clock.cycle_count, clock.get] == [4, 4, 0]
 ```
 
-Register the **root** when sibling registers must sample together. Independently registered top-level components propagate one at a time. Their evaluation order can affect an edge that crosses their boundary. See the [hierarchy tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/hdl/sequential_hierarchy_spec.rb) for comparisons across engines.
+> [!NOTE]
+> If two registers have to change together, put them in one component and add that to the simulator, as here. Components that you add separately are updated one at a time, so the result can depend on their order.
 
-## Scheduler and dependencies
+The [hierarchy tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/hdl/sequential_hierarchy_spec.rb) compare this behavior on several engines.
 
-`CIRCT::Sim::Clock.new(name, period: 10)` starts low. `tick` toggles the internal phase, sets the wire and increments `cycle_count` on the high half. `rising_edge?` and `falling_edge?` report agreement between that phase and the current wire level. They remain true throughout the corresponding phase. Calling `set` alone bypasses the phase and counter update.
+<a id="scheduler-and-dependencies"></a>
 
-| [Simulator](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/simulator.rb) call | Scheduling effect |
+## Run components with a clock
+
+`CIRCT::Sim::Simulator`, used in the example above, runs several components together and drives their clocks for you. Create a clock with `CIRCT::Sim::Clock.new(name)`. It starts low, and `cycle_count` goes up each time it rises.
+
+| [Simulator method](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/simulator.rb) | What it does |
 | --- | --- |
-| `add_component(dut)` | Register its ports with the dependency graph and attach the graph to its wires. Returns the component. |
-| `add_clock(clock)` | Register the clock for automatic toggling. Connect it to the desired inputs separately. |
-| `initialize_graph` | Build dependencies once and mark all components dirty. Finish registering and connecting components first. |
-| `step` | Initialize the graph if needed and propagate dirty components. No clock toggle or time increment. A previously driven edge can still take effect. |
-| `run(n)` | For each period, toggle all clocks, propagate, toggle all again, propagate and increment `time`. The `period` field is metadata. Use explicit clock levels for unequal rates. |
-| `reset` | Zero `time` and the clock wires, mark components dirty on an initialized graph. Internal clock phase, edge counts and design state survive. Drive reset pins for a circuit reset. |
+| `add_component(dut)` | Adds a component and returns it |
+| `add_clock(clock)` | Adds a clock. You still have to connect it to the inputs that need it. |
+| `run(n)` | Runs `n` clock cycles. All clocks run at the same rate, whatever their `period`. For different rates, set the clock levels yourself. |
+| `step` | Lets the logic settle without moving the clock |
+| `initialize_graph` | Works out which components depend on which. This happens automatically, so finish adding and connecting components before the first `step` or `run`. |
+| `reset` | Sets the simulation time and clocks back to zero. It doesn't reset your circuit, so use the circuit's own reset pin for that. |
 
-Before graph initialization, `propagate_all` polls every component until a pass leaves output values unchanged. Once initialized, the [dependency graph](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/dependency_graph.rb) tracks dirty components in a set. It follows output sinks to find readers. A pass consumes the set and schedules dependents when outputs change. Both outer loops warn at 1,000 iterations. Hierarchical stabilization separately compares output, internal and sibling-wire snapshots for up to 100 iterations per level. Investigate feedback and competing drivers if a design fails to settle.
+After each change, the simulator updates only the [components that depend on it](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/dependency_graph.rb), and repeats until nothing changes. If you see a warning that this took 1,000 rounds, the circuit isn't settling. Look for logic whose output feeds back into its own input without a register, or for two sources driving one wire.
 
-## Native models and adapters
+<a id="native-models-and-adapters"></a>
 
-`require 'circt/sim'` exposes `CIRCT::Backends`, `CIRCT::Model` and `CIRCT::Session`. Loading an adapter registers its builders with `CIRCT::Backends.default`. Installing a Ruby adapter and building the corresponding native engine are separate steps. Follow [native setup](../installation/dev-environment.md#add-native-simulation).
+## Compiled engines
 
-| Adapter | Backend names | Model and capabilities |
+To run a compiled design, load the Ruby package for the engine you want. You also have to install or [build the engine itself](../installation/dev-environment.md#build-the-native-simulation-engines).
+
+| Package | `backend:` | What it does |
 | --- | --- | --- |
-| `circt/sim/rust` | `:interpreter`, `:jit`, `:compiler` | A `model.rhdp` execution plan for one backend and target. Signal access, internal probes and VCD. |
-| `circt/sim/arcilator` | `:arcilator` | A host library produced through LLVM. Scalar top-level ports from 1 to 64 bits. |
-| `circt/sim/verilator` | `:verilator` | A host library built from generated SystemVerilog. Scalar top-level ports from 1 to 64 bits. |
-| `circt/sim/gates` | Separate [netlist API](./gate-level.md#runtime-selection-and-inspection) | One mask per net. Independent native libraries for interpreter, JIT and compiler. |
+| `circt/sim/rust` | `:interpreter`, `:jit`, `:compiler` | The native engines. You can read internal signals and record waveforms. |
+| `circt/sim/arcilator` | `:arcilator` | LLVM CIRCT's simulator. Only top-level pins from 1 to 64 bits wide. |
+| `circt/sim/verilator` | `:verilator` | Simulates the exported SystemVerilog. The same limits on pins. |
+| `circt/sim/gates` | See [Gate netlists and simulation](./gate-level.md#choose-a-gate-engine) | Simulates individual gates, with an API of its own |
 
-The [native runtime](https://github.com/circtio/circt-runtime/blob/main/README.md) provides separate word-level and netlist engines. For the interpreter, build `bundle exec circt-native build rust interpreter` for RTL or `bundle exec circt-native build gates interpreter` for gates. `bundle exec rake native:build native:check` builds and checks the workspace extensions. The Ruby wrappers use Fiddle to call the libraries.
+When you build a model with one of the [native engines](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-rust/lib/rhdl/sim/rust.rb), you can pass these options.
 
-A [registry](../architecture/backend-plugins.md) checks the target and design profile before invoking a builder. The default profile is `hw-comb-seq-1`. The [native adapter](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-rust/lib/rhdl/sim/rust.rb) accepts `cache:`, `debug:` and `optimize:`. Optimization runs canonicalization and common subexpression elimination twice on a private copy. The interpreter and compiler can also build `wasm32-unknown-unknown` plans. Those need a [WebAssembly runtime](../simulation/browser-simulation.md).
+| Option | What it does |
+| --- | --- |
+| `cache:` | Chooses the directory for saved models |
+| `debug: true` | Saves source locations, so that a failed check can name the Ruby file and line |
+| `optimize: true` | Simplifies the design before building it |
 
-## Save and replay the pipeline
+The interpreter and compiler can also create models for the browser, using the target `wasm32-unknown-unknown`. The [runtime project](https://github.com/circtio/circt-runtime/blob/main/README.md) contains the engines themselves, and [Write a simulation backend](../architecture/backend-plugins.md) explains how to add another.
 
-Run the next two scripts with `bundle exec ruby` from the same directory as `pipe.rb`. The first needs the compiler. It creates a model directory and records its path.
+<a id="save-and-replay-the-pipeline"></a>
+
+## Save a model and run it later
+
+Save the next two programs beside `pipe.rb`. The first compiles the pipeline and writes the location of the model to a file. Run it with `bundle exec ruby save_pipe.rb`.
 
 <!-- test:native -->
 ```ruby
@@ -155,10 +184,10 @@ model = CIRCT::Backends.default.build(
   design, backend: :interpreter, cache: 'build/models', debug: true
 )
 File.write('pipeline.path', File.dirname(model.path))
-p [model.backend, model.model_id]
+puts "saved #{model.backend} model #{model.model_id[0, 8]}"
 ```
 
-The replay script needs the model directory, the adapter and its matching native engine. It can run without the class definition or compiler. The reset helper consumes one commit. The fourth data step checks the disabled hold, so the session ends at cycle five.
+The second runs the model. It doesn't need the Ruby class or the compiler, only the saved directory and a matching engine. Run it with `bundle exec ruby replay_pipe.rb`. It takes five cycles: one for the reset, three for the bytes and one with the enable off.
 
 <!-- test:native -->
 ```ruby
@@ -176,29 +205,39 @@ CIRCT::Session.open(model) do |sim|
 end
 ```
 
-Preserve the complete [model directory](../architecture/artifacts.md) including its manifest and optional `sources.json`. [`Model.load`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim/lib/rhdl/sim/model.rb) checks the manifest digest, ABI, target and file integrity. Supply `model_id:` and `backend:` to enforce expected identity. `model.verify!` rechecks the payload and any source map. Only load artifacts from trusted sources. A new session opens fresh runtime state. A saved model contains the initial design and build configuration.
+A model is a [whole directory](../architecture/artifacts.md), so always copy all of it. [`Model.load`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim/lib/rhdl/sim/model.rb) checks that its files are complete and match your platform. To insist on one particular model, pass `model_id:` and `backend:`. Each session starts from the design's initial state, and nothing from an earlier run is saved.
 
-## Session contract
+> [!WARNING]
+> Load only models you trust, because they can contain native code.
 
-[`Session.open`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim/lib/rhdl/sim/session.rb) accepts a design with an explicit `backend:` or a prebuilt model whose manifest selects the backend. A prebuilt model rejects build options and a conflicting backend. The block form closes the runtime even on exceptions. Otherwise call `close` explicitly. A second close returns `false`.
+<a id="session-contract"></a>
 
-| Operation | Contract |
+## Session methods
+
+[`Session.open`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim/lib/rhdl/sim/session.rb) takes either a design together with a `backend:`, or a model that has already been built. If you give it a block, it closes the simulator for you, even after an error. Otherwise, call `close` yourself.
+
+| Method | What it does |
 | --- | --- |
-| `poke(name, value)` | Drive an input. Names are converted to strings. Unknown signals or attempts to drive outputs raise `ArgumentError`. |
-| `evaluate` | Settle current levels and supported asynchronous logic. Leaves `cycle` unchanged. |
-| `commit` | Sample pending edges, commit registers and memory writes together, settle, then increment `cycle` once. The count advances even if no edge occurred. |
-| `step(*clocks)` | Drive every named clock low, evaluate, drive all high, commit. At least one clock is required. Separate calls impose separate ordering points. |
-| `reset(pin, clock:, active_low: false, cycles: 1)` | Assert reset for a positive number of steps, release and evaluate. `clock:` accepts a pin or array. `cycle` continues counting through reset. |
-| `peek(name)` | Read the current integer value. Settle or commit first. Internal visibility depends on the engine. |
-| `expect(name, value)` | Compare exactly. Failure includes the backend, commit count, clock label, signal, expected and actual values, plus available source locations. The label names the most recent `step` clocks or `manual` before any step. |
-| `trace { ... }` | Clear earlier events, select signals and record evaluations and commits. Returns VCD. For unscoped capture pair `trace` with `finish_trace`. |
-| `checkpoint`, `restore(data)` | Delegate to a supporting plugin. The session counter belongs to the wrapper and is independent of a runtime snapshot. |
+| `poke(name, value)` | Sets an input. Raises `ArgumentError` if the name is unknown or belongs to an output. |
+| `evaluate` | Lets the logic settle, including an asynchronous reset. The cycle count doesn't change. |
+| `commit` | Applies pending clock edges, updates all registers and memories together and adds one to `cycle`, even if no clock rose |
+| `step(*clocks)` | Drives the clocks low, evaluates, drives them high and commits. Clocks named in one call rise together. |
+| `reset(pin, clock:, active_low: false, cycles: 1)` | Holds reset for a number of cycles, then releases it. These cycles are counted too. |
+| `peek(name)` | Returns the value of a signal. Call `evaluate` or `commit` first. Only some engines let you read internal signals. |
+| `expect(name, value)` | Raises an error if the value is different. The error includes the engine, cycle, clock, signal and both values, and the source location if it's known. |
+| `trace { … }` | Records the block and returns a VCD waveform. Without a block, finish with `finish_trace`. |
+| `checkpoint`, `restore(data)` | Save and restore the state, for backends that support it. None of the built-in ones do. |
+| `capabilities` | Lists what this engine supports: `:signals`, `:internal_probes`, `:trace` or `:checkpoint` |
 
-`poke`, `evaluate`, `commit`, `step`, `reset` and a successful `expect` return the session. `capabilities` is the intersection of the registry and persisted manifest features. Check for `:signals`, `:internal_probes`, `:trace` or `:checkpoint`. Built-in model adapters do not advertise checkpoints. Unsupported features raise `CIRCT::Sim::Unsupported`. Access through a closed session raises `IOError`.
+`poke`, `evaluate`, `commit`, `step`, `reset` and `expect` return the session, so you can chain them. Using something the engine doesn't support raises `CIRCT::Sim::Unsupported`, and using a closed session raises `IOError`.
 
-## Instruction boundaries
+<a id="instruction-boundaries"></a>
 
-The [6502 harness](./mos-6502.md) advances hardware clocks until an instruction completes. The workspace [instruction simulator](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/simulators/isa_simulator_native.rb) updates CPU state instruction by instruction. It uses the native library when available and falls back to Ruby. To compare the paths from the workspace root, load X with `0x41` and increment it. The two checkpoints compare the program counter and X.
+## Compare hardware with an emulator
+
+For a processor, you can also compare the hardware with an emulator, which reproduces each instruction without simulating any circuits. The two are compared after every completed instruction.
+
+This program needs the [workspace](../installation/getting-started.md#get-the-workspace). It runs two 6502 instructions on the [hardware model](./mos-6502.md) and on the workspace's [emulator](https://github.com/circtio/circt-workspace/blob/main/examples/mos6502/utilities/simulators/isa_simulator_native.rb): load `0x41` into X, then add one.
 
 ```ruby
 require 'circt/examples/mos6502'
@@ -217,17 +256,27 @@ begin
     isa.step
     raise 'unexpected ISA state' unless [isa.pc, isa.x] == expected
     raise 'unexpected RTL state' unless [hdl.pc, hdl.x] == expected
-    p [hdl.pc, hdl.x, hdl.clock_count]
+    puts format('PC $%04X, X $%02X', hdl.pc, hdl.x)
   end
 ensure
   isa.close if isa.respond_to?(:close)
 end
 ```
 
-The first instruction consumes two bytes and the second consumes one. Matching registers at these boundaries says nothing about the ordering of individual memory reads. Inspect the [indirect-jump bus cycles](../showcase/building-a-6502.md) when device timing matters.
+```text
+PC $8002, X $41
+PC $8003, X $42
+```
 
-## Parity and performance
+This shows that the registers agree after each instruction. It doesn't show that the hardware read memory in the right order in between. If that matters, look at the [bus activity](../showcase/building-a-6502.md#jump-through-a-pointer) as well.
 
-For a failing test, record the seed, parameter values, reset duration, clock levels and expected pins. Find the first differing sample with [test vectors](../basics/testing-with-rspec.md). Check setup, hold and publication of each stage with [Ruby probes](./debugging.md) or a [compiled trace](../tools/debugging.md). Apply the same test to a [single gate lane](./gate-level.md#bus-values-and-lane-masks) before packing multiple inputs.
+<a id="parity-and-performance"></a>
 
-Measure model build, session startup and steady-state stepping separately. Keep trace settings constant. Native gates store an array of 64-bit lane groups per net plus storage, schedule and runtime data. Large writable memories expand into many storage bits and decoders. For long sequential workloads compare word-level engines first. For many independent vectors compare packed gate throughput, including input packing and output conversion. See [benchmark commands](./performance.md#benchmarks) and [backend costs](./performance.md#execution-backends).
+## When two engines disagree
+
+1. Write down the random seed, parameters, reset length, clock levels and expected values, so that you can repeat the run.
+2. Find the first sample that differs by running the same [test vectors](../basics/testing-with-rspec.md) on both engines.
+3. Record the signals around that point, using a [probe in Ruby](./debugging.md) or a [waveform from the compiled model](../tools/debugging.md).
+4. If you are comparing gates, use a [single lane](./gate-level.md#how-values-are-packed) until the results match.
+
+To choose a faster engine, see [Simulation performance](./performance.md).

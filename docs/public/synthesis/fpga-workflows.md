@@ -1,16 +1,20 @@
 ---
-title: "FPGA workflow"
+title: "Run a design on an FPGA"
 tags:
   - synthesis
   - fpga
   - ruby
 ---
 
-An FPGA toolchain consumes an HDL top, a target device and board constraints. The Ruby project can supply the tested top and its pin contract. The device tools map, place and route the logic, check timing and produce a bitstream.
+An FPGA is a chip whose logic you can configure. To run a design on one, you export Verilog from Ruby and give it to the FPGA vendor's tools, or to an open-source toolchain. Those tools also need to know which chip and pins your board uses. This guide takes a blinking LED through the whole process.
 
-## Drive an LED from a counter bit
+<a id="drive-an-led-from-a-counter-bit"></a>
 
-Connect the LED to the most significant bit of a 24-bit counter. This divides the output frequency while preserving the board’s clock routing. The simulation uses a four-bit counter to verify a full period in 16 edges.
+## Blink an LED with a counter
+
+A board's clock is far too fast to see, so this design counts clock edges and connects the LED to the counter's highest bit. That bit changes much more slowly than the clock.
+
+The test uses a four-bit counter, which goes through its whole range in 16 edges. The exported version uses 24 bits. After [compiler setup](../installation/dev-environment.md), save this as `blink.rb` and run `bundle exec ruby blink.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -46,23 +50,38 @@ end
 
 design = CIRCT.compile(blinker(24), frontend: :ruby, top: 'Blink')
 File.write('Blink.v', CIRCT::Codegen.verilog(design))
-p design.interface.map(&:to_h)
+puts 'Wrote Blink.v'
+design.interface.each { |pin| puts "#{pin.direction} #{pin.name} (#{pin.width})" }
 ```
 
-Save this as `blink.rb` and run `bundle exec ruby blink.rb` after [compiler setup](../installation/dev-environment.md). The exported module has one input clock, one active-high synchronous reset and one LED output. For a 12 MHz input, bit 23 completes a period every 16,777,216 edges, about 1.40 seconds.
+```text
+Wrote Blink.v
+in clk (1)
+in rst (1)
+out led (1)
+```
 
-## Board constraints and synthesis
+The exported module, `Blink`, has a clock, a synchronous reset that is active when high, and one LED output. With a 12 MHz clock, the LED goes through one full on-and-off cycle every 16,777,216 edges, or about 1.4 seconds.
 
-1. Select the exact device, package and speed grade. Add `Blink.v` and choose `Blink` as the synthesis top.
-2. Constrain `clk` to the oscillator pin and actual clock period. A 12 MHz clock has an 83.33 ns period. Use the board's schematic to choose pins, bank voltages and I/O standards for reset and LED.
-3. Supply a reset already synchronous to this clock domain. A physical pushbutton may need synchronization and debouncing in a board wrapper. Check the LED polarity.
-4. Synthesize. Look for a 24-bit state path, an incrementer and the output connection. Review clock, unconstrained path, inferred memory and undriven pin warnings.
-5. Place and route. Check timing slack and the pin report before generating a bitstream for the selected board. Program the device with its vendor or open-source tools.
+<a id="board-constraints-and-synthesis"></a>
 
-## Diagnose clock, reset and pin assignments
+## Build it for your board
 
-A probe on a lower bit distinguishes a held reset from a slow counter. Verify that the oscillator reaches the expected input and that reset is released on an active edge. Compare the period against the actual board frequency. Running the Ruby test verifies the design logic only. Board constraints and timing still require the target toolchain.
+1. **Choose the device.** Select the exact chip, package and speed grade. Add `Blink.v` and set `Blink` as the top module.
+2. **Describe the clock and pins.** Connect `clk` to the board's oscillator pin and enter its real period, which is 83.33 ns for 12 MHz. Take the pins and voltage standards for the reset and LED from your board's schematic.
+3. **Check the reset and LED.** The design expects a reset that changes in step with the clock. A push button doesn't, so add synchronization and debouncing between the button and the design. Also check whether your LED lights on a high or a low signal.
+4. **Synthesize.** The report should show 24 bits of state, an adder and a connection to the LED. Read any warnings about clocks, paths without constraints, memories and undriven pins.
+5. **Place and route.** Check that the timing requirements are met, then create the bitstream and program the board.
 
-Return to [Verilog export](./verilog-export.md) to inspect reset polarity or [gate synthesis](./gate-synthesis.md) for the state and logic breakdown.
+<a id="diagnose-clock-reset-and-pin-assignments"></a>
 
-**Reference** · [HDL export](../reference/export.md)
+## If the LED doesn't blink
+
+- **Is the design stuck in reset, or only slow?** Connect the LED to a lower counter bit. If it then blinks quickly, the clock and reset are working.
+- **Is the clock arriving?** Check that the oscillator is connected to the pin you chose.
+- **Is reset being released?** Remember that this reset is active when high.
+- **Is the speed wrong?** Compare the blink period with your board's actual clock frequency.
+
+The Ruby test checks only the logic. Problems with pins, voltages or timing show up only in the FPGA tools or on the board.
+
+**Reference** · [Import and export formats](../reference/export.md)

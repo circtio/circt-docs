@@ -6,7 +6,7 @@ tags:
   - ruby
 ---
 
-The Apple II CPU and video controller share RAM. The clock phase selects which address reaches memory. A CPU store to the text page changes the character that the display reads on a later scan line.
+The Apple II has one block of memory that both the processor and the display use. They take turns: during one half of each clock cycle the processor has access, and during the other half the display does. This guide shows how that sharing works, how text gets onto the screen and what happens when you press a key.
 
 <figure class="circuit-figure">
   <fieldset class="drawing">
@@ -47,24 +47,83 @@ The Apple II CPU and video controller share RAM. The clock phase selects which a
       </output>
     </div>
   </fieldset>
-  <figcaption>Switch the clock phase to follow the selected address. This example holds <code>cpu_we</code> high and <code>ras_n</code> low. Only the CPU phase can enable a write. The <a href="#trace-a-text-store">running board</a> below drives the actual pins.</figcaption>
+  <figcaption>Switch the clock phase to see whose address reaches memory. The processor is trying to write in both cases (<code>cpu_we</code> is high and <code>ras_n</code> is low), but memory accepts the write only in the processor's half. The <a href="#write-to-the-text-screen">running board</a> below drives the actual pins.</figcaption>
 </figure>
 
-## Trace a text store
+The clock signal that decides whose turn it is is called `phi0`. The dollar sign marks a hexadecimal address.
 
-The program starts at `$0200`. It selects text mode, then writes the display page from `$0400` through `$07FF`. A step in this experiment advances to a text-page store. Observe the address, write enable and byte before looking at the changed character.
+<a id="trace-a-text-store"></a>
 
-<div data-lab="apple2"></div>
+## Write to the text screen
 
-The screen has 24 rows and 40 columns. Its rows are interleaved in memory. For row `r` and column `c`, the address is `$0400 + (r & 7) × $80 + (r >> 3) × $28 + c`. The first bytes of rows 0, 1 and 8 are `$0400`, `$0480` and `$0428`. Incrementing a pointer through the text page visits the screen out of reading order.
+The text screen is a part of memory that starts at `$0400`. To show a character, a program stores a byte there, and the display picks it up when it next draws that line.
 
-The book’s keyboard echo program starts in column 39. Its trace counts master clock ticks. Compare the [indexed store](https://circt.io/blog/apple-ii-bus/#machine) at tick 564 with the [text RAM readback](https://circt.io/blog/apple-ii/#machine) at tick 569. The CPU writes `$C1` to `$0427`, then `ram_do` returns `$C1` with the write enable low.
+The program in this simulator fills the whole screen. Each step moves to the next write, so you can compare the address and byte with the character that appears.
 
-At the [wrapped store](https://circt.io/blog/apple-ii-cursor/#machine), the second key goes to `$0400`. Change **Wrap at** to **41 columns** and seek to tick 1424. The byte `$C2` appears at `$0428`, the start of row 8. This is how an off-by-one error in the cursor code can move text down eight rows.
+<div data-lab="apple2"><a hidden href="https://circt.io/embed/v1/index.html?demo=apple2&view=inspect">Open this circuit on circt.io</a></div>
 
-## Read a glyph locally
+<a id="keyboard-input-and-text-memory-addressing"></a>
 
-A text byte selects a glyph. A row within the glyph selects its pixel pattern. The [character ROM](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/character_rom.rb) has a nine-bit address and five output bits. Save this as `glyph.rb` and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib glyph.rb` in the [workspace](../installation/getting-started.md).
+## Find a character's address
+
+The screen has 24 rows of 40 characters, but the rows aren't stored one after another. Row 1 starts 128 bytes after row 0, and row 8 starts only 40 bytes after row 0. That is why the simulator above doesn't fill the screen from top to bottom.
+
+This program calculates the address of every character. It then checks that no two share an address and that all of them are inside the text page. Save it as `text_cells.rb` and run `ruby text_cells.rb`. It uses plain Ruby and needs no gems.
+
+```ruby
+def cell(row, column)
+  0x0400 + (row & 7) * 0x80 + (row >> 3) * 0x28 + column
+end
+
+visible = 24.times.flat_map do |row|
+  40.times.map { |column| cell(row, column) }
+end
+raise 'alias' unless visible.uniq.size == 960
+raise 'outside text page' unless visible.all? { |a| a.between?(0x0400, 0x07ff) }
+raise 'row order' unless [0, 1, 8].map { |r| cell(r, 0) } == [0x400, 0x480, 0x428]
+puts "#{visible.size} characters, #{1024 - visible.size} unused bytes"
+```
+
+```text
+960 characters, 64 unused bytes
+```
+
+The unused bytes are small gaps at the end of each group of three rows. A mistake in this calculation has a visible effect. In [this demo](https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=echo&checkpoint=wrap), set **Wrap at** to 41 columns instead of 40, and the next character lands eight rows further down.
+
+<a id="keyboard-strobe-and-character-echo"></a>
+
+## Press a key
+
+When you press a key, the keyboard sends a code, one bit at a time. The controller turns it into a character, saves it and sets a **strobe**, a flag that says "there is a new key".
+
+Select **A** in this simulator and follow what the program does:
+
+1. It keeps reading `$C000` until bit 7 is set, which means that a key has arrived.
+2. It stores the byte at `$0400`. For the letter A this is `$C1`, which includes the flag in bit 7.
+3. It reads `$C010`, which clears the flag.
+4. It reads `$C000` again and stores the result at `$0401`. This time the byte is `$41`, the same letter without the flag.
+
+<div data-lab="apple2" data-preset="keyboard"><a hidden href="https://circt.io/embed/v1/index.html?demo=apple2&view=inspect&preset=keyboard">Open this circuit on circt.io</a></div>
+
+**Tests** checks both bytes for the keys A, B and 2.
+
+<a id="trace-the-memory-map"></a>
+
+These are the addresses used in this guide.
+
+| Address | What it does |
+| --- | --- |
+| `$0400`–`$07FF` | First text page |
+| `$C000` | Read the last key and its flag |
+| `$C010` | Clear the flag |
+| `$C030` | Click the speaker |
+| `$C051` | Switch to text display |
+
+<a id="read-a-glyph-locally"></a>
+
+## Read the shape of a letter
+
+A byte on the screen is only a number. The shape of each letter comes from the [character ROM](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/character_rom.rb). You give it a character and a row, and it returns the five pixels of that row. This program reads all eight rows of the letter A. Save it as `glyph.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby glyph.rb`. It needs the `circt-examples` gem.
 
 ```ruby
 require 'circt/examples/apple2'
@@ -82,64 +141,28 @@ raise 'glyph mismatch' unless rows == [4, 10, 17, 17, 31, 17, 17, 0]
 rows.each { |bits| puts format('%05b', bits).tr('01', '.#') }
 ```
 
-The address selects character index 1. The sequence produces a five-pixel-wide letter A with a solid middle bar. This test exercises the ROM in isolation. The browser decodes text directly from RAM. The current [video generator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/video_generator.rb#L85-L100) feeds five zero bits into the text shifter in place of the ROM output, so a correct character in the browser verifies memory contents only.
-
-## Keyboard strobe and character echo
-
-Select **A** to send the PS/2 scan code `$1C`. The program polls `$C000` until bit 7 indicates a new key. It stores `$C1` at `$0400`, reads `$C010` to clear the strobe, then reads `$C000` again. The second store writes `$41` to `$0401`. Open **Tests** to verify the two bytes for `A`, `B` and `2`.
-
-<div data-lab="apple2" data-preset="keyboard"></div>
-
-The [system top](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb) connects the CPU, timing generator, video generator, keyboard, speaker switch and Disk II controller. `ram_addr`, `ram_we`, `d` and `ram_do` cross the memory interface. The `$C0xx` region also selects the speaker, video switches, game port and slot I/O.
-
-## Slot 6 and disk media
-
-The [Disk II data access](https://circt.io/blog/apple-ii-peripherals/#machine) shows a read at `$C0EC` on tick 1966. The browser diagnostic has no disk mounted. Use the [Ruby controller test](https://circt.io/blog/apple-ii-peripherals/#lab) to follow reads with a synthetic slot ROM and track bytes.
-
-For a repeatable local boot, load a [ROM with a reset vector](../reference/apple-ii.md#reset-and-program-loading). Use [disk tools](../tools/cli.md#work-with-apple-ii-disk-images) for media you have rights to use. The [Apple II implementation series](https://circt.io/blog/series/apple-ii/) follows the complete path. [Open a fresh Apple II](https://circt.io/simulator/?runner=apple2) to inspect memory, save a dump and follow the schematic.
-
-## Keyboard input and text memory addressing
-
-A key press becomes a serial frame, a latched byte and finally a character in memory. Two reads of the same address reveal how the CPU acknowledges the event.
-
-Choose A, B or 2. The keyboard controller translates an incoming scan code and sets a strobe. The CPU reads `$C000`, stores the byte at `$0400` and touches `$C010` to acknowledge the key. A second read reaches `$0401`.
-
-Compare bit 7 of the two stored bytes. The first reading includes a new-key indication. The second comes after the strobe has cleared.
-
-<div data-lab="apple2" data-preset="keyboard"></div>
-
-Rows are interleaved on the 1 KiB text page. A Ruby address calculation can predict exactly which screen position a trace should show. This test checks uniqueness, bounds and three known row starts.
-
-Set up the [workspace](../installation/getting-started.md). Save `text_cells.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib text_cells.rb`.
-
-```ruby
-def cell(row, column)
-  0x0400 + (row & 7) * 0x80 + (row >> 3) * 0x28 + column
-end
-
-visible = 24.times.flat_map do |row|
-  40.times.map { |column| cell(row, column) }
-end
-raise 'alias' unless visible.uniq.size == 960
-raise 'outside text page' unless visible.all? { |a| a.between?(0x0400, 0x07ff) }
-raise 'row order' unless [0, 1, 8].map { |r| cell(r, 0) } == [0x400, 0x480, 0x428]
-puts 1024 - visible.size
+```text
+..#..
+.#.#.
+#...#
+#...#
+#####
+#...#
+#...#
+.....
 ```
 
-There are 960 visible bytes and 64 other locations in the page. A program incrementing a pointer across the page encounters these gaps and rows in a different order from the display scan.
+> [!NOTE]
+> The simulator's screen doesn't use this ROM yet. It turns bytes from memory directly into text, and the hardware [video generator](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/video_generator.rb#L85-L100) currently sends blank pixels in text mode. Seeing the right letter in the browser therefore tells you that memory is correct, but not that the video output is.
 
-### Trace the memory map
+<a id="slot-6-and-disk-media"></a>
 
-| Location | Role |
-| --- | --- |
-| $0400–$07FF | First text page |
-| $C000 | Read latched key and strobe |
-| $C010 | Clear key strobe |
-| $C030 | Toggle the speaker switch |
-| $C051 | Select text display |
+## Explore further
 
-Continue with the [character ROM test](#read-a-glyph-locally) or [open the full system](https://circt.io/simulator/?runner=apple2) to follow the CPU and display sharing memory.
+- The [main hardware file](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb) connects the processor, timing, video, keyboard, speaker and disk controller.
+- [Open the Apple II in the full simulator](https://circt.io/simulator/?runner=apple2) to inspect and save its memory.
+- To start your own program, you need a [ROM with a reset vector](../reference/apple-ii.md#load-and-start-a-program), which tells the processor where to begin.
+- The disk controller is in slot 6. The browser has no disk inserted. The book explains [how the drive works](https://circt.io/books/apple-ii/a-head-over-a-turning-disk/) and builds a controller for it. To work with disk images, use the [disk commands](../tools/cli.md#work-with-apple-ii-disk-images).
+- The [Apple II book](https://circt.io/books/apple-ii/) builds a computer like this one, starting with the picture.
 
-[Follow the Apple II series](https://circt.io/blog/series/apple-ii/).
-
-**Reference** · [Apple II](../reference/apple-ii.md)
+**Reference** · [Apple II reference](../reference/apple-ii.md)

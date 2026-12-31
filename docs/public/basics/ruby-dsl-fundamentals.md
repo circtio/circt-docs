@@ -1,16 +1,18 @@
 ---
-title: "The Ruby hardware DSL"
+title: "Ruby DSL basics"
 tags:
   - basics
   - ruby
   - dsl
 ---
 
-The CIRCT domain-specific language (DSL) uses Ruby classes to define components. Parameters determine the circuit structure during elaboration. The testbench drives each instance’s input pins and checks its outputs during simulation.
+You describe a circuit by writing a Ruby class. The class lists the circuit's pins and says how its outputs depend on its inputs. The set of methods you use to do this is the toolkit's hardware language, or DSL (domain-specific language).
 
 ## Build a masked write
 
-A write mask selects which bits of the current value to replace. Each set bit selects the corresponding input bit. Save this as `merge.rb` and run it from the [workspace](../installation/getting-started.md) with `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib merge.rb`.
+This circuit replaces only some bits of a value. The `mask` input marks the bits to replace: where a mask bit is 1, the result takes the new bit, and everywhere else it keeps the old one.
+
+Save this as `merge.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby merge.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -35,47 +37,61 @@ end
   dut.set_input(:incoming, data)
   dut.set_input(:mask, mask)
   dut.propagate
-  raise 'masked update' unless dut.get_output(:merged) == result
+  actual = dut.get_output(:merged)
+  raise 'masked update' unless actual == result
+  puts format('%d bits: 0x%X', bits, actual)
 end
 ```
 
-In the first row, the mask preserves the high nibble of `0xf0` and replaces the low nibble with `0x1` from `0x31`. The merged byte is `0xf1`. The second row configures the same class for a four-bit datapath.
+```text
+8 bits: 0xF1
+4 bits: 0x5
+```
+
+In the first case the mask is `0x0f`, so the upper four bits of `0xf0` stay and the lower four are replaced by the `1` from `0x31`. The second case uses the same class at a different size, because `bits` is a parameter that each instance can set.
+
+The variable name `dut` in these examples stands for "device under test", the usual name for the circuit being checked.
 
 ## Ports, parameters and expressions
 
 | Construct | Meaning |
 | --- | --- |
 | `parameter :bits, default: 8` | Set a default width that each instance can override. |
-| `input` and `output` | Name the pins. An omitted width means one bit. |
-| `wire :pending, width: 4` | Declare a named internal signal available to the block or a connection. |
-| `behavior do … end` | Describe combinational expressions. All paths should drive a value. |
-| `kept = …` | Give an expression a Ruby name. It has no clock or storage. |
+| `input` and `output` | Name the pins. A pin with no width is one bit. |
+| `wire :pending, width: 4` | Declare a named internal signal for the block or a connection to use. |
+| `behavior do … end` | Describe combinational logic, whose outputs depend only on the current inputs. Give every output a value on all paths. |
+| `kept = …` | Give an expression a Ruby name. This adds no clock or storage. |
 | `merged <= …` | Drive an output with the expression on the right. |
-| `set_input`, `propagate`, `get_output` | Drive a specific value, let the circuit settle, read its result. |
+| `set_input`, `propagate`, `get_output` | Set a pin, let the circuit settle and read a result. |
 
-Use `local(:name, expr, width: n)` when a named intermediate expression needs an explicit width. Use `lit(number, width: n)` to give a constant its hardware width. Parenthesize expressions when Ruby operator precedence could change their meaning.
+Two helpers set widths explicitly. Use `lit(number, width: n)` for a constant and `local(:name, expr, width: n)` for a named intermediate value. Ruby's operator precedence still applies to hardware expressions, so add parentheses whenever the order could be unclear.
 
-## Ruby conditions and hardware multiplexers
+<a id="ruby-conditions-and-hardware-multiplexers"></a>
 
-A Ruby `if` is useful for a fixed option such as building a debug port. A selector pin can change on every cycle. Use `mux(select, when_high, when_low)` or `case_select` for that decision. In Ruby even the integer zero is truthy. For a signal object, `if enable` selects the same branch at elaboration regardless of the simulated pin value.
+## When to use `if` and when to use `mux`
 
-The mask above uses four bitwise operations. Toggle the inputs below to isolate what each gate contributes, then follow [carry propagation in the address adder](https://circt.io/blog/full-adder/).
+A Ruby `if` runs once, while the circuit is being built. Use it for choices that never change afterwards, such as whether to include a debug port. To choose between two values while the circuit is running, use `mux(select, when_high, when_low)`, or `case_select` when there are more than two.
 
-<div data-lab="gates"></div>
+> [!WARNING]
+> Don't write `if enable` when `enable` is an input pin. In Ruby, a signal object is always true, so the circuit would be built with the first branch and would ignore the pin.
 
-For state that survives a clock edge, use a [sequential block](../components/sequential-logic.md). For the exact behavior of slices and compound expressions, see [Signals and types](./signals-and-types.md).
+| What you are deciding | Use | Effect |
+| --- | --- | --- |
+| How many inputs the circuit has | A Ruby parameter or loop | Fixes the size of the circuit |
+| Which value to pass on right now | `mux` or `case_select` | Selects a live signal |
+| When to remember a value | `sequential` | Updates a register on a clock edge |
 
-## Parity from a parameterized loop
+<a id="parity-from-a-parameterized-loop"></a><a id="know-when-a-decision-happens"></a>
 
-An XOR reports whether two inputs differ. Chain several XORs and the result records whether an odd number of input bits are high. A Ruby loop can build that chain at elaboration time. Once constructed, every XOR evaluates from its inputs.
+## Build logic with a Ruby loop
 
-Select XOR and try all four pairs. Adding a high bit flips the accumulated parity. Adding a low bit leaves it unchanged.
+Because a component is Ruby code, a loop can create as much logic as you need. This example computes **parity**, which tells you whether an odd number of input bits are 1. XOR does this for two bits, so chaining XORs extends it to any number.
 
-<div data-lab="gates"></div>
+You can see the rule in the simulator. Select XOR and try all four input pairs. Changing one input from 0 to 1 always flips the result.
 
-The first reduction combines four signal expressions. The second loop applies sixteen concrete values and compares the result with a Ruby population count.
+<div data-lab="gates"><a hidden href="https://circt.io/embed/v1/index.html?demo=gates&view=inspect">Open this circuit on circt.io</a></div>
 
-Set up the [workspace](../installation/getting-started.md). Save `parity.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib parity.rb`.
+Save this as `bit_parity.rb` and run `ruby bit_parity.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -98,18 +114,17 @@ dut = parity(4).new('check')
   expected = value.digits(2).sum & 1
   raise "input #{value}" unless dut.get_output(:odd) == expected
 end
+puts '16 values passed'
 ```
 
-For input 7, three bits are high and `odd` is one. For input 15 there are four high bits, so `odd` is zero. A chained reduction can have a longer dependency path than a balanced tree. Inspect the generated gates before assuming a particular shape.
+```text
+16 values passed
+```
 
-### Know when a decision happens
+Inside `behavior`, `reduce` joins the four input bits with XOR gates. That happens once, while the circuit is being built. The loop at the end of the file is the test, and it tries all 16 input values against a count done in plain Ruby. For the input 7, three bits are 1, so `odd` is 1. For 15, all four bits are 1, so `odd` is 0.
 
-| Decision | Use | Effect |
-| --- | --- | --- |
-| How many inputs? | Ruby parameter or generator | Fixes the datapath width |
-| Which operand? | `mux` or `case_select` | Selects a live signal |
-| When to remember? | `sequential` | Updates a register on an edge |
+A chain of gates is slower in real hardware than a balanced tree of the same gates. If speed matters, [inspect the generated gates](../synthesis/gate-synthesis.md) to see which shape you got.
 
-Continue with [signals and types](signals-and-types.md) or build [a reusable handshake interface](ports-and-interfaces.md).
+Next, read [Signals, widths and signed values](./signals-and-types.md). To store a value between clock edges, see [Registers, counters and clock edges](../components/sequential-logic.md).
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md)
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

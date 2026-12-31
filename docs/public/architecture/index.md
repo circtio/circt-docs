@@ -5,18 +5,29 @@ tags:
   - compiler
 ---
 
-The Ruby frontend elaborates components and emits [FIRRTL](../reference/compiler.md#compile-firrtl). CIRCT lowers that circuit into hardware MLIR. A **design** contains a verified circuit and its selected top module. A **model** targets one simulator backend. A **session** holds one execution's register and memory state.
+You don't need these pages to design a circuit. Read them if you want to understand what happens when a component is compiled, find out why a compilation failed, or extend the toolkit.
 
-| Task | Guide |
+Four words appear throughout.
+
+| Word | Meaning |
 | --- | --- |
-| Inspect modules, signals and types | [CIRCT and MLIR](./circt-ir-overview.md) |
-| Compile a Ruby component and identify a failing stage | [Compilation pipeline](./compilation-pipeline.md) |
-| Analyze a transformation in isolation | [Dialects and passes](./dialects-and-passes.md) |
-| Select a compiler input and simulation engine | [Frontends and backends](./frontends-and-backends.md) |
-| Save a design, model or source map | [Artifacts and caching](./artifacts.md) |
-| Register another compiler input format | [Custom frontends](./custom-frontends.md) |
-| Integrate another simulator | [Backend plugins](./backend-plugins.md) |
+| **Frontend** | Reads one kind of input, such as Ruby or Verilog |
+| **Design** | The checked circuit that results, stored in the compiler's own format |
+| **Model** | A design prepared for one particular simulator |
+| **Session** | One run of a model, with its own register and memory values |
 
-After [installing the compiler](../installation/dev-environment.md), inspect the five-bit inverter in [CIRCT and MLIR](./circt-ir-overview.md). The [RTL simulation guide](../simulation/rtl-simulation.md) covers model execution.
+Start with [How a design is compiled](./compilation-pipeline.md), which follows a circuit through all of these.
+
+| What you want to do | Guide |
+| --- | --- |
+| See each step from Ruby to a running model | [How a design is compiled](./compilation-pipeline.md) |
+| Read the compiler's version of your circuit | [Read a compiled design](./circt-ir-overview.md) |
+| Look at a single compiler step | [Dialects and passes](./dialects-and-passes.md) |
+| Compare the input formats and simulators | [Frontends and backends](./frontends-and-backends.md) |
+| Save a compiled model and use it elsewhere | [Compiled models and other build files](./artifacts.md) |
+| Compile from your own input format | [Write a compiler frontend](./custom-frontends.md) |
+| Connect your own simulator | [Write a simulation backend](./backend-plugins.md) |
+
+The examples need the [compiler](../installation/dev-environment.md). The [glossary](../reference/glossary.md) explains other terms you may meet.
 
 **Reference** · [Compiler API](../reference/compiler.md)

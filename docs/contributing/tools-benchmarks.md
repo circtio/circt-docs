@@ -4,7 +4,7 @@ Run the commands below from an initialized [workspace](./verification.md#depende
 
 ## Export and diagram checks
 
-The [export regression](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/export_verilog_spec.rb) generates Verilog and a testbench for a multiplexer, adder and register. Install Icarus Verilog (`iverilog` and `vvp`) and the [pinned compiler](../public/installation/dev-environment.md#install-the-pinned-compiler). Without Icarus, the simulation comparisons are skipped.
+The [export regression](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/export_verilog_spec.rb) generates Verilog and a testbench for a multiplexer, adder and register. Install Icarus Verilog (`iverilog` and `vvp`) and the [pinned compiler](../public/installation/dev-environment.md#install-the-compiler). Without Icarus, the simulation comparisons are skipped.
 
 ```sh
 iverilog -V
@@ -31,9 +31,9 @@ Use [browser tests](./tools-web.md#browser-tests) to verify that routed wires st
 
 ## Cold and cached model loads
 
-Keep a copy of [the benchmark](https://github.com/circtio/circt-workspace/blob/main/script/benchmark_circt.rb) outside the competing checkouts so the harness stays fixed. In each checkout, use its own bundle and rebuilt native compiler. Run the [three designs](../public/reference/performance.md#saved-execution-plans) in fresh processes and temporary directories. Alternate revision order between pairs. Pin to the same available CPU for both revisions and preserve every sample, including initialization and compiler diagnostics. On Linux, `taskset -c N` before a command selects logical CPU `N`.
+Keep a copy of [the benchmark](https://github.com/circtio/circt-workspace/blob/main/script/benchmark_circt.rb) outside the competing checkouts so the harness stays fixed. In each checkout, use its own bundle and rebuilt native compiler. Run the [three designs](../public/reference/performance.md#measure-starting-and-loading-times) in fresh processes and temporary directories. Alternate revision order between pairs. Pin to the same available CPU for both revisions and preserve every sample, including initialization and compiler diagnostics. On Linux, `taskset -c N` before a command selects logical CPU `N`.
 
-The [published medians](../public/reference/performance.md#historical-comparison) compare `0fc3d6f8` with `ff604f1a`. A separate host profile investigated the cold path. Treat the following as distinct experiments.
+The [published medians](../public/reference/benchmark-results.md#model-formats-json-and-binary) compare `0fc3d6f8` with `ff604f1a`. A separate host profile investigated the cold path. Treat the following as distinct experiments.
 
 | Run / job | Experiment and interpretation |
 | --- | --- |
@@ -53,7 +53,7 @@ cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml \
 bundle exec rspec spec/rhdl/sim/native/abi_spec.rb
 ```
 
-For a full compiler comparison, initialize the [SPARC64 reference source](./verification.md#reference-sources). Keep the verified MLIR constant across variants and start each compiler with an empty cache. Record compiler flags, worker count, memory peaks and signal snapshots alongside the [sampler size results](../public/reference/performance.md#compiling-large-register-banks).
+For a full compiler comparison, initialize the [SPARC64 reference source](./verification.md#reference-sources). Keep the verified MLIR constant across variants and start each compiler with an empty cache. Record compiler flags, worker count, memory peaks and signal snapshots alongside the [sampler size results](../public/reference/benchmark-results.md#compile-time-for-many-registers).
 
 | Run / job | Observation |
 | --- | --- |
@@ -61,11 +61,11 @@ For a full compiler comparison, initialize the [SPARC64 reference source](./veri
 | `52235527958` / `161532849983` | Three workers ran concurrently. In a 25-second interval immediately before shutdown, one compiler grew from 1,196 to 12,538 MiB resident. |
 | `52239472926` / `161545408381` | The fixed input had 6,914 compiled register samples. With a 256-input limit, repeated expressions raised source size by 24% while the compilation peak fell to 1.05 GiB. |
 | `52240996414` / `161550195299` | All 37 integration examples passed. The three cold builds in this workload sampled 6,929 inputs in 28 functions. Peaks were 1.23, 1.41 and 1.74 GiB. |
-| `52236462600` / `161535793840` and `161535793769` | [Trace growth](../public/reference/performance.md#native-trace-buffers) on Ruby 3.3 and 3.1. Replay a one-MiB callback result for each `trace_to_vcd` call in a fresh process per wrapper. Check all 128 copies and collect garbage every four reads. Use the ABI tests to distinguish allocation ownership from allocator behavior. |
+| `52236462600` / `161535793840` and `161535793769` | [Trace growth](../public/reference/performance.md#what-recording-a-waveform-costs) on Ruby 3.3 and 3.1. Replay a one-MiB callback result for each `trace_to_vcd` call in a fresh process per wrapper. Check all 128 copies and collect garbage every four reads. Use the ABI tests to distinguish allocation ownership from allocator behavior. |
 
 ## Game Boy measurements
 
-Start with a [verified production bundle](./tools-web.md#build-pipeline) and the [live and tab benchmarks](../public/reference/performance.md#game-boy-presentation-timing). Record Chromium version, logical CPU allocation, backend, selected tab, tracing and warmup periods. Compare the hardware state and LCD hash at every observation. Preserve arrival times separately from frame IDs. A run can present every frame and still miss the native clock target.
+Start with a [verified production bundle](./tools-web.md#build-pipeline) and the [live and tab benchmarks](../public/reference/performance.md#measure-the-game-boy-display). Record Chromium version, logical CPU allocation, backend, selected tab, tracing and warmup periods. Compare the hardware state and LCD hash at every observation. Preserve arrival times separately from frame IDs. A run can present every frame and still miss the native clock target.
 
 - The [browser throughput report](https://github.com/circtio/circt-workspace/blob/main/prd/2026_12_27_gameboy_browser_performance_prd.md) records 45.01 displayed FPS over 600 periods with simulation on the page and two reserved logical CPUs of an AMD EPYC 9V74. Direct replay reached 74.20 FPS. A separate trial restricted to one logical CPU presented 29.57 FPS.
 - The [worker timing report](https://github.com/circtio/circt-workspace/blob/main/prd/2026_12_27_gameboy_native_clock_prd.md) records two three-CPU trials at 58.84 and 56.87 displayed FPS with direct rates of 99.48 and 95.25 FPS. The longest callback gaps were 84 and 165 ms. Four direction changes reached a clock call in 0.99–29.93 ms. The guest response at `FF8B` became visible after 66.39–66.60 ms, including polling and vertical blank.

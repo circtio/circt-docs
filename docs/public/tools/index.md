@@ -4,18 +4,16 @@ tags:
   - tools
 ---
 
-The CLI, Ruby test API and browser simulator operate on different stages of a design. Use a Ruby test to reproduce a failing input, a probe to identify the first incorrect signal and a compiled model to verify the fix across backends.
+These tools help you inspect, debug and share a design. If you have a circuit that gives a wrong answer, start with [Debug a circuit](./debugging.md).
 
-| Task | Guide |
+| What you want to do | Guide |
 | --- | --- |
-| Inspect a component, run a board or export Verilog | [Command-line reference](./cli.md) |
-| Pause on a signal change or record a waveform | [Debugging, probes and VCD](./debugging.md) |
-| Render a component hierarchy and trace a connection | [Diagrams and visualizer](./diagrams.md) |
-| Embed a compiled model and export samples as CSV | [Circuit embeds](./embedding.md) |
-| Package the simulator and Ruby terminal | [Desktop simulator](./desktop.md) |
-| Run scoped regression suites and compare backends in CI | [Verification and conformance](./verification.md) |
-| Give a coding agent the steps to build, debug and verify a design | [Agent instructions](./coding-agents.md) |
-
-The [Ruby SDK](../installation/ruby-sdk.md) lists package entry points for local programs. The [browser simulator](../simulation/browser-simulation.md) runs precompiled [system models](../showcase/index.md).
+| Inspect a component, run a board or export Verilog from a terminal | [Command-line guide](./cli.md) |
+| Record a waveform or stop when a signal changes | [Debug a circuit](./debugging.md) |
+| Draw a component and trace its connections | [Diagrams](./diagrams.md) |
+| Put a working circuit in your own web page | [Embedding circuits in a web page](./embedding.md) |
+| Package the simulator as a desktop application | [Desktop simulator](./desktop.md) |
+| Compare engines and run the test suites | [Regression and compatibility tests](./verification.md) |
+| Give a coding agent the information it needs | [Agent instructions](./coding-agents.md) |
 
 **Reference** · [Tools and debugging](../reference/index.md#tools-and-debugging)

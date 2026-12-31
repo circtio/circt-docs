@@ -6,9 +6,9 @@ alongside the SDK, compiler, simulation engines and applications they describe.
 
 | Reader | Entry point |
 | --- | --- |
-| Building a circuit in Ruby | [Guides](docs/public/index.md) · [Install](docs/public/installation/getting-started.md) · [Clock a register](docs/public/installation/first-circuit.md) |
-| Checking an API, port or clock edge | [Technical reference](docs/public/reference/index.md) · [Component interfaces](docs/public/components/index.md) |
-| Debugging a system | [Processors and boards](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Program walkthroughs](https://circt.io/blog/) |
+| Building a circuit in Ruby | [Guides](docs/public/index.md) · [Install](docs/public/installation/getting-started.md) · [Build your first circuit](docs/public/installation/first-circuit.md) |
+| Checking an API, port or clock edge | [Technical reference](docs/public/reference/index.md) · [Component library](docs/public/components/index.md) |
+| Debugging a system | [Processors and systems](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Books](https://circt.io/books/) |
 | Working on the toolchain | [Contributor procedures](docs/contributing/index.md) · [Documentation map](docs/contributing/coverage.md) |
 
 Only [docs/public](docs/public/) is published as documentation. The site
@@ -72,14 +72,14 @@ bundle exec ruby packages/circt-docs/examples/frontend.rb interpreter
 ```
 
 Pass `jit`, `compiler`, `arcilator` or `verilator` to test another adapter.
-See the [emitter contract](docs/public/reference/compiler.md#emitter-contract)
+See the [frontend instructions](docs/public/reference/compiler.md#add-a-frontend)
 and [integration fixtures](docs/contributing/experimental-frontends.md).
 
 ## Add a backend
 
 Follow the [backend guide](docs/public/architecture/backend-plugins.md) to
 register a builder, create a model and implement independent runtimes.
-The [session reference](docs/public/reference/simulation.md#session-contract)
+The [session reference](docs/public/reference/simulation.md#session-methods)
 defines the operations readers can use on that backend.
 
 ## Decide what to test

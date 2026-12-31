@@ -1,18 +1,18 @@
 ---
-title: "Probes, breakpoints and trace timing"
+title: "Debugging API"
 tags:
   - reference
   - simulation
   - debugging
 ---
 
-For a Ruby component, `circt/debug` exposes the wire objects, their transitions and a scheduler with callbacks. For a compiled model, [`CIRCT::Session`](./simulation.md) records evaluations and commits through the backend. For an embedded model, [inspect a waveform sample](../tools/embedding.md) to read past values while retaining the live state.
+This page describes the Ruby debugger: breakpoints, probes that remember a signal's values, and waveform files. Load it with `require 'circt/debug'`. It works with components that run directly in Ruby. For a first example, see [Debug a circuit](../tools/debugging.md).
+
+For a compiled model, use [`trace`](#waveforms-and-text-output) on the simulation session instead. [Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code below.
 
 ## Stop on a counter value
 
-This example stops just after the third rising edge. The clock starts low. At the breakpoint the first two clock periods are complete, `current_cycle` is 2, `clk` is still high and `q` has already reached 3.
-
-Run the examples with `ruby example.rb` after installing the [SDK](../installation/ruby-sdk.md), or run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb` from the workspace root.
+This program runs a counter and stops when it reaches 3, which is just after the third time the clock rises. Cycles are numbered from 0, so `current_cycle` is 2 at that point, and the clock is still high.
 
 ```ruby
 require 'circt/components'
@@ -48,54 +48,110 @@ sim.run(1)
 raise 'failed to advance' unless q.current_value == 4
 ```
 
-A breakpoint reports a match. Calling `pause` in the handler stops `run`. The final half step returns the clock to zero before the next run. Calling `resume` only clears the pause flag.
+```text
+=== Simulation State ===
+Time: 2  Cycle: 2  Paused: true
 
-## Scheduler and signal lookup
+count:
+  Inputs:
+    clk: 1 (0b1)
+    rst: 0 (0b0)
+    en: 1 (0b1)
+    up: 1 (0b1)
+    load: 0 (0b0)
+    d: 0x00 (0)
+  Outputs:
+    q: 0x03 (3)
+    tc: 0 (0b0)
+    zero: 0 (0b0)
 
-[`DebugSimulator`](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/debug_simulator.rb) inherits the Ruby simulator's component list, clocks, dependency graph and `time`. Each registered clock toggles once per half step. `current_cycle` has different meanings in a bounded run and manual stepping.
+Breakpoints: 1
+  #1: count.q == 3 (enabled, hits: 1)
+```
 
-| Call | Sample and breakpoint timing |
+A breakpoint doesn't stop the simulation by itself. It calls your `on_break` handler, and `pause` is what stops `run`. To continue, the program first finishes the current cycle with `step_half_cycle`, so that the clock is low again. `resume` only allows the simulator to run again and doesn't run anything.
+
+<a id="scheduler-and-signal-lookup"></a>
+
+## Run and step
+
+[`DebugSimulator`](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/debug_simulator.rb) works like the [ordinary Ruby simulator](./simulation.md#run-components-with-a-clock), with these ways to move forward.
+
+| Method | What it does | When breakpoints are checked |
+| --- | --- | --- |
+| `run(n)` | Runs `n` cycles, or until something calls `pause` | While the clock is high |
+| `step_cycle` | Runs one whole cycle | At the end, when the clock has gone low and high once |
+| `step_half_cycle` | Changes the clock once | After the change |
+| `step` | Lets the logic settle without moving the clock | Never |
+| `reset` | Sets the simulator's time and clocks to zero | Never |
+
+`reset` doesn't reset your circuit, and it keeps breakpoint counts and recorded values. Use the circuit's reset pin, and create a new clock if you want to start again completely.
+
+### What happens in each cycle of `run`
+
+1. `current_cycle` is set to the number of the cycle, starting from 0.
+2. The clock changes for the first time, and the logic settles.
+3. The waveform recorder takes a sample.
+4. Breakpoints are checked. If one matches, `on_break` is called.
+5. If the simulation is now paused, `run` stops here, with the clock still high.
+6. Otherwise `on_step` is called, if you have turned it on, and then the block you passed to `run`, with the simulator and the cycle number.
+7. The clock changes back, and the logic settles.
+8. The recorder takes a second sample.
+9. `time` goes up by one.
+
+Only `run` calls `on_break` and `on_step`. To use `on_step`, call `enable_step_mode` first. The two manual step methods do check breakpoints, and call a watch's own block, even while the simulation is paused.
+
+### Read signals
+
+| Method | What it returns |
 | --- | --- |
-| `run(n)` | Starts snapshot recording. Sets `current_cycle` to the zero-based loop index. After the first tick, propagates, takes a snapshot and checks breakpoints. Calls `on_break` on a hit. If still running, invokes the optional step callback and yields `sim, index` to the run block. Performs the second tick, propagates, captures again and increments `time`. Stops snapshot recording on normal return. |
-| `step_cycle` | Increments `current_cycle`, performs two ticks with propagation, advances `time` and checks breakpoints at the end. |
-| `step_half_cycle` | Performs one tick with propagation and checks breakpoints. Leaves both counters unchanged. |
-| `step` | Inherited propagation step. Initializes the dependency graph and settles dirty components without toggling clocks. |
-| `reset` | Sets simulator time and clock wires to zero. Component state, breakpoint counts and histories survive. Drive the design's reset pin explicitly. Create a fresh clock for a known initial phase and edge count. |
-
-Manual half and full steps check breakpoint predicates even while paused. They can invoke a watch's own callback. Only `run` dispatches `on_break` and `on_step`. Call `enable_step_mode` to receive `on_step.call(sim)` after the breakpoint check in each uninterrupted iteration. `disable_step_mode` suppresses that callback.
-
-- `signal_state` returns an integer for every registered input and output, keyed by `"component.pin"`. `dump_state` includes the scheduler counters, pause status, ports and breakpoint list.
-- `get_signal(path)` splits at the last dot, matches the component's exact instance name and returns an output or input value. A missing component or port returns `nil`.
-- `probe(dut, :name)` searches outputs, inputs and internal signals in that order. `probe(wire)` takes a wire directly. Both return a `SignalProbe` and register it with `sim.waveform`. An unresolved wire raises `ArgumentError`.
+| `get_signal('count.q')` | The value of one pin, or `nil` if there is no such component or pin |
+| `signal_state` | The values of all pins, by name |
+| `dump_state` | Text with all pins, breakpoints and counters |
+| `probe(dut, :name)`, `probe(wire)` | A [probe](#remember-a-signals-values) that remembers the signal's values. Raises `ArgumentError` if the signal isn't found. |
 
 ## Breakpoints and watchpoints
 
-`add_breakpoint { |s| s.current_cycle >= 5 }` installs a predicate. Passing a callable as the first argument selects that callable. With no arguments or block the predicate always succeeds. `watch(wire, type: ..., value: ...)` installs a [wire predicate](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/watchpoint.rb). An optional watch block receives the simulator immediately upon a match.
+A **breakpoint** tests any condition you write, such as `add_breakpoint { |s| s.current_cycle >= 5 }`. Without a block, it matches every time.
 
-| Type | Predicate on the sampled wire |
+A **watch** tests one wire: `watch(wire, type: …, value: …)`. If you give it a block, the block runs on every match.
+
+| `type:` | Matches when the wire |
 | --- | --- |
-| `:change` (default) | Differs from the previous check |
-| `:rising_edge`, `:falling_edge` | Exactly 0 to 1 or 1 to 0 |
-| `:equals`, `:not_equals` | Equal or unequal to `value:` |
-| `:greater`, `:less` | Strict unsigned comparison with `value:` |
+| `:change` (default) | Is different from the last check |
+| `:rising_edge`, `:falling_edge` | Has gone from 0 to 1, or from 1 to 0 |
+| `:equals`, `:not_equals` | Equals `value:`, or doesn't |
+| `:greater`, `:less` | Is above or below `value:`, as an unsigned number |
 
-A watch exposes `wire`, `watch_type`, `watch_value` and a human-readable `description`. An unknown type never matches. Change and edge watches start from the value at registration and remember the value each time they are checked. A pulse entirely between checks goes unseen. In particular, `run` samples a clock that starts low only in its high phase. A level condition can match repeatedly while a signal holds its value.
+Three things can make a watch behave differently from what you expect:
 
-The first match in registration order ends the scan. Later watches miss that sample. Inspect `sim.breakpoints`, `point.id`, `point.enabled` and `point.hit_count`. `disable!` and `enable!` suspend and restore a predicate. `reset!` clears only its hit count. Remove a point by object or numeric ID with `remove_breakpoint`, or remove all with `clear_breakpoints`.
+- **Signals are checked only at certain moments.** If a signal changes and changes back between two checks, the watch doesn't notice. `run` checks only while the clock is high, so watching the clock itself for an edge won't work.
+- **Only the first match counts.** Breakpoints are checked in the order you added them, and checking stops at the first match.
+- **`:equals` can match many times.** It matches on every check for as long as the signal keeps that value.
 
-## Probe history and snapshots
+A misspelled `type:` isn't an error, and never matches.
 
-[`SignalProbe.new(wire, name: 'data')`](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/signal_probe.rb) attaches a listener immediately. It exposes `name`, `width`, `wire` and `current_value`. Its `history` is an append-ordered array of time and integer pairs.
-
-| Event | Stored time |
+| To | Use |
 | --- | --- |
-| A wire change calls `record_change(value)` | Wall-clock seconds from `Time.now.to_f` |
-| `record_at(time, value)` | Caller-supplied time. Omitting the value reads the wire. |
-| `WaveformCapture#capture_snapshot` | Integer sample number, starting at zero and increasing by `time_step` (1) |
+| See all breakpoints | `sim.breakpoints`. Each has an `id`, `enabled`, `hit_count` and, for a watch, a `description`. |
+| Turn one off or on | `point.disable!`, `point.enable!` |
+| Set its count to zero | `point.reset!` |
+| Remove one, or all | `sim.remove_breakpoint(point)`, `sim.clear_breakpoints` |
 
-`transitions` counts stored entries including repeated snapshots. `value_at(t)` scans forward until the first timestamp greater than `t` and returns the last value seen, initially zero. It assumes ordered timestamps. Mixing wall-clock events with snapshot numbers violates that assumption.
+<a id="probe-history-and-snapshots"></a>
 
-`disable!` suspends writes to history, `enable!` resumes writes and `clear!` erases the entries. `current_value` still reads the wire when disabled. For a deterministic trace, disable recording during the updates and enable it only for explicit samples.
+## Remember a signal's values
+
+A [probe](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/signal_probe.rb) keeps a list of a wire's values in `history`. Each entry is a time and a value. Where the time comes from depends on how the value was recorded.
+
+| Recorded by | Time |
+| --- | --- |
+| The wire changing | The time of day, in seconds |
+| `record_at(time, value)` | The time you pass |
+| `capture_snapshot` on a `WaveformCapture` | The number of the sample: 0, 1, 2 and so on |
+
+> [!WARNING]
+> Don't mix the time of day with sample numbers. The entries end up in the wrong order, and `value_at` and the exported waveform are then wrong. To record only samples, call `disable!` on the probe while signals change and `enable!` just before each sample, as in this example.
 
 ```ruby
 require 'circt/debug'
@@ -120,45 +176,83 @@ raise 'sample interval' unless vcd.lines.map(&:chomp).include?('#2000')
 File.write('address.vcd', vcd)
 ```
 
-[`WaveformCapture`](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/waveform_capture.rb) keeps a `probes` hash keyed by name. Pick unique names. `remove_probe(name)` removes that entry. The wire still has its listener, so disable a discarded probe to stop further recording. `start_recording` resets the sample number. `stop_recording` stops explicit snapshots. Neither operation erases history or disables change listeners. Call `clear_all` before a new run to empty the current probes and reset the sample number.
+A probe has these methods.
 
-## VCD and text output
+| Method | What it does |
+| --- | --- |
+| `current_value`, `name`, `width`, `wire` | Describe the wire as it is now |
+| `value_at(t)` | Returns the recorded value at time `t`, or 0 if nothing was recorded by then |
+| `transitions` | Counts the entries, including samples that repeat a value |
+| `disable!`, `enable!` | Stop and start recording |
+| `clear!` | Erases the recorded values |
 
-`probe.to_waveform(width: 60, time_range: 0..10)` draws a single bit as levels, or a bus as change markers and hexadecimal values. `capture.display(width: 80)` labels every trace. With no samples or zero duration the probe reports that condition.
+A [`WaveformCapture`](https://github.com/circtio/circt-rb/blob/main/gems/circt-debug/lib/rhdl/debug/waveform_capture.rb) records several probes together.
 
-`capture.to_vcd(timescale: '1ns')` returns a Value Change Dump string. It declares wires under `top`, replaces dots in names with underscores and uses the first stored value or zero for each initial value. Event times are sorted, multiplied by 1,000 and truncated to integers. With `1ps` in the example, consecutive snapshots appear 1 ns apart. This is a chosen display scale. No physical delays were simulated.
+| Method | What it does |
+| --- | --- |
+| `add_probe(wire, name:)` | Adds a probe. Give each a different name. |
+| `start_recording`, `stop_recording` | Allow samples or stop them. Starting begins again from sample 0, but keeps the old entries. |
+| `capture_snapshot` | Takes a sample of every probe |
+| `clear_all` | Erases everything. Call it before starting a new recording. |
+| `remove_probe(name)` | Removes a probe. It goes on recording by itself, so call `disable!` on it as well. |
 
-Open `address.vcd` with `gtkwave address.vcd`, expand `top` and add `ram_addr`. Sample 1 retains the previous address. The next sample changes it to seven.
+<a id="vcd-and-text-output"></a>
 
-For a compiled model, check `sim.capabilities.include?(:trace)`. A `trace` block clears prior events, enables signal capture, records each `evaluate` and `commit` and stops capture on exit. Without a block, pair `trace` with `finish_trace`. See the [register trace](../tools/debugging.md#record-a-register-trace-in-vcd) for a complete compiled run with source locations.
+## Waveforms and text output
+
+For a quick look in the terminal, `probe.to_waveform(width: 60, time_range: 0..10)` draws one signal and `capture.display(width: 80)` draws them all.
+
+`capture.to_vcd(timescale: '1ns')` returns a waveform in the [VCD](./glossary.md#vcd) format. Write it to a file and open it in a viewer, for example with `gtkwave address.vcd`. The signals are under `top`, and a dot in a name becomes an underscore, so the example's signal is called `ram_addr`.
+
+Each sample is 1,000 time units apart. In the example the unit is `1ps`, so samples appear 1 ns apart. That is only a choice of scale for the display, because the simulator doesn't model real delays.
+
+With a compiled model, call `trace` on the session. It records every `evaluate` and `commit` inside its block and returns the VCD text. Not every engine can do this, so check `sim.capabilities.include?(:trace)`. For a complete example see [Record a waveform](../tools/debugging.md#record-a-waveform).
 
 ## Terminal controls
 
-The [terminal debugger](./cli.md#terminal-debugger) command `bundle exec circt tui --list` lists components. `bundle exec circt tui sequential/counter --signals outputs` opens a display with signal and waveform panels, a console and breakpoint counts. The [CLI launcher](https://github.com/circtio/circt-rb/blob/main/gems/circt-cli/lib/rhdl/cli/tasks/tui_task.rb) adds the component to the display. To schedule a clock and resolve signal paths, supply a simulator with the clock and component registered.
+The terminal debugger shows a component's signals, waveforms and breakpoints in a text window. There are two ways to open it.
 
-In the counter example, keep the setup through `dut.set_input(:rst, 0)`. In an interactive terminal, load `circt/tui`, create `ui = CIRCT::TUI::SimulatorTUI.new(sim)`, call `ui.add_component(dut, signals: :all)` and then `ui.run`. The display also accepts `:inputs`, `:outputs` or an array of signal symbols. The UI installs its own break and step callbacks.
+**From the command line.** `bundle exec circt tui sequential/counter` opens a library component. `bundle exec circt tui --list` shows which ones you can open. This only displays the signals. The component has no clock, and commands that name a signal don't work.
 
-| Key | Operation |
+**From Ruby.** This gives you all the features. Take the [counter example](#stop-on-a-counter-value) up to and including `dut.set_input(:rst, 0)`, add the lines below and run it in a terminal.
+
+```text
+require 'circt/tui'
+
+ui = CIRCT::TUI::SimulatorTUI.new(sim)
+ui.add_component(dut, signals: :all)
+ui.run
+```
+
+`signals:` can also be `:inputs`, `:outputs` or a list of names. The debugger replaces any `on_break` and `on_step` handlers you have set.
+
+| Key | What it does |
 | --- | --- |
-| **Space**, **n** | Full step, half step |
-| **r**, **c**, **s** | Start or continue automatic full steps, or stop them |
-| **R** | Reset scheduler time and clear waveform history |
-| **j**, **k**, down or up | Scroll the signal list |
-| **w**, **b** | Start entering a watch or breakpoint command |
-| **h**, **?**, **q** | Help or quit |
+| **Space** | Run one cycle |
+| **n** | Run half a cycle |
+| **r** or **c** | Run continuously |
+| **s** | Stop |
+| **R** | Set the simulator's time to zero and erase the waveforms |
+| **j**, **k** or the arrow keys | Scroll the list of signals |
+| **w**, **b** | Begin typing a watch or breakpoint command |
+| **:** | Begin typing any [command](https://github.com/circtio/circt-rb/blob/main/gems/circt-tui/lib/rhdl/tui/simulator_tui.rb). Enter runs it and Escape cancels. |
+| **h** or **?** | Help |
+| **q** | Quit |
 
-The terminal resolves a signal against the first registered component whose name matches the supplied path or ends with its component portion. Use full instance names to avoid ambiguous suffixes. Press the colon key for [command mode](https://github.com/circtio/circt-rb/blob/main/gems/circt-tui/lib/rhdl/tui/simulator_tui.rb). Enter submits the line and Escape cancels.
-
-| Command | Operation |
+| Command | What it does |
 | --- | --- |
-| `list`, `print count.q` | List registered ports or read a path in decimal, hexadecimal and binary |
-| `set count.en 1` | Write and propagate. Integers accept decimal and the `0x`, `0b` and `0o` prefixes. |
-| `run 20`, `step` | Bounded run (default 100 cycles) or one full step |
-| `watch count.q change` | Watch a change. For one-bit signals use `rising_edge` or `falling_edge`. The parser passes the type only. Use the Ruby API for a comparison value. |
-| `break 20`, `break` | Match a cycle index of at least 20 or add an unconditional match |
-| `delete 2`, `clear breaks` | Remove an ID or the full set of predicates |
-| `clear waves`, `clear log` | Clear probe history or console output |
-| `export count.vcd` | Write VCD. The default filename is `waveform.vcd`. |
-| `help`, `quit` | Open help or exit the interface |
+| `list` | List all pins |
+| `print count.q` | Show a value in decimal, hexadecimal and binary |
+| `set count.en 1` | Change an input. You can write numbers such as `0x1f` and `0b101`. |
+| `run 20`, `step` | Run a number of cycles (100 if you leave it out), or one |
+| `watch count.q change` | Watch a signal. The other types are `rising_edge` and `falling_edge`. To compare with a value, use Ruby. |
+| `break 20` | Match from cycle 20 onwards. Without a number, it always matches. |
+| `delete 2`, `clear breaks` | Remove one breakpoint or all of them |
+| `clear waves`, `clear log` | Erase the waveforms or the messages |
+| `export count.vcd` | Save a waveform. The default name is `waveform.vcd`. |
+| `help`, `quit` | Open help or leave |
 
-Automatic full steps update hit counts. A bounded `run` also logs matches through the UI's callback. For a guaranteed stop at the matching sample, use the explicit `pause` callback in the [counter test](#stop-on-a-counter-value).
+Always use the full name of a component. A partial name can match the wrong one.
+
+> [!NOTE]
+> In the terminal, a breakpoint counts its matches but doesn't stop the simulation. If you need it to stop at an exact point, call `pause` from Ruby as in the [counter example](#stop-on-a-counter-value).

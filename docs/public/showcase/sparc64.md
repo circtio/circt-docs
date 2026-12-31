@@ -1,22 +1,28 @@
 ---
-title: "SPARC64 and shared memory"
+title: "SPARC64: two cores sharing memory"
 tags:
   - showcase
   - import
   - sparc64
 ---
 
-The W1 FPGA design uses two physical [OpenSPARC T1](https://www.oracle.com/servers/technologies/opensparc-t1-page.html) cores. The [Ruby implementation](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb) pairs them with a shared floating-point unit and a Wishbone bridge. The separate [original T1 project](./open-sparc-t1.md) includes eight cores, the crossbar and a shared L2 cache.
+This computer has two processor cores that use the same memory. The cores come from [OpenSPARC T1](https://www.oracle.com/servers/technologies/opensparc-t1-page.html), a design that Sun published in Verilog, and have been [imported into Ruby](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb). This guide shows them drawing a picture together, then explains how to inspect, change and test the hardware.
 
-[Run the Sierpiński triangle](https://circt.io/simulator/?runner=sparc64&demo=triangle) to see two physical OpenSPARC cores share a framebuffer. Core 0 draws even rows in cyan. Core 1 draws odd rows in purple. Both use the same 64-bit Wishbone bus. The activity strip shows which part of RAM changed between samples.
+Sun's complete chip has eight cores. It is a [separate example](./open-sparc-t1.md).
 
-The drawing starts with a single lit cell. Each cell in the next row lights up when exactly one of its two diagonal neighbors above is lit. This is **Rule 90**. Apply it twice and the contributions from the center cancel. Each core can therefore jump ahead by two rows with shifts and XOR, working independently until the final check.
+## Watch two cores draw one picture
 
-The display reads 4 KiB of shared memory at `$2000–$2FFF`. Each bit is one pixel. Four 64-bit stores make a row. A fifth store updates the checksum, then the core publishes its row count. The display uses that count to avoid showing a partially written row. Choose **Run** after completion to replay the guest.
+[Run the Sierpiński triangle](https://circt.io/simulator/?runner=sparc64&demo=triangle). Core 0 draws the even rows in cyan, and core 1 draws the odd rows in purple. The activity strip shows which parts of memory have just changed. Choose **Run** after it finishes to play it again.
 
-## Check the workload before building the machine
+The picture starts with one lit cell. In each new row, a cell lights up if exactly one of its two diagonal neighbors in the row above is lit. This pattern is known as **Rule 90**. It has a useful property: a core can calculate the row *two* steps ahead directly. That lets each core work on its own rows without waiting for the other.
 
-Run this as `bundle exec ruby workload.rb` from the [configured workspace](../installation/dev-environment.md). It checks the declared dimensions and counts the lit cells with a one-row-at-a-time reference. The web simulator runs the [assembly program](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/firmware/dual_core_triangle.s) on both W1 cores.
+The picture is 4 KiB of shared memory, with one bit for each pixel. After finishing a row, a core updates a counter, and the display reads that counter so that it never shows a half-finished row.
+
+<a id="check-the-workload-before-building-the-machine"></a>
+
+## Calculate the expected picture
+
+To know whether the hardware drew the right picture, you need the answer from somewhere else. This Ruby program calculates the triangle one row at a time and counts the lit cells. In the [workspace](../installation/dev-environment.md), save it as `workload.rb` and run `bundle exec ruby workload.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -35,22 +41,72 @@ program.expected_value.times do |y|
   row = (row << 1) ^ (row >> 1)
 end
 raise 'unexpected triangle' unless lit == [729, 1458]
-p [board::Import::SystemImporter::DEFAULT_TOP, lit, lit.sum]
+puts "core 0 draws #{lit[0]} cells, core 1 draws #{lit[1]}, total #{lit.sum}"
 ```
 
-The completed 256 × 128 triangle contains **2,187 lit cells**. Hardware strands 0 and 4 run in the fast-boot configuration. The number of host simulation threads is a separate setting.
+```text
+core 0 draws 729 cells, core 1 draws 1458, total 2187
+```
 
-## Inspect the hardware
+The cores themselves run an [assembly program](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/firmware/dual_core_triangle.s).
 
-The guest runs on [s1_top](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb), a hierarchy of 490 Ruby classes. [W1](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/Top/w1.rb) uses those same files and adds the Wishbone interconnect, for 493 classes. Edit a CPU component once to change both profiles. The W1 profile exposes device interfaces at the bus boundary. FPGA pins, the physical DDR controller and peripheral implementations remain outside that boundary.
+<a id="inspect-the-hardware"></a>
 
-Start with [a scan-disabled register](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb). The `SIZE` parameter sets the port widths. Variants of the same cell inherit its ports and call the same `define_logic` method. Changing the shared body changes every width. Modules with configuration-specific wiring carry a fixed label. Each profile's report records source locations, uninitialized registers and explicit bindings for disabled signals.
+## Look inside the hardware
 
-<a id="import-w1"></a>
+There are two versions, made from the same files. A change to a processor file affects both.
 
-## Regenerate the two profiles
+| Version | What it contains | Ruby classes |
+| --- | --- | --- |
+| [`s1_top`](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/os2wb/s1_top.rb) | Two cores, a floating-point unit and a bridge to the memory bus. The picture runs on this one. | 490 |
+| [`W1`](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/Top/w1.rb) | The same, with the interconnect of the W1 board | 493 |
 
-Install the [pinned compiler and host](../installation/dev-environment.md) and GNU `patch` and `diff`. Python and Slang are only required for the Verilog reader. Both profiles use the same pinned RTL and fast-boot settings. The [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) detail the FPGA memory models, disabled scan pins, audited invalid results and write-forwarding patch.
+The bus is a standard one called Wishbone. The real board's memory controller and other devices aren't included, so the simulator provides them.
+
+A good first file to read is [this register](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb). Its `SIZE` parameter sets the width, and every width uses the same code, so one change affects them all. Some larger modules work only at the size they were imported with. These are marked as fixed.
+
+<a id="compare-program-execution"></a>
+
+## Compare the Ruby version with the original
+
+The tests compile the original Verilog and the Ruby version separately, run the same programs on both and compare every memory transfer. You need the [native engines](../installation/dev-environment.md#build-the-native-simulation-engines), Verilator, Arcilator, a C++ compiler, `llc`, `ld.lld`, `llvm-objcopy` and a version of `llvm-mc` that supports SPARCV9.
+
+```sh
+bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb
+INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+  spec/examples/sparc64/integration/{triangle,multicore,runtime_parity,w1}_spec.rb
+```
+
+| Test | What it checks |
+| --- | --- |
+| Triangle | All 128 rows of the picture, and every memory transfer |
+| Sum of squares | Each core calculates half of a sum and reads the other half from shared memory. Core 0 checks both answers. |
+| Other programs | Life, prime numbers and Mandelbrot give the same results on three engines |
+| Failure cases | A wrong input must be reported as an error, and the program must not finish if either core is held back |
+| [W1 board](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/integration/w1_spec.rb) | The two-core programs also work through the board's interconnect |
+
+<a id="interpret-the-mailbox"></a>
+
+## Follow the progress in memory
+
+While they draw, the cores record their progress at fixed addresses in shared memory. If the triangle doesn't finish, these values show how far each core got. The dollar sign marks a hexadecimal address.
+
+| Address | What it holds |
+| --- | --- |
+| `$1040`–`$105F` | Core 0: its number, rows finished, a running checksum and rows checked |
+| `$1060`–`$107F` | The same for core 1 |
+| `$1008` | The total number of rows checked, written by core 0 at the end |
+| `$1000` | The result: 0 while running, 1 for success, all ones for failure |
+
+Each value is a 64-bit number with its highest byte first. When you read them from a bus recording, a write counts only once memory has acknowledged it. A successful run finishes at clock 94,039, after 22,859 transfers.
+
+The simulator's memory answers with simple, fixed timing, so these numbers don't tell you how fast the program would be with real DDR memory.
+
+<a id="regenerate-the-two-profiles"></a><a id="import-w1"></a>
+
+## Import the hardware again
+
+You only need this if you want to repeat the import from Verilog. It needs the [compiler](../installation/dev-environment.md), GNU `patch` and `diff`, and Slang, which is installed below.
 
 ```sh
 git submodule update --init examples/sparc64/reference
@@ -60,35 +116,6 @@ export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
 bundle exec ruby packages/circt-workspace/verify_imports.rb s1_top W1
 ```
 
-The check compares each complete tree in a temporary directory, including its manifest. To keep another editable copy use `bundle exec circt examples sparc64 import --top W1 --out tmp/w1`.
+The last command imports both versions into a temporary directory and checks that they match the files in the workspace. To keep a copy that you can edit, use `bundle exec circt examples sparc64 import --top W1 --out tmp/w1`. The [project notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) list the changes made to the original source and explain how to choose an engine.
 
-## Compare program execution
-
-Install the native engines, Verilator, Arcilator, a C++ compiler, `llc`, SPARCV9-capable `llvm-mc`, `ld.lld` and `llvm-objcopy`. The following tests start with the checked-in Ruby files. The independent baseline compiles staged RTL directly in Verilator.
-
-```sh
-bundle exec rspec spec/examples/sparc64/runners/multicore_spec.rb
-INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
-  spec/examples/sparc64/integration/{triangle,multicore,runtime_parity,w1}_spec.rb
-```
-
-The triangle test checks all 128 rows of the framebuffer and compares each acknowledged transfer between the staged RTL and the Ruby export under Verilator. In the separate `dual_core_sum_squares` program, each core squares four inputs, reads its peer’s partial sum from shared RAM and writes the combined result. Core 0 checks both answers before signaling completion.
-
-The arithmetic tests compare the cycle, address, byte enables and data of each acknowledged Wishbone transfer on Rust, Arcilator and Verilator. They also run Life, a prime sieve and Mandelbrot. Corrupting an input must produce the guest's error status. Holding either core back must prevent completion.
-
-The [W1 test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/integration/w1_spec.rb) also runs the dual-core program through the board interconnect on Arcilator. Only the RAM and boot PROM respond. All seven scenarios must agree with the processor trace, including the cycles in which memory acknowledges each request. Three exercise single-worker benchmarks. The other four check the dual-core result, an incorrect sum and each core held at boot in turn.
-
-## Interpret the mailbox
-
-The fast-boot reset vector reaches DRAM at `$10000`. The guest records big-endian 64-bit words in shared memory. Check acknowledged Wishbone transfers. A write takes effect on acknowledgment.
-
-| Guest address | Meaning |
-| --- | --- |
-| `$1040` through `$105F` | Core 0 identity, completed rows, running XOR and verified rows |
-| `$1060` through `$107F` | Core 1 identity, completed rows, running XOR and verified rows |
-| `$1008` | Total verified rows, written by core 0 after both checks |
-| `$1000` | Status. Zero is pending, one is success and all ones is guest failure. |
-
-The triangle completes on clock 94,039 with 22,859 acknowledged transfers. The cores and bridge run as HDL. The C++ runtime supplies shared RAM and runs in WebAssembly in the browser. This workload checks memory transactions and synchronization. It does not model DDR timing. See the [runner notes](https://github.com/circtio/circt-workspace/blob/main/examples/sparc64/README.md) for backend selection and the separate native arithmetic checks.
-
-**Reference** · [Import and regeneration](../reference/import.md) · [Command-line options](../reference/cli.md)
+**Reference** · [Importing HDL as Ruby](../reference/import.md) · [Command-line reference](../reference/cli.md)

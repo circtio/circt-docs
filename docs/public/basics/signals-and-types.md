@@ -6,11 +6,13 @@ tags:
   - signals
 ---
 
-Ruby integers grow as needed. A hardware signal has a fixed width. When an addition produces 256, an eight-bit destination stores zero. Capture the ninth bit to retain the carry.
+Every hardware signal has a fixed number of bits, called its **width**. Ruby integers grow as needed, but a signal doesn't: if you add 255 and 1 and store the answer in eight bits, you get zero. This guide shows how to keep the bits you need and how to work with negative numbers.
 
-## Split a carry from the result
+<a id="split-a-carry-from-the-result"></a>
 
-Run the example with the [Ruby interpreter](../installation/getting-started.md). `cat` puts the first argument in the most significant position. The two explicit zero bits widen the inputs, and `local` gives the sum a nine-bit destination.
+## Keep the carry from an addition
+
+To avoid losing the top bit, add the numbers in nine bits and then split the answer into a byte and a carry. Save this as `byte_sum.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby byte_sum.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -33,46 +35,62 @@ dut = ByteSum.new('adder')
 dut.set_input(:left, 255)
 dut.set_input(:right, 1)
 dut.propagate
-raise 'lost carry' unless [dut.get_output(:carry), dut.get_output(:byte)] == [1, 0]
+result = [dut.get_output(:carry), dut.get_output(:byte)]
+raise 'lost carry' unless result == [1, 0]
+puts "carry #{result[0]}, byte #{result[1]}"
 ```
+
+```text
+carry 1, byte 0
+```
+
+`cat` joins signals together, with the first argument in the highest position, so `cat(zero, left)` is the same number in nine bits. `local` names the nine-bit sum. The last two lines of `behavior` take bits 7 to 0 as the byte and bit 8 as the carry.
 
 ## Expression reference
 
-For unsigned behavior expressions, let `a` and `b` have widths `m` and `n`. These are the DSL's expression widths before assignment. A narrower destination keeps the low bits.
+This table gives the width of each expression before you assign it. Here `a` is `m` bits wide and `b` is `n` bits wide, and both are unsigned. If the destination is narrower than the expression, it keeps the low bits.
 
 | Expression | Result |
 | --- | --- |
-| `a[i]`, `a[high..low]` | One bit or an inclusive slice. Bit 0 is the least significant. |
+| `a[i]`, `a[high..low]` | One bit, or a range that includes both ends. Bit 0 is the least significant. |
 | `cat(a, b)`, `a.replicate(k)` | `m + n` bits or `k * m` bits |
-| `a & b`, `a \| b`, `a ^ b`, `~a` | Bitwise AND, OR, XOR, inversion. Binary results use the wider width. |
-| `a + b`, `a - b` | Wider width plus one for addition, wider width for subtraction |
+| `a & b`, `a \| b`, `a ^ b`, `~a` | Bitwise AND, OR, XOR and inversion. The first three use the wider of the two widths. |
+| `a + b`, `a - b` | The wider width plus one for addition, the wider width for subtraction |
 | `a * b` | `m + n` bits |
-| `a / b`, `a % b` | `m` bits. A zero divisor gives zero in this two-state model. |
-| `a << amount`, `a >> amount` | `m` bits. Widen before shifting if high bits matter. |
-| `reduce_and(a)`, `reduce_or(a)`, `reduce_xor(a)` | A single bit testing all bits set, any bit set or odd parity |
-| `a == b`, `a != b`, `a < b`, `a > b`, `a.ule(b)`, `a.uge(b)` | A one-bit comparison. Use `ule` to avoid the assignment meaning of `<=` on an output. |
-| `mux(sel, a, b)` | Select `a` when the one-bit selector is high. Use equal-width arms. |
+| `a / b`, `a % b` | `m` bits. Dividing by zero gives zero. |
+| `a << amount`, `a >> amount` | `m` bits. Widen first if you need to keep the high bits. |
+| `reduce_and(a)`, `reduce_or(a)`, `reduce_xor(a)` | One bit: all bits set, any bit set, or an odd number of bits set |
+| `a == b`, `a != b`, `a < b`, `a > b`, `a.ule(b)`, `a.uge(b)` | One bit. Use `ule` for "less than or equal", because `<=` on an output means assignment. |
+| `mux(sel, a, b)` | `a` when the one-bit `sel` is high, otherwise `b`. Use the same width for both. |
 
-## Signed and unsigned interpretation
+<a id="signed-and-unsigned-interpretation"></a>
 
-`0xFF` represents 255 as an unsigned byte and −1 in two's complement. The library comparator exposes the choice on a pin. Its ordering changes between the two vectors even though the bytes stay the same.
+## Compare signed and unsigned values
+
+A signal is only a pattern of bits, and it's the circuit that decides whether to read it as signed. The byte `0xFF` is 255 when unsigned, and −1 in two's complement, the usual encoding for negative numbers. The library's `Comparator` has a pin for choosing. This program compares the same two bytes both ways.
 
 ```ruby
 require 'circt/components'
 require 'circt/test'
 
 cmp = CIRCT::HDL::Comparator.new('cmp')
-p CIRCT::Test.check(cmp, [
+CIRCT::Test.check(cmp, [
   { inputs: { a: 255, b: 1, signed_cmp: 0 }, outputs: { gt: 1, lt: 0 } },
   { inputs: { a: 255, b: 1, signed_cmp: 1 }, outputs: { gt: 0, lt: 1 } }
 ])
+puts 'unsigned: 255 > 1', 'signed: -1 < 1'
 ```
 
-Use `CIRCT::HDL::SignExtend` to copy the high bit into the upper positions, or `ZeroExtend` to fill them with zeros. Pick boundary vectors around `0x7F`, `0x80` and `0xFF`. A signed overflow and an unsigned carry describe different failures, as the [ALU example](../components/combinational-logic.md) shows.
+```text
+unsigned: 255 > 1
+signed: -1 < 1
+```
+
+To make a signed value wider, use `CIRCT::HDL::SignExtend`, which copies the top bit into the new positions. For an unsigned value use `ZeroExtend`, which fills them with zeros. When testing, include values around `0x7F`, `0x80` and `0xFF`, since that is where the two readings differ. The [ALU example](../components/combinational-logic.md#read-the-carry-and-overflow-flags) shows why signed overflow and unsigned carry are separate flags.
 
 ## Shift or divide a negative number
 
-For equal-width operands use `slt`, `sle`, `sgt` and `sge` for signed comparisons. The results are one-bit signals. Signed arithmetic still returns fixed-width bit patterns. Compare two ways to halve −5, stored as the byte `0xfb`.
+There are two ways to halve a number, and they disagree for negative odd values. This component computes both. The methods `slt`, `sle`, `sgt` and `sge` compare two signals of equal width as signed numbers.
 
 ```ruby
 require 'circt/dsl'
@@ -100,8 +118,14 @@ CIRCT::Test.check(Scale.new('scaler'), [
   { inputs: { a: 0xfb },
     outputs: { shifted: 0xfd, quotient: 0xfe, remainder: 0xff, negative: 1 } }
 ])
+puts '-5 shifted right: -3', '-5 divided by 2:  -2 remainder -1'
 ```
 
-An arithmetic right shift copies the sign bit, giving −3 (`0xfd`). Signed division truncates toward zero, giving −2 (`0xfe`) with remainder −1 (`0xff`). This also differs from Ruby integer division, which rounds down. Include a negative odd operand in your tests to catch that difference.
+```text
+-5 shifted right: -3
+-5 divided by 2:  -2 remainder -1
+```
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md)
+The second test uses the byte `0xfb`, which is −5. The arithmetic right shift copies the sign bit and gives −3 (`0xfd`). Signed division rounds toward zero, so it gives −2 (`0xfe`) with a remainder of −1 (`0xff`). Ruby's own integer division rounds down instead, so don't use it to work out the expected value. Testing at least one negative odd number will catch the difference.
+
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md)

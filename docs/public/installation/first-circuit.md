@@ -1,14 +1,14 @@
 ---
-title: "Register enable and reset"
+title: "Build your first circuit"
 date: 2025-02-05
 tags:
   - installation
   - tutorial
 ---
 
-An enabled register samples its data input on a rising clock edge. This eight-bit design stores `0x42`, holds that value when the input changes to `0xFF` and gives synchronous reset priority over enable.
+A register is a circuit that remembers a value. In this tutorial you build an eight-bit register that stores a new value only when you allow it to, and that clears when you reset it. You then test it over four clock edges.
 
-Use the [Ruby interpreter](./getting-started.md#install-the-interpreter) for the test. Only the optional export step needs the compiler.
+You need only the [Ruby interpreter](./getting-started.md#install-the-interpreter). The optional export step at the end also needs the compiler.
 
 ## Define the register in Ruby
 
@@ -35,7 +35,7 @@ class ByteRegister < CIRCT::SequentialComponent
 end
 ```
 
-On each rising edge of `clk`, the multiplexer picks `d` when `en` is high and the current value of `q` when `en` is low. Feeding the old value back is how the register holds a byte. The synchronous reset takes priority over both choices on that edge.
+Everything in the `sequential` block happens on a rising edge of `clk`, the moment the clock goes from 0 to 1. On that edge, `mux` picks the new data `d` when `en` is high and the current value `q` when `en` is low. Feeding the old value back in is how the register holds its byte. Reset is checked first, so it wins over both choices.
 
 ## Test four rising edges
 
@@ -66,13 +66,9 @@ reg = ByteRegister.new('demo')
 end
 ```
 
-Each row drives the clock low, then high. Both calls to `propagate` matter. If the simulator only sees successive high values, there’s no new rising edge.
-
 ```sh
 ruby check_register.rb
 ```
-
-The script prints the control bits and hexadecimal data values, then stops on the first mismatch.
 
 ```text
 rst=1 en=0 d=00 q=00
@@ -81,24 +77,32 @@ rst=0 en=0 d=FF q=42
 rst=1 en=1 d=FF q=00
 ```
 
-Row three checks that `q` holds `0x42` while `en` is low. Setting `en` to 1 in that row would load `0xFF` and fail the assertion. In row four, `q` goes to zero despite `en` being high because reset has priority.
+Each row drives the clock low and then high, calling `propagate` after each change. Both calls matter: if the simulator only ever sees a high clock, there is no new rising edge and nothing is stored.
 
-## Inspect the enable signal
+The last two rows are the interesting ones. In row three, `d` changes to `0xFF` but `q` keeps `0x42` because `en` is low. In row four, `q` goes to zero even though `en` is high, because reset has priority.
 
-The simulator uses the library register. Disable writes, change `d` and step the clock. The output should hold its previous value. Enable writes and step again to load `d`. The local Ruby test checks the synchronous reset specific to `ByteRegister`.
+<a id="inspect-the-enable-signal"></a>
 
-<div data-lab="register"></div>
+## Try the enable signal in the browser
 
-## Export the register
+This simulator uses the register from the component library. Turn writes off, change `d` and step the clock, and the output keeps its previous value. Turn writes on and step again to load `d`.
 
-After [installing the compiler](./dev-environment.md#install-the-pinned-compiler), save `byte_register.rb` in the workspace root. Use Bundler to load the class and print its Verilog.
+<div data-lab="register"><a hidden href="https://circt.io/embed/v1/index.html?demo=register&view=inspect">Open this circuit on circt.io</a></div>
+
+The library register differs from yours in one way. Its reset takes effect immediately, while `ByteRegister` waits for the next clock edge. [Registers, counters and clock edges](../components/sequential-logic.md) shows how to test the difference.
+
+<a id="export-the-register"></a>
+
+## Export the register as Verilog
+
+This step is optional. [Install the compiler](./dev-environment.md#install-the-compiler), save `byte_register.rb` at the workspace root and print its Verilog.
 
 ```sh
 bundle exec ruby -r./byte_register -e 'puts ByteRegister.to_verilog(top_name: "ByteRegister")'
 ```
 
-Find `module ByteRegister` and the `posedge clk` block in the output. The reset branch comes first, followed by the choice between new data and the previous value.
+In the output, find `module ByteRegister` and the `posedge clk` block. The reset branch comes first, followed by the choice between the new data and the previous value.
 
-The [CPU8 implementation](https://circt.io/blog/series/cpu8/) uses the same enable pattern to hold the accumulator during instruction fetch.
+Next, learn more of the language in [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md), or see how the [CPU8 book](https://circt.io/books/cpu8/) builds a whole processor out of registers like this one.
 
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md) · [Component behavior](../reference/components.md)
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Component behavior](../reference/components.md)

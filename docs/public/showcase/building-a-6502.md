@@ -1,34 +1,85 @@
 ---
-title: "MOS 6502 core"
+title: "MOS 6502 processor"
 tags:
   - showcase
   - mos6502
   - ruby
 ---
 
-The 6502 can jump to an address stored in memory. When the pointer ends at the last byte of a page, the original processor reads the high byte from the **start of the same page**. That single address distinguishes compatible behavior from a conventional 16-bit increment.
+The MOS 6502 powered the Apple II and many other home computers of the 1970s and 80s. This version is written in Ruby. The guide starts with two simple instructions, then looks at a well-known quirk of the original chip that a faithful copy has to reproduce.
 
-## Indirect JMP at a page boundary
+You need the `circt-examples` gem to [run the examples](../installation/getting-started.md#run-the-examples), but no compiler.
 
-The program begins at `$8000`. Its bytes `6C FF 12` encode an indirect jump through `$12FF`. The low byte of the target is `$56`. The second read wraps to `$1200`, which supplies `$78` as the high byte.
+<a id="trace-an-absolute-jump-and-a-store"></a>
 
-<div data-lab="mos6502"></div>
+## Load a value and store it
 
-| Pointer | Low-byte read | High-byte read | Destination |
+This program has two instructions. The first loads 42 into the accumulator, the register A. The second stores it at address `$0400`. The dollar sign marks a hexadecimal number.
+
+<a id="read-the-bytes-in-order"></a>
+
+| Address | Byte | Meaning |
+| --- | --- | --- |
+| `$8000` | `A9` | Load the next byte into A |
+| `$8001` | `2A` | The value, which is 42 in decimal |
+| `$8002` | `8D` | Store A at the address that follows |
+| `$8003` | `00` | Low byte of the address |
+| `$8004` | `04` | High byte of the address |
+
+The 6502 keeps the low byte of an address first, so `00 04` means `$0400`. Save this as `store.rb` and run `ruby store.rb`.
+
+```ruby
+require 'circt/examples/mos6502'
+
+cpu = CIRCT::Examples::MOS6502::Harness.new
+program = [0xa9, 0x2a, 0x8d, 0x00, 0x04]
+cpu.load_program(program, 0x8000)
+cpu.pc = 0x8000
+cpu.step
+raise 'load' unless cpu.a == 42 && cpu.pc == 0x8002
+cpu.step
+raise 'store' unless cpu.read_mem(0x0400) == 42 && cpu.pc == 0x8005
+puts format('A = %d, $0400 = %d, next PC $%04X', cpu.a, cpu.read_mem(0x0400), cpu.pc)
+```
+
+```text
+A = 42, $0400 = 42, next PC $8005
+```
+
+The [harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/harness.rb) supplies memory and a clock. `step` runs one whole instruction, while `clock_cycle` advances a single clock if you want to see the bus in more detail.
+
+## Jump to a fixed address
+
+A jump changes the program counter, so that the next instruction comes from somewhere else. In an absolute jump, the two bytes after the instruction are the target address. Step through it and watch the processor read the instruction and then the two address bytes. The program counter changes last.
+
+<div data-lab="mos6502" data-preset="absolute"><a hidden href="https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=absolute">Open this circuit on circt.io</a></div>
+
+<a id="indirect-jmp-at-a-page-boundary"></a>
+
+## Jump through a pointer
+
+An **indirect** jump goes one step further. The two bytes in the instruction are the address of a *pointer*, and the pointer holds the target. The processor reads the pointer's low byte, then its high byte from the next address.
+
+This is where the quirk appears. Memory is divided into pages of 256 bytes. If the pointer's low byte is the last byte of a page, the original 6502 reads the high byte from the **start of the same page**, not from the start of the next one.
+
+<div data-lab="mos6502"><a hidden href="https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect">Open this circuit on circt.io</a></div>
+
+In the simulator, compare a pointer at `$12FE` with one at `$12FF`.
+
+| Pointer | Low byte comes from | High byte comes from | Jumps to |
 | --- | --- | --- | --- |
-| `$12FE` | `$12FE → $34` | `$12FF → $56` | `$5634` |
-| `$12FF` | `$12FF → $56` | `$1200 → $78` | `$7856` |
+| `$12FE` | `$12FE`, which holds `$34` | `$12FF`, which holds `$56` | `$5634` |
+| `$12FF` | `$12FF`, which holds `$56` | `$1200`, which holds `$78` | `$7856` |
 
-If the second read reached `$1300` it would supply `$9A` and produce `$9A56`. Inspect the sampled `addr` alongside `data`. The model presents the address before a rising edge. After the edge, the data input holds the completed read and the address bus may already point to the next access. The widget keeps both observations.
+A processor without the quirk would read `$1300` in the second case. That address holds `$9A`, so the jump would go to `$9A56`.
 
-The 6502 book reaches this jump after a checksum subroutine. Compare two accesses in that program to isolate where the wrap occurs.
+When you follow this in the trace, remember that the processor puts an address on the bus before the clock edge and has the data after it. By then the bus may already show the next address, so the simulator displays both `addr` and `nextAddr`.
 
-- At the [indexed read](https://circt.io/blog/mos-6502-addressing/#machine) on clock 23, adding `X = 4` to `$02FF` carries into the high byte. The core reads `$0303`.
-- At the [indirect target latch](https://circt.io/blog/mos-6502/#machine) on clock 96, the pointer fetch keeps the high byte fixed. The read from `$1200` completes `latch = $7856`. Advance to clock 97 to see that value in `pc`.
+<a id="reproduce-both-targets-locally"></a>
 
-## Reproduce both targets locally
+## Test both jumps in Ruby
 
-Save this as `jump.rb` in the [workspace](../installation/getting-started.md) and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib jump.rb`. The harness drives the handwritten core through its pins and supplies memory. Use a fresh harness per pointer so reset and register state cannot carry over.
+This program puts a different byte at each of the four addresses, so the jump target shows exactly which ones were read. Save it as `jump.rb` and run `ruby jump.rb`.
 
 ```ruby
 require 'circt/examples/mos6502'
@@ -45,60 +96,23 @@ require 'circt/examples/mos6502'
 end
 ```
 
-## CPU and harness interfaces
-
-The [CPU](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb) connects the instruction decoder, address generator, control unit, arithmetic unit and registers. The [harness](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/harness.rb) supplies `step` for an instruction, `clock_cycle` for bus timing, `read_mem` and `write_mem` for setup, and breakpoints for longer programs. Loading `pc` also prepares the opcode fetch. Compare destinations before comparing raw harness clock totals.
-
-The absolute JMP preset takes its target directly from the instruction bytes. Its trace omits both pointer reads.
-
-<div data-lab="mos6502" data-preset="absolute"></div>
-
-`bundle exec circt examples mos6502 --demo` selects the instruction-level emulator by default. Choose `--mode ruby` for the Ruby HDL path. Other runner modes include `ir`, `netlist` and `verilog` with their corresponding dependencies.
-
-Continue with the [6502 implementation series](https://circt.io/blog/series/mos-6502/), [open a fresh 6502 board](https://circt.io/simulator/?runner=mos6502) or follow a store into the [Apple II text page](./apple-ii-system.md).
-
-## Trace an absolute jump and a store
-
-Follow the read cycles of a jump, then run a two-instruction program on the handwritten CPU. The bus is the connection between instruction decoding and visible state.
-
-In an absolute jump, two bytes in the instruction give the target address directly. The low byte comes first. Watch the opcode fetch, operand reads and final program counter. The lab stops before executing code at the destination.
-
-Compare this with the [indirect jump](#indirect-jmp-at-a-page-boundary) where those same bytes point to two more bytes in memory.
-
-<div data-lab="mos6502" data-preset="absolute"></div>
-
-Use an immediate load followed by an absolute store. The first instruction changes the accumulator. The second sends its value to memory. Neither instruction needs an external program image.
-
-Set up the [workspace](../installation/getting-started.md). Save `store.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib store.rb`.
-
-```ruby
-require 'circt/examples/mos6502'
-
-cpu = CIRCT::Examples::MOS6502::Harness.new
-program = [0xa9, 0x2a, 0x8d, 0x00, 0x04]
-cpu.load_program(program, 0x8000)
-cpu.pc = 0x8000
-cpu.step
-raise 'load' unless cpu.a == 42 && cpu.pc == 0x8002
-cpu.step
-raise 'store' unless cpu.read_mem(0x0400) == 42 && cpu.pc == 0x8005
-p [cpu.a, cpu.pc, cpu.clock_count]
+```text
+pointer $12FE, next PC $5634
+pointer $12FF, next PC $7856
 ```
 
-The instruction address advances by two bytes for the immediate load and three for the absolute store. The clock count also reflects reset and setup. To isolate elapsed clocks, take the difference around each `step`.
+Each case starts with a new harness, so nothing is left over from the one before.
 
-### Read the bytes in order
+<a id="cpu-and-harness-interfaces"></a>
 
-| Address | Byte | Meaning |
-| --- | --- | --- |
-| $8000 | A9 | Load the accumulator with an immediate byte |
-| $8001 | 2A | Decimal 42 |
-| $8002 | 8D | Store the accumulator at an absolute address |
-| $8003 | 00 | Low address byte |
-| $8004 | 04 | High address byte |
+## Explore further
 
-Address `$0400` is ordinary memory here. On an [Apple II](apple-ii-system.md#keyboard-input-and-text-memory-addressing) it is the first cell of a display page. [Open a fresh MOS 6502](https://circt.io/simulator/?runner=mos6502) to inspect its bus and registers.
+- The [processor's source code](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb) connects a decoder, address generator, control unit, arithmetic unit and registers.
+- A longer demo program also uses the indirect jump. Its [indexed read](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=indexed) at clock 23 does cross into the next page correctly, so you can compare it with the [jump](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=dispatch) at clock 96.
+- The [6502 book](https://circt.io/books/mos-6502/) builds a 6502 and explains [this mistake](https://circt.io/books/mos-6502/pointers-and-a-famous-mistake/).
+- You can [open the 6502 in the full simulator](https://circt.io/simulator/?runner=mos6502), or see it at work in the [Apple II](./apple-ii-system.md), where `$0400` is the first character on the screen.
+- In the workspace, `bundle exec circt examples mos6502 --demo` runs a demo.
 
-[Follow the 6502 series](https://circt.io/blog/series/mos-6502/).
+That last command uses an emulator, which reproduces the instructions but not the hardware. Add `--mode ruby` for the Ruby hardware, or `--mode ir` or `--mode verilog` for compiled versions. The `netlist` mode isn't available from the command line yet.
 
-**Reference** · [MOS 6502](../reference/mos-6502.md)
+**Reference** · [MOS 6502 reference](../reference/mos-6502.md)

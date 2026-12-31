@@ -1,26 +1,28 @@
 ---
-title: "Ruby DSL syntax and semantics"
+title: "Ruby DSL reference"
 tags:
   - reference
   - ruby
   - dsl
 ---
 
-`require 'circt/dsl'` provides the Ruby classes for describing hardware. A class defines a circuit. An instance binds parameters and holds wire values and state. A [compiler invocation](./compiler.md) captures the elaborated circuit in a verified design. A testbench can exercise the Ruby instance or a [simulation session](./simulation.md) built from the design.
+This page describes every part of the Ruby hardware language. If you are learning it, start with [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md) and come back here for the details.
+
+Load the language with `require 'circt/dsl'`. A **class** describes a circuit. An **object** made from that class has fixed parameters, and holds the current values of its signals. You can test the object directly, or [compile](./compiler.md) the class and test the result in a [simulation session](./simulation.md).
 
 | Task | Reference |
 | --- | --- |
-| Set the shape of a component | [Ports and wires](#ports-and-internal-wires), [parameters](#parameter-binding) |
-| Build a datapath | [Behavior](#combinational-behavior), [operators](#operators-and-widths), [selection](#multiplexers-and-decode-tables) |
-| Update state | [Clocked blocks](#clocked-behavior), [memory](#memory-ports), [state machines](#state-machines) |
-| Compose components | [Instances](#instances-and-connections), [vectors](#vectors), [bundles](#bundles) |
-| Check the implementation | [Compile and export](#compilation-and-export), [replay vectors](#cross-engine-checks) |
+| Define a component's pins | [Ports and wires](#ports-and-internal-wires), [parameters](#parameters) |
+| Describe logic | [Behavior](#combinational-behavior), [operators](#operators-and-widths), [selection](#choose-between-values) |
+| Store values | [Clocked blocks](#clocked-behavior), [memory](#memory-ports), [state machines](#state-machines) |
+| Combine components | [Instances](#instances-and-connections), [vectors](#vectors), [bundles](#bundles) |
+| Compile and test | [Compile and export](#compilation-and-export), [compare engines](#compare-ruby-with-the-compiled-design) |
 
-For a short introduction, start with [a masked write](../basics/ruby-dsl-fundamentals.md). Run direct examples with the [SDK](../installation/ruby-sdk.md) or from the workspace with `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb`. For scripts that refer to previous examples, use the filename in the first comment and keep the files in the same directory.
+[Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code on this page. If an example starts with a comment such as `# add_word.rb`, save it under that name, because a later example loads it.
 
 ## Ports and internal wires
 
-The following component adds two equal-width words and a carry bit. The maximum unsigned sum for four-bit operands is 31. Five internal bits hold the complete result, while the output word takes only the low four.
+This component adds two words and a carry. Two four-bit numbers and a carry add up to 31 at most, which needs five bits, so the full answer goes into a wire that is one bit wider than the inputs.
 
 ```ruby
 # add_word.rb
@@ -59,44 +61,61 @@ raise 'binding' unless part.parameter_values == { bits: 4, extended: 5 }
 check_add(part)
 ```
 
-A port name becomes a method inside the hardware block. Use distinct names for pins, internal signals, local expressions and DSL helpers. Assigning to a Ruby variable named `sum` in the same block can hide the output method.
+Inside the hardware block, each port is available as a method with the same name. Give pins, wires and Ruby variables different names. If you write `sum = …` in this block, for example, the Ruby variable hides the output `sum`.
 
 | Class declaration | Meaning |
 | --- | --- |
 | `input :a, width: :bits` | A readable pin driven by the caller. Width is a positive integer or a parameter symbol. |
-| `input :cin, default: 0` | A one-bit pin with default metadata. Drive it explicitly in tests. New Ruby input wires start at zero even when the declaration supplies a nonzero default. |
-| `output :sum, width: :bits` | A readable pin driven by hardware in this component or a child. |
-| `wire :total, width: :extended` | A named internal signal with no external pin. Use it to connect blocks, expose a probe or carry state. |
+| `input :cin, default: 0` | A one-bit pin with a default recorded for the compiler. In Ruby, inputs always start at zero whatever the default is, so set them explicitly in tests. |
+| `output :sum, width: :bits` | A pin driven by this component, or by a component inside it. You can also read it. |
+| `wire :total, width: :extended` | An internal signal with no pin. Use it to connect parts of the circuit, to watch a value or to hold state. |
 
-Declare one name per call. Omitted widths are one. For a computed input default, the compiler evaluates a zero-argument lambda with parameter values in instance variables. A one-argument lambda receives the resolved width. A two-argument lambda also receives the parameter hash. The [ports module](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/ports.rb) records class declarations in order. A testbench uses `part.inputs.fetch(:a)`, `part.outputs.fetch(:sum)` and `part.internal_signals.fetch(:total)` for the actual [wire objects](./simulation.md#ruby-signals-and-wires).
+Declare one name in each call. A signal with no `width:` is one bit wide. An input's `default:` can also be a lambda that calculates the value. With no arguments, it reads the parameters from instance variables such as `@bits`. With one argument it receives the width, and with two it receives the width and all the parameters. The [ports module](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/ports.rb) records the declarations in order. In a test, you can get the actual [wire objects](./simulation.md#ruby-signals-and-wires) with `part.inputs.fetch(:a)`, `part.outputs.fetch(:sum)` and `part.internal_signals.fetch(:total)`.
 
-## Parameter binding
+<a id="parameter-binding"></a>
 
-`parameter :bits, default: 8` defines a setting for construction. `AddWord.new('add', bits: 4)` binds one instance. `CIRCT.compile(AddWord, frontend: :ruby, top: 'Nibble', parameters: { bits: 4 })` selects the corresponding compiled interface. Driving pins later leaves the interface unchanged.
+## Parameters
 
-1. The constructor binds ordinary defaults and explicit overrides.
-2. It evaluates callable defaults in declaration order, with earlier values available as instance variables. In `AddWord`, `@bits` is already four when the lambda computes `@extended`. An explicit `extended:` skips that computation.
-3. It resolves port and wire widths and constructs children with their bound parameters.
+A parameter such as `parameter :bits, default: 8` is a setting that you choose when you create or compile a component. Afterwards it can't change.
 
-Use `param(:bits)` in a hardware block. The receiver there is an evaluator, so `@bits` belongs in the default lambda. For a combinational port width use `port_width(:sum)` or `sum.width`. In a clocked block use the signal's `width` or a declared parameter.
+| To set it for | Write |
+| --- | --- |
+| One object | `AddWord.new('add', bits: 4)` |
+| A compiled design | `CIRCT.compile(AddWord, frontend: :ruby, top: 'Nibble', parameters: { bits: 4 })` |
 
-`parameter_values` returns all bound values, including computed defaults. Undeclared constructor keywords can be ignored. The class metadata methods `_ports(settings)` and `_signals(settings)` inspect declarations. A partial settings hash can leave a computed width based on class defaults. For the bound interface pass `part.parameter_values` or inspect the actual wires. See the [library parameter list](./components.md#parameters-and-fixed-widths).
+When you create an object, this happens in order:
+
+1. Ordinary defaults and the values you passed are set.
+2. Defaults written as lambdas are calculated, in the order they were declared. In `AddWord`, `@bits` is already 4 when the lambda calculates `@extended`. If you pass `extended:` yourself, the lambda is skipped.
+3. The widths of ports and wires are worked out, and the components inside this one are created.
+
+Inside a hardware block, read a parameter with `param(:bits)`. Instance variables such as `@bits` work only in the default lambdas. To get a port's width, use `port_width(:sum)` or `sum.width` in a `behavior` block, and `sum.width` in a clocked block.
+
+`part.parameter_values` returns every value, including the calculated ones.
+
+> [!WARNING]
+> A misspelled parameter can be ignored without an error, which leaves you with the default size. If a width matters, check `parameter_values` or the width of the actual wires.
+
+You can also inspect a class without creating an object, using `_ports(settings)` and `_signals(settings)`. Pass all the parameters, for example `part.parameter_values`. If you pass only some, calculated widths can be based on the defaults. For the library's own parameters, see the [library parameter list](./components.md#parameters-and-fixed-widths).
 
 ## Combinational behavior
 
-A `CIRCT::Component` has one `behavior` definition. A later definition replaces it. During Ruby execution a [simulation context](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/context.rb) computes values. During compilation a [synthesis context](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb) builds expressions, assignments and local nets from the same block.
+A `behavior` block describes logic without memory. Each component has one. If you define a second, it replaces the first. The same block is used in two ways: when you run a component in Ruby it [calculates values](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/context.rb), and when you compile it, it [builds hardware](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb).
 
-- `sum <= expr` drives a destination. `part_sum = expr` binds a Ruby variable to an expression. A variable binding creates no register.
-- `lit(value, width: n)` expresses an integer at a specific width. Choose widths for constants, especially zero, minus one and masks. For a trailing zero byte use `lit(0, width: 8)`. A bare zero in a concatenation occupies one bit.
-- `local(:difference, a - b, width: 8)` binds a named intermediate with a width boundary. A combinational local can be traced to its declaration during lowering. Omitting `width:` keeps the expression width, even when its current value is zero. Use an explicit width to narrow the value before slicing, concatenating or comparing it.
-- `out <= (a < b)` needs parentheses because Ruby also parses `<=` as a comparison. Use `a.ule(b)` for an unsigned less-than-or-equal comparison when `a` might itself be a destination.
-- Use Ruby `if`, iteration and array operations to build logic from **parameters and constants**. A signal is a proxy object and Ruby considers it truthy even at hardware zero. Use `mux`, hardware comparisons and bitwise operators for run-time decisions.
+- **Assigning:** `sum <= expr` drives an output or wire. `part_sum = expr` only gives the expression a Ruby name, and creates no hardware of its own.
+- **Constants:** `lit(value, width: n)` is a number with a fixed width. Always give the width for zero, −1 and masks. A plain `0` inside `cat` takes up only one bit, so write `lit(0, width: 8)` for a zero byte.
+- **Intermediate values:** `local(:difference, a - b, width: 8)` names a value and sets its width. Give the width whenever you are about to slice, join or compare the value. Without it, the value keeps the full width of the expression.
+- **Comparisons:** put parentheses around a comparison when you assign it, as in `out <= (a < b)`. For "less than or equal" use `a.ule(b)`, because `<=` can also mean assignment.
+- **Ruby control flow:** `if` and loops work on parameters and constants, while the circuit is being built. To decide something from a signal, use `mux`.
 
-Reads in a combinational block can see an earlier assignment to the same signal. The direct evaluator publishes each destination's final value on exit. Keep a single clear driver and assign all paths. An unassigned value in Ruby can retain an earlier result. Use an explicit register if retention is part of the specification.
+> [!WARNING]
+> Give every output a value in every case. If you leave one out, the Ruby version can keep the value from last time, which real combinational logic can't do. If you do want to remember a value, use a register.
+
+If a block assigns a signal and then reads it, the read can see the new value. Only the last assignment reaches the outside.
 
 ## Operators and widths
 
-For [synthesized expressions](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/expr.rb), let `a` have width `m`, `b` have width `n` and `w` be the larger width. Inputs carry bit patterns. Widths below are before destination resizing. A narrower destination retains low bits.
+In this table, `a` is `m` bits wide, `b` is `n` bits wide and `w` is the larger of the two. The second column is the width of the result before you assign it. If the destination is narrower, it keeps the low bits. The [source code](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/expr.rb) defines these rules.
 
 | Expression | Bits | Operation |
 | --- | --- | --- |
@@ -114,11 +133,17 @@ For [synthesized expressions](https://github.com/circtio/circt-rb/blob/main/gems
 | `a.divs(b)`, `a.mods(b)` | `m` | Signed quotient truncated toward zero and remainder with the dividend's sign |
 | `reduce_and(a)`, `reduce_or(a)`, `reduce_xor(a)` | 1 | All ones, any one, odd number of ones |
 
-For signed operations, use operands with the same width. The result remains a bit pattern. [Halving a negative number](../basics/signals-and-types.md#shift-or-divide-a-negative-number) shows why `shrs` and `divs` can differ by one. For a zero divisor the two-state operators return zero. Signal an error separately if your interface needs one. The [library ALU](./components.md#alu-flag-contract) returns zero and raises a flag for that case.
+Three things to remember:
 
-### Underflow and widening
+- For signed operations, make both operands the same width.
+- `shrs` and `divs` can give different answers when you [halve a negative number](../basics/signals-and-types.md#shift-or-divide-a-negative-number).
+- Dividing by zero gives zero, with no error. If your design needs to report it, add a signal for it, as the [library ALU](./components.md#alu-operations-and-flags) does.
 
-Subtraction wraps at the larger operand width before assignment. Eight-bit `0 - 1` produces `0xff`. Writing it to a 16-bit output yields `0x00ff` in Ruby and in compiled hardware. Compare the operands before subtraction if you need the borrow.
+<a id="underflow-and-widening"></a>
+
+### Subtract without losing the borrow
+
+A subtraction wraps around at the width of its operands, not at the width of the output. In eight bits, `0 - 1` gives `0xff`, and storing that in a 16-bit output gives `0x00ff` and not `0xffff`. If you need to know that a borrow happened, compare the operands.
 
 ```ruby
 require 'circt/dsl'
@@ -147,19 +172,32 @@ end
 check_delta(Delta.new('delta'))
 ```
 
-### Slices, concatenation and replication
+<a id="slices-concatenation-and-replication"></a>
 
-Index zero is the least significant bit. `a[7..4]` includes both endpoints and takes four bits. Three dots exclude the final endpoint in either direction. Both `a[7...4]` and `a[5...8]` select bits 7 through 5, with bit 7 most significant. For `a = 0x80` both return `4`. An empty range such as `a[3...3]` raises `ArgumentError`. `a[position]` on an input signal selects one bit dynamically, which [lowers to shift and mask](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/bit_select.rb). Keep the index in range.
+### Select, join and repeat bits
 
-`cat(high, low)` and `high.concat(low)` place the first argument in the most significant position. The result has the sum of the operand widths. `a.replicate(k)` repeats the whole input `k` times. For a sign extension from 8 to 16 bits, copy bit seven eight times and concatenate the original byte on the right.
+Bit 0 is the least significant.
 
-## Multiplexers and decode tables
+| Expression | Result |
+| --- | --- |
+| `a[7..4]` | Bits 7 to 4. Two dots include both ends. |
+| `a[7...4]` or `a[5...8]` | Bits 7 to 5. Three dots leave out the second end, whichever way round you write it. |
+| `a[3...3]` | An empty range, which raises `ArgumentError` |
+| `a[position]` | One bit, chosen by a signal while the circuit runs. Keep `position` in range. |
+| `cat(high, low)` or `high.concat(low)` | Both joined together, with the first one in the higher position |
+| `a.replicate(k)` | `a` repeated `k` times |
 
-`mux(test, high, low)` and `if_else(test, high, low)` select `high` when a one-bit test is one. Both arms describe hardware. Give them the same width, since the Ruby value may take the selected arm's width and synthesis can widen to the larger arm.
+To extend a signed byte to 16 bits, repeat bit 7 eight times and join the byte after it: `byte[7].replicate(8).concat(byte)`.
 
-`case_select(selector, choices, default: 0)` accepts integer labels or groups such as `[0, 2]`. The selector is unsigned. A two-bit selector cannot match `4`, even when the input is zero. The first matching choice wins. An unmatched selector takes the default. The result uses the widest branch or default and can feed another DSL expression.
+<a id="multiplexers-and-decode-tables"></a>
 
-The operand decoder below handles a zero extension, a sign extension, a double-width left shift and a reserved code. The independent bit selector reads the original operand.
+## Choose between values
+
+`mux(test, high, low)` gives `high` when the one-bit `test` is 1, and `low` otherwise. `if_else` is another name for the same thing. Make both values the same width. Otherwise Ruby can use the width of the chosen one while compiled hardware uses the wider.
+
+`case_select(selector, choices, default: 0)` chooses from a list. Each key is a number or a group such as `[0, 2]`. The first match wins, and the default covers everything else. The result is as wide as the widest choice. The selector is unsigned, and a key that doesn't fit in it can never match.
+
+This decoder extends a byte to 16 bits in one of three ways, and returns zero for the unused fourth code. Separately, it reads one bit of the byte.
 
 ```ruby
 require 'circt/dsl'
@@ -196,28 +234,37 @@ end
 check_operand(Operand.new('operand'))
 ```
 
-`case_expr(selector, choices, default: 0, width: n)` applies the same matching rules with an explicit result width. Each narrow branch wraps at its own width before extension. Clocked blocks have their own grouped [`case_of` expression](#clocked-behavior).
+`case_expr(selector, choices, default: 0, width: n)` works the same way but lets you set the width of the result. Clocked blocks have a similar method called [`case_of`](#choose-between-values-in-a-clocked-block).
 
 ## Clocked behavior
 
-Inherit `CIRCT::SequentialComponent` and include [`CIRCT::DSL::Sequential`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/sequential.rb). If the same class has a combinational `behavior` block, include `CIRCT::DSL::Behavior` before `CIRCT::DSL::Sequential`. For a class with memory, include `CIRCT::DSL::Memory` first.
+A `sequential` block describes registers, which change on a clock edge. To use one, inherit from `CIRCT::SequentialComponent` and include [`CIRCT::DSL::Sequential`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/sequential.rb).
+
+If the class needs other modules too, the order matters. Include `CIRCT::DSL::Memory` first, then `CIRCT::DSL::Behavior`, then `CIRCT::DSL::Sequential`.
 
 | `sequential` keyword | Meaning |
 | --- | --- |
-| `clock:` | Required symbol naming the clock. A low-to-high transition triggers sampling. |
-| `reset:` | Optional reset signal. With no signal, there is no external reset path. |
-| `reset_kind:` | `:async` by default, or `:sync` to sample reset only on the rising edge. Other values raise `ArgumentError`. |
-| `reset_active_low:` | `true` asserts on zero, `false` on one. If omitted, the names `rstn` and `resetn` and suffixes `_n`, `_l`, `_rstn` and `_resetn` select active low. |
-| `reset_values:` | Hash from state names to integer values or parameter symbols. Supply entries for every register that must reset. A symbol resolves against that instance's bindings. |
-| `initial_values:` | A separate power-on image. The direct evaluator starts from resolved reset values with initial values overlaid. Reset subsequently reapplies the reset values. Verify initial-state support for each target. |
+| `clock:` | The clock signal. Registers update when it goes from low to high. Required. |
+| `reset:` | The reset signal. Leave it out if there is none. |
+| `reset_kind:` | `:async` (the default) resets immediately. `:sync` waits for a rising edge. |
+| `reset_active_low:` | `true` if 0 means reset. If you leave it out, a name such as `rstn` or `resetn`, or one ending in `_n`, `_l`, `_rstn` or `_resetn`, is assumed to be active low. |
+| `reset_values:` | The value each register takes on reset, as a number or the name of a parameter. List every register that has to reset. |
+| `initial_values:` | The values at power-on, if they differ from the reset values. Not every target supports this, so check yours. |
 
-On an active edge, all right-hand sides read the same pre-update state. A held register feeds its old value back into the next-state expression. Combinational outputs settle again after the state changes. For direct testing, propagate the low and high levels separately. Calling `propagate` repeatedly with a held high clock cannot create another rising edge.
+All registers read their inputs just before the edge and change together, so every expression in the block sees the old values. Logic that depends on the registers settles again afterwards.
 
-### Clocked cases and priority
+When you test a component in Ruby, call `propagate` once with the clock low and once with it high. If the clock stays high, there is no new edge and nothing changes.
 
-`case_of(selector, choices)` accepts an integer or array of integers as a key and `:default` inside the hash. The result width follows the first expression, or eight for a plain numeric first value. `if_chain(width: n)` builds an ordered selector. Chain `when_cond(condition, value)` calls and end with `else_val(value)`. The first match wins. An omitted fallback supplies zero, so use `else_val(q)` to hold a register.
+<a id="clocked-cases-and-priority"></a>
 
-This address register gives a redirect priority over a stall. The format selects how many bytes to advance. The final increment crosses the eight-bit boundary. `previous` captures the value of `pc` from before each edge.
+### Choose between values in a clocked block
+
+Clocked blocks have two methods of their own.
+
+- `case_of(selector, choices)` is like `case_select`, but the default goes inside the list as `default:`. The result is as wide as the first choice, or eight bits if that is a plain number.
+- `if_chain(width: n)` tests conditions in order. Add `when_cond(condition, value)` for each and end with `else_val(value)`. If you leave out `else_val`, the result is zero, so write `else_val(q)` to keep a register's value.
+
+This example is the address register of a small processor. A jump (`redirect`) has priority over waiting (`stall`), and `format` says how many bytes to move forward. `previous` always holds the address from before the last edge.
 
 ```ruby
 # address.rb
@@ -267,13 +314,15 @@ end
 check_address(Address.new('fetch'))
 ```
 
-[Vector inputs persist](../basics/testing-with-rspec.md#vector-fields-and-clock-semantics) until changed. After the redirect the next row leaves `stall` high. The redirect target is therefore held for another edge before advancing from `0xfe` to `0x02`.
+The inputs [keep their values](../basics/testing-with-rspec.md#write-vectors-for-clocked-circuits) from one row to the next. `stall` is therefore still high in the fourth row, and the address waits at `0xfe` before moving on to `0x02`.
 
-The Ruby instance methods `read_reg(:pc)` and `write_reg(:pc, value)` expose internal sequential state for test setup. A direct write bypasses normal clock and enable logic. For a test portable across backends, reach the state through reset, load and other public controls. See [flip-flops](./components.md#flip-flops-and-latches) and [registers and counters](./components.md#registers-and-counters) for the library update equations.
+To set up a test, you can read and write a register directly with `read_reg(:pc)` and `write_reg(:pc, value)`. These work only in Ruby. If you want to run the same test on a compiled design, use the component's own reset and load inputs. For the rules of the library's registers, see [flip-flops](./components.md#flip-flops-and-latches) and [registers and counters](./components.md#registers-and-counters).
 
 ### Multiple clocks
 
-Give each register one owning block. Several `sequential` blocks can use the same clock or different clocks. For simultaneous edges, drive all clock inputs before propagation. This example first writes 12, then writes 45 while another block samples the previous 12.
+A component can have several `sequential` blocks, with the same clock or different ones. Assign each register in only one of them. If two clocks rise at the same moment, set both inputs before calling `propagate`.
+
+In this example, one clock writes a value and the other reads it. In the last step both rise together, so the reader still sees the old value.
 
 ```ruby
 # mailbox.rb
@@ -305,23 +354,29 @@ end
 check_mailbox(Mailbox.new('mailbox'))
 ```
 
-A session's `step(:send_clk, :receive_clk)` groups the two rising edges. Two successive `step` calls would allow the receiver to observe the updated value. This example specifies simulation ordering. A physical transfer between unrelated clocks needs a suitable clock-domain crossing design.
+In a compiled session, `step(:send_clk, :receive_clk)` raises both clocks together. With two separate `step` calls, the reader would see the new value.
+
+> [!NOTE]
+> This example shows only how the simulation orders events. In real hardware, passing data between unrelated clocks needs a special circuit, called a clock domain crossing, to be reliable.
 
 ## Instances and connections
 
-[`instance(name, component_class, **parameters)`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/structure.rb) declares a child. Each instance has independent state. Literal parameters fix its configuration. A symbol matching a parent parameter forwards the bound parent value. Declare the instances before their `port` mappings.
+[`instance(name, component_class, **parameters)`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/structure.rb) places a component inside this one. Each instance has its own registers and memory. A parameter can be a value, or the name of one of the outer component's parameters. Then connect the instances with `port`, after declaring them.
 
-| Connection form | Meaning |
+| Connection | From → to |
 | --- | --- |
-| `port :d => [:first, :d]` | Parent signal to child input |
-| `port [:first, :q] => [:second, :d]` | Child output to sibling input |
-| `port [:second, :q] => :q` | Child output to parent output or wire |
-| `port :clk => [[:first, :clk], [:second, :clk]]` | One source to several child inputs |
-| `port :a => :copy` | Direct connection between parent signals |
+| `port :d => [:first, :d]` | This component's signal → an instance's input |
+| `port [:first, :q] => [:second, :d]` | One instance's output → another instance's input |
+| `port [:second, :q] => :q` | An instance's output → this component's output or wire |
+| `port :clk => [[:first, :clk], [:second, :clk]]` | One signal → several instances |
+| `port :a => :copy` | One of this component's signals → another |
 
-`wire` also accepts an older mapping form. Use `port` for connections and `wire` to declare named internal signals. Match widths and use one driver per destination. The Ruby structure builder can skip a connection to an unresolved pin. Test a nonzero value through each path.
+The two sides must have the same width, and each destination can have only one source. You may see older code that makes connections with `wire`. Use `port` instead, and keep `wire` for declaring signals.
 
-The next example needs `add_word.rb`. Two four-bit adders share a carry path. Adding one to `0xff` makes the carry traverse both stages with no clock.
+> [!WARNING]
+> A connection to a pin that doesn't exist can be skipped without an error. Send a nonzero value through every connection in your tests.
+
+The next example needs `add_word.rb`. It connects two four-bit adders into an eight-bit one. Adding 1 to `0xff` makes the carry travel through both.
 
 ```ruby
 # paired_sum.rb
@@ -359,25 +414,29 @@ end
 check_pair(PairedSum.new('byte'))
 ```
 
-For registered child modules, see [the two-stage hierarchy](./simulation.md#registers-in-a-hierarchy). For testbench wiring between existing instances, use `CIRCT::Component.connect(source_wire, sink_wire)`. Declare a hierarchy with `instance` and `port` when it must appear in a compiled module.
+For instances that contain registers, see [Registers in a hierarchy](./simulation.md#registers-in-a-hierarchy). In a test, you can also connect two separate objects with `CIRCT::Component.connect(source_wire, sink_wire)`. That connection exists only in Ruby and isn't compiled.
 
 ## Memory ports
 
-Include [`CIRCT::DSL::Memory`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/memory.rb). A declaration such as `memory :cells, depth: 4, width: 8` allocates four byte locations. `initial:` accepts an array of words. The default image is zero. Use concrete integer dimensions and a complete, width-correct initial image. The storage address width is the ceiling of log₂(depth). The full address is checked before narrowing. An out-of-range read returns zero and an out-of-range write leaves the memory unchanged. Address 4 on a four-word RAM cannot alias word zero.
+Include [`CIRCT::DSL::Memory`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/memory.rb), then declare a memory such as `memory :cells, depth: 4, width: 8`, which holds four bytes. The sizes must be plain numbers. A memory starts filled with zeros unless you pass an array of starting values with `initial:`. Give a value for every location, and make sure each one fits the width.
 
-| Declaration | Timing |
-| --- | --- |
-| `sync_write :cells, clock: :clk, enable: :we, addr: :addr, data: :din` | Sample address, data and enable on a rising edge. Update if enabled. |
-| `async_read :data, from: :cells, addr: :addr` | Follow the selected word as the circuit settles. An optional false `enable:` drives zero. |
-| `sync_read :data, from: :cells, clock: :clk, addr: :addr` | Capture the pre-write word on the active edge. An optional false `enable:` holds the previous result. |
+Reading an address beyond the end returns zero, and writing there does nothing. In a four-word memory, address 4 doesn't wrap around to word 0.
 
-Address and data operands name signals. The enable can be a symbol, an integer or a nested `[left, operator, right]` expression using `:&`, `:|` and `:^`. A port samples bit zero. For example, `[:we, :&, [:busy, :^, 1]]` writes only while requested and idle.
+A memory needs at least one of these ports.
 
-A declaration can instead yield a port builder. Its `write_port` takes `clock:`, `enable:`, `addr:` and `data:`. Its `async_read_port` takes `addr:` and `output:`. Its `sync_read_port` additionally takes `clock:`. Both reads accept `enable:`. These methods register ports on the enclosing memory.
+| Port | What it does | With `enable:` off |
+| --- | --- | --- |
+| `sync_write :cells, clock: :clk, enable: :we, addr: :addr, data: :din` | Writes on a rising edge | Doesn't write |
+| `async_read :data, from: :cells, addr: :addr` | Follows the address immediately | Outputs zero |
+| `sync_read :data, from: :cells, clock: :clk, addr: :addr` | Reads on a rising edge, and sees the value from before any write on that edge | Keeps its previous output |
+
+The address and data are names of signals. The enable can be a signal, a number or a small expression in the form `[left, operator, right]`, where the operator is `:&`, `:|` or `:^`. For example, `[:we, :&, [:busy, :^, 1]]` writes only when `we` is 1 and `busy` is 0.
+
+You can also declare the ports in a block after `memory`. It provides `write_port`, `async_read_port` and `sync_read_port`, which take the same options, with `output:` naming the output of a read.
 
 ### Read and write on the same edge
 
-The synchronous read below captures 11 and the asynchronous read shows the newly written 45. Disabling both reads makes the distinction visible again. The registered output holds 11 and the live output clears.
+This example writes 45 over 11 and reads the same address in both ways. The synchronous read returns the old 11, while the asynchronous one shows the new 45. When reading is then turned off, the first keeps its value and the second goes to zero.
 
 ```ruby
 # history.rb
@@ -415,11 +474,15 @@ end
 check_history(History.new('ram'))
 ```
 
-Add another `sync_write` for a second port. Each write responds to its own clock. Compiling writable memory with an initial image requires all writes to share one clock. The Ruby model samples all eligible operations together and applies writes in declaration order. For the same address on the same edge, the last enabled write wins. Check target hardware behavior for collisions. See the [library dual-port RAM](./components.md#ram-rom-and-register-files) and [memory timing guide](../components/memory-components.md).
+For a second write port, add another `sync_write`. Each can have its own clock, unless the memory also has starting values, in which case all writes must share one clock to compile. If two ports write the same address on the same edge, the one declared last wins in Ruby. Real memory chips have their own rules for this, so check yours. See also the [library dual-port RAM](./components.md#ram-rom-and-register-files) and [memory timing guide](../components/memory-components.md).
 
-### Read-only images and computed addresses
+<a id="read-only-images-and-computed-addresses"></a>
 
-Omit write ports to model a ROM. The declaration accepts `readonly:`, but that flag alone does not disable a declared write. `mem_read_expr(memory_name, address, width: 8)` performs a combinational read with a computed address. Specify the word width. The example combines a bank bit and an entry bit into a two-bit address.
+### Read-only memory and calculated addresses
+
+A memory with no write port is a ROM. There is also a `readonly:` option, but it doesn't turn off a write port that you have declared.
+
+To read at an address you calculate, use `mem_read_expr(memory_name, address, width: 8)` in a `behavior` block, and always give the width. This example makes a two-bit address from two separate inputs.
 
 ```ruby
 require 'circt/dsl'
@@ -446,13 +509,14 @@ end
 check_rom(VectorROM.new('vectors'))
 ```
 
-For testbench setup the memory mixin exposes `mem_read(name, addr)` and `mem_write(name, addr, data, width)`. Use an in-range address and the declared width. These direct accesses bypass port enables and clock timing. For a programmable initial image the library [ROM](./components.md#ram-rom-and-register-files) provides a `contents:` parameter.
+To set up a test in Ruby, `mem_read(name, addr)` and `mem_write(name, addr, data, width)` access the memory directly, without a clock. If you want to choose the contents each time you create the component, the library [ROM](./components.md#ram-rom-and-register-files) provides a `contents:` parameter.
 
 ## Lookup tables
 
-The `lookup_table` helper is for direct Ruby simulation in this release. The current compiler path can accept a class containing a lookup table without reproducing its output logic. Use [`case_select`](#multiplexers-and-decode-tables) or an initialized ROM for a compiled decoder.
+> [!WARNING]
+> `lookup_table` works only when you run a component directly in Ruby. A class that uses it can compile without any error and still produce wrong or constant outputs. For anything you plan to compile, use [`case_select`](#choose-between-values) or a ROM with starting values.
 
-The builder's `input` names the selector. Declare one `output` per result. `entry` sets a row, and `add_entries` merges multiple rows by code. A new row for an existing code replaces that row. Missing fields take the corresponding `default` value or zero. Declare the component's actual input and output ports separately.
+Inside the block, `input` names the signal to look up and each `output` names a result. `entry` adds one row and `add_entries` adds several. A second row for the same code replaces the first. Anything you leave out of a row takes its value from `default`, or zero. You still have to declare the component's ports separately.
 
 ```ruby
 require 'circt/dsl'
@@ -485,15 +549,26 @@ check_decode(Decode.new('decoder'))
 
 ## State machines
 
-The [state-machine helper](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/state_machine.rb) also runs directly in Ruby. For a compiled controller, use an [explicit state register](../components/state-machines.md#make-the-state-register-explicit) and express delays with counters. A successful compile alone cannot confirm that helper-defined transitions survived.
+The [state machine helper](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/state_machine.rb) describes a controller as a list of states and transitions.
 
-- `state_machine clock: :clk, reset: :rst` accepts an optional active-high reset. An asserted reset restores the initial state and clears delay counters during propagation.
-- `state :idle, value: 0` declares the encoding. Use unique codes. `initial_state :idle` selects the initial state. `output_state :phase, width: 2` exposes it through a separately declared output.
-- `output grant: 1` applies whenever that state is active. Assign every state-dependent output in each state. An omitted output can retain an old value in the Ruby model.
-- `transition to: :active` is unconditional. `when_cond: :request` tests whether that input equals one. `when_cond: proc { in_val(:pending).zero? }` evaluates a Ruby predicate on the component. Return an actual Boolean from a predicate.
-- Transitions are checked on a rising edge in declaration order. The first match wins. With no match, state holds. `after: n` advances a per-state counter when that transition is checked. A taken transition clears the source state's counter. Use one timed transition per state because delayed transitions share that counter. A delay takes precedence over a condition on the same transition.
+> [!WARNING]
+> The helper is for direct simulation in Ruby. A class that uses it can compile without any error even though its transitions are missing from the hardware. For a compiled controller, [write the state register yourself](../components/state-machines.md#write-a-state-machine-you-can-compile), and test the compiled version.
 
-In this model, a request starts a grant, draining the pending count enters a waiting state, and two further edges restore idle. The output changes on entry into a state.
+| Declaration | What it does |
+| --- | --- |
+| `state_machine clock: :clk, reset: :rst` | Starts the description. The reset is optional, is active when high and takes effect immediately. |
+| `state :idle, value: 0` | Defines a state and its number. Each needs a different number. |
+| `initial_state :idle` | Chooses the state after reset |
+| `output_state :phase, width: 2` | Shows the current state's number on an output, which you declare separately |
+| `output grant: 1` | Sets an output while this state is active. Set every output in every state, because one you leave out can keep its old value. |
+| `transition to: :active` | Moves to another state on the next clock edge |
+| `when_cond: :request` | Makes a transition wait until this input is 1 |
+| `when_cond: proc { … }` | The same, using Ruby code that returns `true` or `false` |
+| `after: n` | Makes a transition wait for `n` clock edges |
+
+Transitions are checked in the order you wrote them, and the first that applies is used. If none does, the state stays the same. Use `after:` on only one transition in each state, because they share a counter, and don't combine it with `when_cond:`, because the condition is ignored.
+
+This example grants a request, waits until there is no pending work and then pauses for two clock edges before returning to idle.
 
 ```ruby
 require 'circt/dsl'
@@ -540,11 +615,11 @@ check_turn(Turnaround.new('arbiter'))
 
 ## Vectors
 
-A [vector](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/vec.rb) groups signals of equal width. `input_vec :lane, count: 4, width: 8` creates four byte input ports named `lane_0` through `lane_3`. `output_vec` creates output ports using the same convention. `vec` with no direction groups internal signals in the Ruby instance. `direction: :input` or `:output` selects the corresponding port form.
+A [vector](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/vec.rb) is a numbered group of signals with the same width. `input_vec :lane, count: 4, width: 8` creates four inputs named `lane_0` to `lane_3`. `output_vec` does the same for outputs, and `vec` for internal signals.
 
-For public ports prefer a fixed `count:`. The class generates the flattened declarations using the count known at declaration time. A changed count parameter can make the instance and compiled port list disagree. A symbolic element width can still bind to a parameter.
+Use a fixed number for `count:`. If you make it a parameter and then change it, the object and the compiled component can end up with different ports. The width can be a parameter.
 
-A constant expression such as `lane[2]` selects a wire. A signal index such as `lane[sel]` in a combinational read builds a mux. The current direct evaluator clamps indices to the element range, while [synthesis](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb) uses the final element as the unmatched choice. Define explicit handling for invalid codes if the protocol requires an error or a zero result.
+To choose an element, write `lane[2]` for a fixed one, or `lane[sel]` to choose with a signal in a `behavior` block. An index beyond the end gives the last element. If your design should report an error or return zero in that case, test for it yourself.
 
 ```ruby
 # lane_select.rb
@@ -575,31 +650,36 @@ end
 check_lane(LaneSelect.new('select'))
 ```
 
-Use the flattened names for output assignments and clocked blocks. For a register bank with a run-time write address, use [clocked memory ports](#memory-ports) or the [library register file](../components/memory-components.md#two-register-reads-in-one-cycle).
+When you assign outputs, and anywhere in a clocked block, use the numbered names such as `flags_0`. To choose where to *write* with a signal, use a [memory](#memory-ports) or the [library register file](../components/memory-components.md#read-two-registers-at-once).
 
-In Ruby, declaring `lane` also creates an instance variable `@lane` holding a [`VecInstance`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/vec.rb). These methods are useful inside a component-specific testbench helper.
+In Ruby, the object also has an instance variable `@lane` with a [`VecInstance`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/vec.rb). It has these methods, which you can use when writing test helpers.
 
 | Instance method | Result |
 | --- | --- |
-| `name`, `count`, `element_width`, `total_width` | Identifier, element count, bits per element and their product |
-| `index_width` | Bit length of `count - 1`, constrained to the range 1 through 32 |
-| `elements`, `[i]` | Wire array or one wire at an integer index |
-| `each`, `each_with_index`, `map` | Iterate over wires |
-| `values`, `set_values(array)` | Read all integers or set successive elements. Extra values are ignored and a short array leaves the tail unchanged. |
-| `[i] = value` | Write one element from Ruby. The instance requires a constant integer index. |
+| `name`, `count`, `element_width`, `total_width` | The name, number of elements, bits in each and bits altogether |
+| `index_width` | The number of bits needed to select an element |
+| `elements`, `[i]` | All the wires, or one of them |
+| `each`, `each_with_index`, `map` | Go through the wires |
+| `values`, `set_values(array)` | Read or set all the values. If the array is too short, the remaining elements don't change. |
+| `[i] = value` | Set one element |
 
 ## Bundles
 
-A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/bundle.rb) groups fields with independent widths and directions. Define a subclass of `CIRCT::Sim::Bundle`. `field` defaults to a one-bit output. The class provides `fields`, `field_names`, `field_def(name)` and `total_width`. A field named `valid` under `rx` becomes the port `rx_valid`.
+A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/bundle.rb) is a group of signals that belong together but can have different widths and directions. Define one as a subclass of `CIRCT::Sim::Bundle` with a `field` for each signal. A field is a one-bit output unless you say otherwise. If you name a bundle `rx`, its field `valid` becomes the port `rx_valid`.
 
-| Declaration | Effective direction |
+Define the directions from the point of view of the side that starts a transfer. Each component then either keeps those directions or reverses them.
+
+| Declaration | Directions |
 | --- | --- |
-| `input_bundle :p, Bus` | Preserve the bundle's fields, equivalent to `flipped: false` |
-| `output_bundle :p, Bus` | Reverse every field, equivalent to `flipped: true` |
-| `input_bundle :p, Bus, flipped: true` | Reverse every field explicitly |
-| `output_bundle :p, Bus, flipped: false` | Preserve every field explicitly |
+| `input_bundle :p, Bus` | Kept as defined |
+| `output_bundle :p, Bus` | Reversed |
+| Either one, with `flipped: true` | Reversed |
+| Either one, with `flipped: false` | Kept as defined |
 
-Choose a reference endpoint when defining the class. The following subset of AXI-Lite uses the initiator's perspective for the address and data channels. The receiving component flips the fields. An address can transfer before the associated data. The first vector accepts only the address, and the second accepts the held data. A complete write interface would also need storage for pending transfers, byte strobes and a response channel.
+> [!NOTE]
+> The names are easy to misread. `output_bundle` is the one to use on the *receiving* side. Check the resulting ports after connecting two components.
+
+This example is the receiving side of a simple write bus, based on part of the AXI-Lite standard. The address and the data have separate handshakes. In the first test only the address is accepted, and in the second the data follows. A complete AXI-Lite port would also need to remember pending transfers, support writing single bytes and send a response.
 
 ```ruby
 # write_port.rb
@@ -647,11 +727,13 @@ end
 check_write(WritePort.new('port'))
 ```
 
-Inside compiled logic, use the flattened names. The Ruby evaluator also supports field access such as `bus.awvalid`. The component's `@bus` [bundle instance](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/bundle.rb) exposes the field wires through `fields` and `to_h`. `field_direction(name)` accounts for flipping. `connect_to(other_bundle)` wires matching fields with complementary directions in a Ruby testbench. Check widths and required field names before connecting. For a smaller example see [ready/valid grouping](../basics/ports-and-interfaces.md#group-readyvalid-signals).
+In a design you plan to compile, use the joined names such as `bus_awvalid`. `bus.awvalid` works only in Ruby.
+
+In tests, the object has a [bundle instance](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/bundle.rb) in `@bus`. Its `fields` and `to_h` give you the wires, and `field_direction(name)` gives the direction after any reversal. `connect_to(other_bundle)` connects the fields that have matching names and opposite directions. It doesn't check widths. The bundle class itself has `fields`, `field_names`, `field_def(name)` and `total_width`. For a smaller example see [ready/valid grouping](../basics/ports-and-interfaces.md#group-readyvalid-signals).
 
 ## Compilation and export
 
-With the [compiler installed](../installation/dev-environment.md), save this script beside `add_word.rb` and `paired_sum.rb`. Run `bundle exec ruby export_sum.rb`. The workspace SDK supplies the FIRRTL input, verified MLIR text, binary bytecode and Verilog from one design.
+With the [compiler installed](../installation/dev-environment.md), save this as `export_sum.rb` beside `add_word.rb` and `paired_sum.rb` and run `bundle exec ruby export_sum.rb`. It writes one design in four formats.
 
 <!-- test:compiled -->
 ```ruby
@@ -666,22 +748,28 @@ File.write('sum.mlir', design.mlir)
 File.write('sum.sv', CIRCT::Codegen.verilog(design))
 ```
 
-A component's `verilog_module_name` derives a snake-case identifier from its class and namespace, skipping the library's framework namespace segments. Use `top:` with `CIRCT.compile` or `top_name:` on a component class to choose the exported symbol explicitly. The [class-level API](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/codegen.rb) also supports the following views.
+Choose the name of the exported module with `top:`. If you don't, the name comes from the Ruby class, converted to lower case with underscores.
+
+A component class also has [its own export methods](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/codegen.rb), where the option is called `top_name:`.
 
 | Output | Class methods |
 | --- | --- |
-| Verified design | `to_circt_design(top_name:, parameters:, fresh:)`. All three keywords are optional. |
-| Complete MLIR | `to_ir`, `to_mlir`, `to_circt`, `to_mlir_hierarchy`, `to_ir_hierarchy`, `to_circt_hierarchy` |
-| Typed nodes | `to_circt_nodes` for a freshly generated top, `to_flat_circt_nodes` for flattened logic |
-| FIRRTL compiler input | `to_firrtl` or `to_firrtl_hierarchy` for the complete circuit |
-| Verilog | `to_verilog` or `to_verilog_hierarchy`. Both export the full dependency hierarchy. |
-| Runtime JSON | `to_circt_runtime_json` for compatible low-level consumers. For session replay use a [saved model](./simulation.md#save-and-replay-the-pipeline). |
+| A design | `to_circt_design(top_name:, parameters:, fresh:)`. All three keywords are optional. |
+| MLIR text | `to_mlir`. `to_ir`, `to_circt` and the versions ending in `_hierarchy` are other names for it. |
+| Ruby objects for each operation | `to_circt_nodes` for the top module, or `to_flat_circt_nodes` with everything inside it merged |
+| FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
+| Verilog | `to_verilog` or `to_verilog_hierarchy` |
+| Runtime JSON | `to_circt_runtime_json`, for older low-level programs. To run a design later, use a [saved model](./simulation.md#save-a-model-and-run-it-later). |
 
-The FIRRTL and MLIR text exports include child definitions. Inspect `design.top` for just the typed top. Compare `sum.fir` and `sum.mlir` to follow the `reduce_xor` in `AddWord` through [CIRCT lowering](./compiler.md#compile-firrtl). See [export options](./export.md) and [compiler diagnostics](./compiler.md).
+The text formats always include the components inside this one. If you compare `sum.fir` with `sum.mlir`, you can see how [LLVM CIRCT translates](./compiler.md#compile-firrtl) the `reduce_xor` in `AddWord`. See [export options](./export.md) and [compiler diagnostics](./compiler.md).
 
-### Regenerate and test a class
+<a id="regenerate-and-test-a-class"></a>
 
-After exporting the sum, run the next script in the same directory. The importer reads the bytecode. The raising pass constructs Ruby classes. Compiling with `fresh: true` emits FIRRTL and regenerates MLIR from those definitions. Both `to_firrtl(fresh: true)` and `to_mlir_hierarchy(fresh: true)` also bypass stored imports. The carry test checks a behavior that a pin-count comparison would miss.
+### Turn a design back into Ruby
+
+Run this in the same directory after the previous example. It reads the saved bytecode, creates Ruby classes from it and tests them.
+
+The classes remember the design they came from. `fresh: true` tells the compiler to ignore that and start again from the Ruby code, so that the test really covers the new classes.
 
 <!-- test:compiled -->
 ```ruby
@@ -703,13 +791,15 @@ CIRCT::Test.check(part.new('copy'), [
 ])
 ```
 
-For editable source strings or files, see [regenerating Ruby](./import.md#regenerate-ruby). The `CIRCT::Codegen` compatibility entry points `import_circt_mlir`, `raise_circt_components`, `raise_circt_sources` and `raise_circt` delegate to the corresponding import and raising facilities. Load `circt/raise` for the raising methods.
+To get Ruby source files instead of classes in memory, see [Generate Ruby from a design](./import.md#create-ruby-from-a-design). Older code may use `import_circt_mlir`, `raise_circt_components`, `raise_circt_sources` or `raise_circt` from `CIRCT::Codegen`. They still work and do the same things.
 
-## Cross-engine checks
+<a id="cross-engine-checks"></a>
 
-Keep host activity such as file I/O, instruction dispatch and test data generation outside the circuit. A handwritten Ruby `propagate` method alone supplies no hardware expression for the compiler. To check the generated design, run identical vectors through both the reference instance and the compiled session.
+## Compare Ruby with the compiled design
 
-Install the [native interpreter](../installation/dev-environment.md#add-native-simulation). Save the following script beside `address.rb` and `history.rb`. Requiring those files runs the direct tests first. The compiled tests check the same edge-by-edge priority and memory ordering.
+Run the same vectors on the Ruby object and on a compiled session, to make sure that compiling didn't change the behavior. Only code inside hardware blocks is compiled. If you write your own Ruby `propagate` method, the compiler knows nothing about it.
+
+[Build the native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) and save this beside `address.rb` and `history.rb`. Loading those files runs their checks in Ruby. The loop then repeats the checks on the compiled versions.
 
 <!-- test:native -->
 ```ruby
@@ -723,4 +813,4 @@ require 'circt/sim/rust'
 end
 ```
 
-For a mismatch, inspect the first failing vector, the actual bound widths and the previous clock level. Record a [waveform](../tools/debugging.md) at the same reset and edge boundaries. For a gate-level comparison, [unpack the output masks](./gate-level.md#bus-values-and-lane-masks) before comparing them to the integer values.
+If the results differ, look at the first failing row and check the widths and the clock level before it. A [recorded waveform](../tools/debugging.md) shows what happened around that moment. The gate simulator returns values in a [different format](./gate-level.md#how-values-are-packed), so convert them before comparing.

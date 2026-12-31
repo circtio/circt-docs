@@ -1,18 +1,21 @@
 ---
-title: "Component behavior and timing"
+title: "Component behavior"
 tags:
   - reference
   - components
   - ruby
 ---
 
-`require 'circt/components'` loads the library under `CIRCT::HDL`. The [pin tables](../components/index.md) give every component's names, directions and default widths. This reference covers configuration, priority when controls coincide, result flags and sampling rules.
+This page describes exactly how each part of the component library behaves: which control wins when two are active, what the flags mean and when values change. For a list of pins, see the [component tables](../components/index.md). Load the library with `require 'circt/components'`.
 
-Run the direct Ruby examples with the [SDK](../installation/ruby-sdk.md) or `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb` from the workspace root. The gate comparison also requires a compiler and the native gate interpreter.
+[Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code on this page. One example, near the end of the ALU section, also needs the compiler and the native gate interpreter.
 
 ## Parameters and fixed widths
 
-Pass an instance name first, then the declared parameters as keywords. A Ruby instance can accept an undeclared keyword and silently retain its original shape. Check `parameter_values` and the actual wire widths when changing a datapath. For example, `Counter` always has eight data bits. Use a custom [clocked block](./ruby-dsl.md) if the counter must be wider.
+When you create a component, give it a name first and then any parameters. This program makes a 12-bit register and a 12-bit multiplier, whose result is 24 bits wide.
+
+> [!WARNING]
+> A keyword that a component doesn't know can be ignored without an error. `Counter`, for example, always has eight bits, so passing it a width does nothing. Check `parameter_values` or the width of the actual wires. For a wider counter, write your own [clocked block](./ruby-dsl.md#clocked-behavior).
 
 ```ruby
 require 'circt/components'
@@ -21,28 +24,43 @@ reg = CIRCT::HDL::Register.new('payload', width: 12)
 mul = CIRCT::HDL::Multiplier.new('area', width: 12)
 raise 'register' unless reg.outputs.fetch(:q).width == 12
 raise 'product' unless mul.outputs.fetch(:product).width == 24
-p mul.parameter_values
+puts mul.parameter_values.map { |name, value| "#{name} #{value}" }
 ```
 
-- `width:` defaults to **one** for mux and demux data, **16** for `ProgramCounter`, **eight** for the bitwise operators, word arithmetic, `Register`, `StackPointer`, `BitReverse`, `ZeroDetect`, `PopCount` and `LZCount`.
-- `Multiplier` derives `product_width:` as twice `width:`. `PopCount` and `LZCount` derive `out_width:` as the ceiling of log₂(width + 1). That includes the all-set or all-zero case, where the count can equal the entire width.
-- `SignExtend` and `ZeroExtend` use `in_width:` and `out_width:`, defaulting to 8 and 16. `StackPointer` accepts `initial_rhdl:` as its reset pointer. `ROM` accepts `contents:` for initial bytes.
-- The remaining pin widths and library memory depths are fixed. To change depth or add read ports, declare a [memory](../components/memory-components.md#define-a-smaller-memory).
+```text
+width 12
+product_width 24
+```
 
-## Scalar gates
+| Component | Parameters | Default |
+| --- | --- | --- |
+| Muxes and demuxes | `width:` | 1 |
+| `ProgramCounter` | `width:` | 16 |
+| Bitwise operators, multi-bit arithmetic, `Register`, `BitReverse`, `ZeroDetect` | `width:` | 8 |
+| `Multiplier` | `width:`, and `product_width:` which is twice as wide | 8 and 16 |
+| `PopCount`, `LZCount` | `width:`, and `out_width:` which is just wide enough to count every bit | 8 and 4 |
+| `SignExtend`, `ZeroExtend` | `in_width:` and `out_width:` | 8 and 16 |
+| `StackPointer` | `width:`, and `initial_rhdl:` for the value after reset | 8 and all ones |
+| `ROM` | `contents:` | Empty |
 
-Use the [single-bit pins](../components/index.md#gates-and-bitwise-logic) for Boolean control. `Buffer` copies its input and `NotGate` inverts it. `TristateBuffer` passes the bit while enabled and drives zero when disabled. Multiple such outputs require explicit arbitration.
+Everything else has a fixed size. If you need a different amount of memory or more read ports, declare your own [memory](../components/memory-components.md#define-a-smaller-memory).
 
-| Gate | Condition for a high output |
+<a id="scalar-gates"></a>
+
+## Single-bit gates
+
+`Buffer` copies its input and `NotGate` inverts it. `TristateBuffer` passes its input while it's enabled and outputs zero when it isn't. If several of them could drive one wire, you have to choose between them yourself.
+
+| Gate | Its output is 1 when |
 | --- | --- |
-| `AndGate` | Both inputs high |
-| `OrGate` | At least one high |
-| `XorGate` | Exactly one high |
-| `NandGate` | At least one low |
-| `NorGate` | Both low |
-| `XnorGate` | Inputs equal |
+| `AndGate` | Both inputs are 1 |
+| `OrGate` | At least one is 1 |
+| `XorGate` | Exactly one is 1 |
+| `NandGate` | At least one is 0 |
+| `NorGate` | Both are 0 |
+| `XnorGate` | Both are the same |
 
-These six gates have exactly two inputs, `a0` and `a1`. For a wider predicate, use a reduction over a bus or compose the gates. This implementation selects a transfer only when all three conditions are high.
+These six gates always have two inputs, `a0` and `a1`. For more, it's usually simpler to write an expression in a `behavior` block, like this one with three inputs.
 
 ```ruby
 require 'circt/dsl'
@@ -68,21 +86,28 @@ CIRCT::Test.check(Transfer.new('link'), tests)
 
 ## Bitwise operations
 
-`BitwiseAnd`, `BitwiseOr` and `BitwiseXor` apply the corresponding truth table independently to each pair of bits in `a` and `b`. `BitwiseNot` inverts each bit of `a` within the selected width. For an eight-bit input `0xf0` and mask `0xaa`, AND gives `0xa0`, OR gives `0xfa` and XOR gives `0x5a`. Inverting the input alone gives `0x0f`.
+These work on each bit of a word separately. The examples use `a = 0xf0` and `b = 0xaa`.
+
+| Component | Example result |
+| --- | --- |
+| `BitwiseAnd` | `0xa0` |
+| `BitwiseOr` | `0xfa` |
+| `BitwiseXor` | `0x5a` |
+| `BitwiseNot`, which uses only `a` | `0x0f` |
 
 ## Routing and encoding
 
-See [routing pins](../components/index.md#routing-and-encoding) for selector widths and output names. An unsigned selector counts from zero.
+These components choose or number signals. Selectors count from zero.
 
-| Part | Selection rule |
+| Component | What it does |
 | --- | --- |
-| `Mux2`, `Mux4` | `sel` indexes `a`, `b` or `a`, `b`, `c`, `d` in order. |
-| `Mux8` | Indexes `in0` through `in7`. Use [`case_select`](../components/combinational-logic.md#select-an-operation) for other input counts and supply a default for unused selectors. |
-| `Demux2`, `Demux4` | The selected output takes `a`. All other outputs are zero. |
-| `Decoder2to4`, `Decoder3to8` | With `en` high exactly one output is high, indexed by `a`. With `en` low every output is zero. |
-| `Encoder4to2`, `Encoder8to3` | The highest set bit of `a` supplies its index. `valid` indicates any set bit. An all-zero input and a request on bit zero both yield index zero. |
+| `Mux2`, `Mux4` | `sel` chooses `a`, `b`, `c` or `d`, in that order. |
+| `Mux8` | `sel` chooses `in0` to `in7`. For any other number of inputs, use [`case_select`](../components/combinational-logic.md#select-an-operation). |
+| `Demux2`, `Demux4` | The selected output takes the value of `a`, and the others are zero. |
+| `Decoder2to4`, `Decoder3to8` | While `en` is 1, the output numbered `a` is 1 and the others are 0. While `en` is 0, all outputs are 0. |
+| `Encoder4to2`, `Encoder8to3` | Outputs the position of the highest bit that is 1. `valid` is 0 if there isn't one. |
 
-The following test chains a priority encoder and a decoder. The decoder's enable prevents a spurious grant to device zero when the request bus is idle.
+This test connects an encoder to a decoder, so that only the highest-priority device is chosen. When nobody makes a request, `valid` turns the decoder off. Without that, device 0 would be chosen by mistake.
 
 ```ruby
 require 'circt/components'
@@ -104,38 +129,44 @@ end
 
 ## Shifts, extension and counts
 
-[`BarrelShifter`](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/combinational/barrel_shifter.rb) operates on one byte with `shift` from 0 through 7. `dir = 0` selects left and `dir = 1` selects right. `rotate` wraps displaced bits to the opposite end and takes priority over `arith`. Otherwise only a right shift with `arith = 1` fills with the sign bit. Every other shift fills with zero.
+[`BarrelShifter`](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/combinational/barrel_shifter.rb) moves the bits of a byte by 0 to 7 places. `dir = 0` moves them left and `dir = 1` moves them right. The other two controls decide what fills the empty places.
 
-For input `0x81` and a right shift by two, the logical result is `0x20`, the arithmetic result is `0xe0` and the rotation is `0x60`. A shift of zero preserves all bits.
+| Controls | Empty places are filled with | `0x81` moved right by two |
+| --- | --- | --- |
+| `rotate = 0`, `arith = 0` | Zeros | `0x20` |
+| `rotate = 0`, `arith = 1` | Copies of the sign bit when moving right, zeros when moving left | `0xe0` |
+| `rotate = 1` | The bits that fell off the other end | `0x60` |
 
-| Part | Operation |
+The other components in this group are simpler.
+
+| Component | What it does |
 | --- | --- |
-| `BitReverse` | Output bit zero receives the highest input bit. All remaining positions reverse in the same way. |
-| `SignExtend` | Copy the high bit into each added position. From eight to 16 bits, `0x81` becomes `0xff81`. |
-| `ZeroExtend` | Fill added positions with zero. The same byte becomes `0x0081`. |
-| `ZeroDetect` | Assert `zero` exactly when every input bit is clear. |
-| `PopCount` | Count ones. An all-zero input returns zero. |
-| `LZCount` | Count zeros from the most significant end. An all-zero input returns the width and asserts `all_zero`. |
+| `BitReverse` | Reverses the order of the bits |
+| `SignExtend` | Makes a signed value wider by copying its top bit. `0x81` becomes `0xff81`. |
+| `ZeroExtend` | Makes an unsigned value wider by adding zeros. `0x81` becomes `0x0081`. |
+| `ZeroDetect` | Sets `zero` when every bit is 0 |
+| `PopCount` | Counts the bits that are 1 |
+| `LZCount` | Counts the zeros before the first 1, starting from the top. If there is no 1, it returns the width and sets `all_zero`. |
 
-For narrowing, use an explicit [bit slice](../basics/signals-and-types.md) so the discarded bits are clear at the call site.
+To make a value narrower, use a [bit range](../basics/signals-and-types.md), so that anyone reading the code can see which bits you dropped.
 
 ## Arithmetic and comparison
 
-Word results wrap at their output width. `cout` or `bout` describes unsigned arithmetic. `overflow` reports a two's-complement result outside the signed range. The sign bit of the wrapped result can disagree with the mathematical sign on overflow.
+If a result doesn't fit, it wraps around, and a flag tells you. `cout` (carry out) and `bout` (borrow out) are for unsigned numbers, while `overflow` is for signed ones. [Read the carry and overflow flags](../components/combinational-logic.md#read-the-carry-and-overflow-flags) explains the difference with examples.
 
-| Part | Result and flags |
+| Component | Result and flags |
 | --- | --- |
-| `HalfAdder` | The sum is XOR. Carry is high when both operands are one. |
-| `FullAdder` | Adds `cin`. Carry is high when at least two inputs are one. See [generate and propagate](../components/combinational-logic.md#full-adder-carry-generation-and-propagation). |
-| `RippleCarryAdder` | Adds `a + b + cin`. The next high bit becomes `cout`. Overflow requires equal operand signs and a different result sign. |
-| `Subtractor` | Computes `a - b - bin`. `bout` is high when `a < b + bin` using the extended subtrahend. Overflow requires different operand signs and a result sign different from `a`. |
-| `AddSub` | `sub = 0` adds. `sub = 1` subtracts, with `cout` indicating borrow. Also reports `zero`, `negative` and signed `overflow`. |
-| `IncDec` | `inc = 1` increments and sets `cout` on wrap from all ones. `inc = 0` decrements and sets `cout` on wrap from zero. |
-| `Multiplier` | Unsigned product. Keep the derived product width for the complete result. |
-| `Divider` | Unsigned quotient and remainder. A zero divisor sets `div_by_zero` and clears both results. |
-| `Comparator` | `signed_cmp = 0` selects unsigned order. When high, different signs make the operand with its high bit set smaller. Equality is independent of mode. `gte` and `lte` include equality. |
+| `HalfAdder` | Adds two bits. The carry is 1 when both are 1. |
+| `FullAdder` | Adds [two bits and a carry](../components/combinational-logic.md#add-three-bits). The carry out is 1 when at least two inputs are 1. |
+| `RippleCarryAdder` | Adds `a + b + cin`. `overflow` is set when both inputs have the same sign and the result has the other. |
+| `Subtractor` | Calculates `a - b - bin`. `bout` is set when the true answer is below zero. `overflow` is set when the inputs have different signs and the result's sign differs from `a`. |
+| `AddSub` | Adds when `sub` is 0 and subtracts when it's 1. When subtracting, `cout` means borrow. Also sets `zero`, `negative` and `overflow`. |
+| `IncDec` | Adds one when `inc` is 1 and subtracts one when it's 0. `cout` is set when the value wraps around. |
+| `Multiplier` | Multiplies unsigned numbers. The result is twice as wide, so it always fits. |
+| `Divider` | Divides unsigned numbers. Dividing by zero sets `div_by_zero` and gives zero for both results. |
+| `Comparator` | Compares unsigned numbers when `signed_cmp` is 0 and signed ones when it's 1. `gte` and `lte` are also set when the values are equal. |
 
-For example, `0xff` is larger than `0x01` as an unsigned byte and smaller as a signed byte. This test changes the interpretation while retaining both input bytes.
+This test compares `0xff` with 1. The first is larger when the bytes are unsigned and smaller when they are signed.
 
 ```ruby
 require 'circt/components'
@@ -148,29 +179,37 @@ CIRCT::Test.check(cmp, [
 ])
 ```
 
-## ALU flag contract
+<a id="alu-flag-contract"></a>
 
-Select the [ALU operation](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb) with a constant such as `CIRCT::HDL::ALU::OP_ADD`. All operations set `zero` from the wrapped result and `negative` from its high bit. Only addition, subtraction, increment and decrement can set signed `overflow`.
+## ALU operations and flags
 
-| `op` | Constant suffix | Result | `cout` |
+Choose an [ALU](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/arithmetic/alu.rb) operation with a constant such as `CIRCT::HDL::ALU::OP_ADD`. Every operation sets `zero` if the result is 0 and `negative` if its top bit is 1. Only `ADD`, `SUB`, `INC` and `DEC` can set `overflow`. The meaning of `cout` depends on the operation.
+
+| `op` | Name after `OP_` | Result | `cout` |
 | --- | --- | --- | --- |
 | 0 | `ADD` | `a + b + cin` | Carry |
 | 1 | `SUB` | `a - b - cin` | Borrow |
-| 2–4 | `AND`, `OR`, `XOR` | Bitwise operation on `a` and `b` | Zero |
-| 5 | `NOT` | Invert `a` | Zero |
-| 6 | `SHL` | Logical left shift | Original high bit |
-| 7–8 | `SHR`, `SAR` | Logical or arithmetic right shift | Original low bit |
-| 9–10 | `ROL`, `ROR` | Rotate left or right | Original high or low bit, respectively |
-| 11 | `MUL` | Low word of unsigned product | Any nonzero bit in the high word |
-| 12–13 | `DIV`, `MOD` | Unsigned quotient or remainder, zero on zero divisor | Divisor is zero |
-| 14 | `INC` | `a + 1` | Input is all ones |
-| 15 | `DEC` | `a - 1` | Input is zero |
+| 2–4 | `AND`, `OR`, `XOR` | Bitwise operation on `a` and `b` | 0 |
+| 5 | `NOT` | `a` with every bit inverted | 0 |
+| 6 | `SHL` | `a` shifted left | Top bit of `a` |
+| 7–8 | `SHR`, `SAR` | `a` shifted right, filling with zeros or with the sign bit | Bottom bit of `a` |
+| 9 | `ROL` | `a` rotated left | Top bit of `a` |
+| 10 | `ROR` | `a` rotated right | Bottom bit of `a` |
+| 11 | `MUL` | Low half of the unsigned product | 1 if the high half isn't zero |
+| 12–13 | `DIV`, `MOD` | Unsigned quotient or remainder, or 0 when dividing by zero | 1 when dividing by zero |
+| 14 | `INC` | `a + 1` | 1 if `a` was all ones |
+| 15 | `DEC` | `a - 1` | 1 if `a` was zero |
 
-Shifts and rotates use `b` modulo the data width. The implementation takes `cout` directly from the original boundary bit, including for shifts by zero or more than one. For the signed boundary cases see [the arithmetic flags](../components/combinational-logic.md#read-the-arithmetic-flags).
+The number of places to shift is `b` modulo the width, so shifting a byte by 8 does nothing.
 
-### Compare an ALU against its gates
+> [!NOTE]
+> For shifts and rotations, `cout` is always the first bit at the edge of the original value, even if you shift by zero or by several places. On most processors it would be the last bit shifted out.
 
-With the [gate interpreter](../simulation/gate-level-simulation.md) installed, run `bundle exec ruby alu.rb`. One lane takes an array containing one operand. The output bus returns [one mask per bit](./gate-level.md#bus-values-and-lane-masks).
+<a id="compare-an-alu-against-its-gates"></a>
+
+### Compare the ALU with its gates
+
+This program runs four operations on the Ruby ALU and on a version made of individual gates. [Build the gate interpreter](../simulation/gate-level-simulation.md), save this as `alu.rb` and run `bundle exec ruby alu.rb`. The gate simulator returns a bus as [one number for each bit](./gate-level.md#how-values-are-packed), so the program joins the bits before comparing them.
 
 <!-- test:native -->
 ```ruby
@@ -205,62 +244,69 @@ end
 
 ## Flip-flops and latches
 
-The [flip-flop family](../components/index.md#flip-flops-and-latches) uses positive clock edges and an active-high asynchronous `rst` that clears `q` even when `en` is low. Both `DFlipFlop` and `DFlipFlopAsync` use the same default reset kind. For a synchronous reset, specify `reset_kind: :sync` in a [custom register](../installation/first-circuit.md).
+All the flip-flops change on a rising clock edge while `en` is 1, and keep their value while it's 0. Setting `rst` to 1 clears them immediately, even if `en` is 0. `qn` is always the opposite of `q`.
 
-With reset released, `en = 0` holds state. `qn` follows the complement of `q`. For an enabled edge the following rules apply.
-
-| Part | Update |
+| Component | What happens on an enabled clock edge |
 | --- | --- |
-| `DFlipFlop`, `DFlipFlopAsync` | Capture `d`. |
-| `TFlipFlop` | Toggle when `t` is one. Otherwise hold. |
-| `JKFlipFlop` | `jk` of `00` holds, `01` clears, `10` sets and `11` toggles. |
-| `SRFlipFlop` | `r` clears with priority over `s`. Otherwise `s` sets, or hold when both are zero. |
+| `DFlipFlop`, `DFlipFlopAsync` | Stores `d`. The two behave the same. |
+| `TFlipFlop` | Changes to the opposite value if `t` is 1 |
+| `JKFlipFlop` | `j` sets it, `k` clears it, both together change it to the opposite value, and neither keeps it |
+| `SRFlipFlop` | `s` sets it and `r` clears it. If both are 1, `r` wins. |
 
-`SRLatch` is level-sensitive. While `en` is high it applies the same reset-before-set rule immediately. When disabled it holds. There is no separate reset pin. To establish known state, enable and assert `r` before testing hold.
+If you need a reset that waits for the clock, write [your own register](../installation/first-circuit.md) with `reset_kind: :sync`.
+
+`SRLatch` has no clock. It responds to `s` and `r` for as long as `en` is 1, and `r` wins if both are set. It also has no reset pin, so begin a test by setting `en` and `r`.
 
 ## Registers and counters
 
-All parts in the [register group](../components/index.md#registers-and-counters) use the same rising-edge and active-high asynchronous reset convention. Reset clears `q` except on `StackPointer`. Test each priority by driving competing controls on one edge.
+These also change on a rising clock edge, and reset immediately when `rst` is 1. If several controls are active, the one listed first wins. If none is active, the value stays the same.
 
-| Part | Priority after reset |
+| Component | Controls, in order of priority |
 | --- | --- |
-| `Register` | `en` loads `d`, otherwise hold. |
-| `RegisterLoad` | `load` loads the byte, otherwise hold. |
-| `ShiftRegister` | `load` captures `d` even when disabled. Otherwise `en` shifts in `d_in`, or hold. |
-| `Counter` | `load` captures `d`. Otherwise `en` permits an increment when `up` is high or a decrement when low. Counts wrap at eight bits. |
-| `ProgramCounter` | `load` replaces the address. Otherwise `en` advances by `inc`. An increment of zero means one. Lower `en` for a stall. |
-| `StackPointer` | `push` decrements with priority over `pop`, which increments. Both wrap. Status flags do not inhibit either request. |
+| `Register` | `en` stores `d` |
+| `RegisterLoad` | `load` stores `d` |
+| `ShiftRegister` | `load` stores `d`, even if `en` is 0. Then `en` shifts in `d_in`. |
+| `Counter` | `load` stores `d`. Then `en` counts up if `up` is 1, or down if it's 0. |
+| `ProgramCounter` | `load` stores a new address. Then `en` adds `inc`, where an `inc` of 0 means 1. |
+| `StackPointer` | `push` subtracts one. Then `pop` adds one. |
 
-On `ShiftRegister`, `dir = 0` shifts right and `dir = 1` shifts left, the opposite encoding from `BarrelShifter`. `d_out` continuously selects bit zero for right or bit seven for left. Sample it **before** the edge to get the departing bit.
+Some details that can surprise you:
 
-On `Counter`, `zero` means `q = 0`. Terminal count `tc` means `q = 255` going up or `q = 0` going down. Both flags are combinational, so changing `up` can change `tc` without a clock. See [rollover and load priority](../components/sequential-logic.md#counter-rollover-and-load-priority).
-
-`StackPointer` resets to `initial_rhdl`, by default all ones. `empty` tests equality with this value and `full` tests zero. The pointer carries no data memory. The [stack component](#fifo-and-stack-boundaries) stores bytes and applies different boundary rules.
+- **`ShiftRegister`:** `dir = 0` shifts right and `dir = 1` shifts left, which is the opposite of `BarrelShifter`. `d_out` shows the bit that will leave next, so read it *before* the clock edge.
+- **`Counter`:** `tc` marks the last value before the counter wraps, which is 255 when counting up and 0 when counting down. It depends on `up`, so it can change without a clock edge. See the [counter example](../components/sequential-logic.md#counter-rollover-and-load-priority).
+- **`ProgramCounter`:** to make it wait, set `en` to 0. Setting `inc` to 0 doesn't work.
+- **`StackPointer`:** reset sets it to `initial_rhdl`, which is all ones unless you change it. That value counts as `empty`, and zero counts as `full`. The flags don't stop you from pushing or popping past the limits. It holds only a position, so for a stack that also stores data use [`Stack`](#queue-and-stack-limits).
 
 ## RAM, ROM and register files
 
-The [storage ports](../components/index.md#memory-and-queues) read asynchronously. A write commits on a rising edge. A reader sampling the old value at the same edge and a testbench reading after propagation can therefore see different bytes.
+All of these write on a rising clock edge and read without waiting for one. If you change an address, the output follows immediately.
 
-| Part | Storage and collision behavior | Ruby testbench methods |
+| Component | What it stores | Extra methods for Ruby tests |
 | --- | --- | --- |
-| `RAM` | 256 bytes. An enabled write changes the addressed byte and the read port reflects the new value after settling. | `read_mem(addr)`, `write_mem(addr, data)`, `load_program(bytes, start_addr = 0)` |
-| `DualPortRAM` | Two address and data groups share a clock. Both writes can commit. On the same address the Ruby model processes A then B, so B wins. Check target RAM collision rules before relying on that order. | `read_mem`, `write_mem` |
-| `ROM` | 256 bytes. Disabled reads return zero. `contents:` loads the first 256 supplied values. No write pin. | `read_mem`, `write_mem`, `load_contents(bytes, start_addr = 0)` |
-| `RegisterFile` | Eight writable byte registers, including register zero. Both read ports can select the same word. | `read_reg(addr)`, `write_reg(addr, data)` |
+| `RAM` | 256 bytes. After a write, the output shows the new value. | `read_mem(addr)`, `write_mem(addr, data)`, `load_program(bytes, start_addr = 0)` |
+| `DualPortRAM` | 256 bytes, with two sets of pins on one clock. If both write the same address at once, B wins in Ruby, but real memory chips may differ. | `read_mem`, `write_mem` |
+| `ROM` | 256 bytes, set with `contents:`. Outputs zero while it's disabled. | `read_mem`, `write_mem`, `load_contents(bytes, start_addr = 0)` |
+| `RegisterFile` | Eight bytes, with two read addresses. Register 0 is an ordinary register that you can write. | `read_reg(addr)`, `write_reg(addr, data)` |
 
-The direct helpers mask the RAM or ROM address to eight bits and the register-file index to three. Writes keep one byte. Bulk helper loads wrap at the end because they repeatedly call `write_mem`. Propagate after testbench initialization to refresh a read port. To include a ROM image in a compiled design, [supply it during compilation](../architecture/compilation-pipeline.md). Editing a Ruby instance later cannot change an existing model.
+The extra methods access the memory directly, without a clock, and exist only in Ruby. An address or value that is too large wraps around, so check yours. Call `propagate` afterwards to update the outputs. To put data into a compiled ROM, [load it before compiling](../architecture/compilation-pipeline.md#compile-a-rom-with-its-contents).
 
-## FIFO and stack boundaries
+<a id="fifo-and-stack-boundaries"></a>
 
-Both structures store 16 bytes. Reset clears their position and occupancy state. Keep write controls low during reset. The backing memory has its own write enable and reset does not erase the bytes.
+## Queue and stack limits
 
-**[FIFO](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/memory/fifo.rb)** exposes the byte at `rd_ptr`. Consume `dout` only when `empty` is low. Each accepted read or write increments its own four-bit pointer modulo 16. The five-bit `count` distinguishes empty and full when the pointers coincide. Simultaneous requests use the status **before** the edge.
+`FIFO` and `Stack` each store 16 bytes. Reset empties them by clearing their positions, although the old bytes stay in memory. Keep the write and push controls at 0 during reset.
 
-| Starting count | Accepted when both requested | Ending count |
+**[FIFO](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/memory/fifo.rb)** returns bytes in the order they arrived. `dout` shows the oldest byte, and is valid only while `empty` is 0. `count` says how many bytes are stored.
+
+If you read and write in the same cycle, what happens depends on how full the queue was **before** the clock edge.
+
+| Bytes stored | What happens | Bytes stored afterwards |
 | --- | --- | --- |
-| 0 | Write only | 1 |
-| 1–15 | Read and write | Unchanged |
-| 16 | Read only | 15 |
+| 0 | Only the write | 1 |
+| 1–15 | Both | The same |
+| 16 | Only the read | 15 |
+
+This program tests both limits, and also checks that the queue wraps around correctly.
 
 ```ruby
 require 'circt/components'
@@ -292,4 +338,6 @@ raise 'occupancy' unless fifo.get_output(:count) == 15
 raise 'wrapped tail' unless fifo.get_output(:wr_ptr) == 1
 ```
 
-**[Stack](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/memory/stack.rb)** uses `sp` as the number of bytes and next free position. A permitted push writes at `sp` and increments it. A permitted pop decrements it. With both requests, push wins while space remains. At full, a simultaneous pop succeeds. `dout` shows the byte at `sp - 1`, or zero when empty. Read it before issuing a pop to retain the removed byte.
+**[Stack](https://github.com/circtio/circt-rb/blob/main/gems/circt-components/lib/rhdl/hdl/memory/stack.rb)** returns the newest byte first. `dout` shows the top byte, or zero if the stack is empty. Read it before you pop, because the next clock edge replaces it. `sp` is the number of bytes stored.
+
+A push on a full stack and a pop on an empty one are ignored. If you request both at once, the push wins, unless the stack is full, in which case the pop does.

@@ -6,41 +6,87 @@ tags:
   - ruby
 ---
 
-The Game Boy model connects an SM83 processor to a memory mapper, timers, DMA, LCD, audio, serial link and joypad. Synthetic boot and cartridge programs isolate instruction fetch, tile rendering and wake-up behavior.
+This Game Boy is written in Ruby, with a processor, screen, sound, timers and buttons. Small test programs replace the cartridge, so you can study one part at a time. This guide follows the processor as it reads its first instructions, shows how two bytes become eight pixels, and wakes the machine with a button.
 
-## SM83 instruction fetch
+Time in these simulators is measured in **dots**. One dot is the time the screen needs for one pixel, and a single instruction takes several. The dollar sign marks a hexadecimal number.
 
-The first instructions load `HL` with `$8000`, `B` with 16 and `A` with `$55`. Match each opcode read to the destination register in the trace. The timestamps count LCD dots. One instruction spans multiple dots.
+<a id="sm83-instruction-fetch"></a>
 
-<div data-lab="gameboy" data-preset="fetch"></div>
+## Watch the first instructions
 
-The [SM83 implementation](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/cpu/sm83.rb) connects the register file, ALU and instruction sequencing. The [system wrapper](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) exposes the surrounding machine to the runner.
+The processor is called the SM83. This program begins by loading three registers: `HL` with `$8000`, `B` with 16 and `A` with `$55`. Match each instruction the processor reads with the register that changes.
 
-The book’s palette program starts in a synthetic boot ROM. At the [cartridge fetch](https://circt.io/blog/game-boy-cartridge/#machine) on dot 486, `cart_rd = 1` and `ext_bus_addr = $0100`. Compare `cart_do` and `debug_ir` to verify that the opcode `$3E` reached the CPU.
+<div data-lab="gameboy" data-preset="fetch"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=fetch">Open this circuit on circt.io</a></div>
 
-## Tile bitplanes and palette mapping
+The [processor](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/cpu/sm83.rb) and the [complete system](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) are both single Ruby files. You can open the demo at the moment when the processor [starts reading the cartridge](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=handoff).
 
-The program writes sixteen copies of `$55` into tile zero. Each row has two bytes, one per bitplane. Identical alternating bits in both planes produce alternating color indices 0 and 3. The program writes `$E6` to the background palette and `$91` to LCD control. Changing a tile byte changes the pattern of color indices. Changing the palette remaps the shades for those indices.
+<a id="tile-bitplanes-and-palette-mapping"></a><a id="decode-eight-pixels-from-two-tile-bytes"></a>
 
-<div data-lab="gameboy" data-preset="stripes"></div>
+## Turn two bytes into eight pixels
 
-With the default tile and palette, the first two pixels have shade values 2 and 3 at dots 538 and 539. **Tests** checks these samples. The [LCD fixture](https://github.com/circtio/circt-workspace/blob/main/spec/examples/gameboy/hdl/lcd_fixture.rb) makes the display test repeatable across engines. Capture a frame at the same boundary before comparing pixels.
+The screen is made of tiles, and each row of a tile is stored in two bytes. To find a pixel's color, take one bit from each byte. Together they make a number from 0 to 3. A **palette** then says which shade of gray to use for each of the four numbers.
 
-## Joypad wake-up after STOP
+This program writes `$55` into every byte of a tile. In binary, `$55` is `01010101`. Because both bytes are the same, each pixel is either 0 or 3, and you get vertical stripes. Change the tile byte to change the pattern, or the palette to change only the shades.
 
-The STOP program writes and reads the speed-control register on a monochrome machine, stops, then loads `$5A` into `A` and halts after wake-up. Compare the CPU clock enable and program counter before and after a joypad input. The LCD stays disabled in this fixture. A frame-based step would hide the event.
+<div data-lab="gameboy" data-preset="stripes"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=stripes">Open this circuit on circt.io</a></div>
 
-<div data-lab="gameboy" data-preset="stop"></div>
+You can calculate the expected pixels in plain Ruby. Bit 7 is the leftmost pixel. Save this as `tile.rb` and run `ruby tile.rb`. It needs no gems.
 
-## Joypad polling and VBlank interrupts
+```ruby
+def shades(low, high, palette)
+  7.downto(0).map do |bit|
+    color = low[bit] | (high[bit] << 1)
+    (palette >> (2 * color)) & 3
+  end
+end
 
-The [joypad read](https://circt.io/blog/game-boy-joypad/#machine) in the palette program shows which buttons software can see through the selected row. At dot 66,115 the CPU reads `$EE` with Right held. Set **Hold for frame 2** to **A** and leave the direction row selected. The accumulator now reads `$EF` because the A button belongs to the other row.
+row = shades(0x55, 0x55, 0xe6)
+raise 'unexpected stripe pattern' unless row == [2, 3] * 4
+raise 'reversed stripe pattern' unless shades(0xaa, 0xaa, 0xe6) == [3, 2] * 4
+puts row.join(' ')
+```
 
-The interrupt version runs a [VBlank handler](https://circt.io/blog/game-boy/#machine) that samples the joypad once per frame. With the default press and release, frame 3 differs from frame 2 at 11,520 pixels and matches frame 1. The browser computes those counts from captured LCD output. Probe `lcd_vsync` to locate the frame boundary in hardware.
+```text
+2 3 2 3 2 3 2 3
+```
 
-## Test the timer control register in Ruby
+The palette `$E6` turns color 0 into shade 2 and color 3 into shade 3. In the simulator, the first two pixels appear at dots 538 and 539 with the same shades. The second check uses `$AA`, which is the same pattern moved by one pixel. It would catch a mistake where the bits are read in the wrong order.
 
-Save this as `timer.rb` and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib timer.rb` from the [workspace](../installation/getting-started.md). The timer register selector maps 0–3 to DIV, TIMA, TMA and TAC. Only TAC's low three bits store configuration. Its upper five bits read high.
+If the stripes don't appear in your own program, check these steps in order.
+
+<a id="choose-a-checkpoint-in-the-data-path"></a>
+
+| Step | What should happen |
+| --- | --- |
+| 1. Read the program | The first instruction loads `HL` with `$8000` |
+| 2. Fill the tile | Sixteen bytes are written to video memory |
+| 3. Set the palette | `$E6` is written to `$FF47` |
+| 4. Turn on the screen | `$91` is written to `$FF40` |
+| 5. Draw | The two shades alternate along the line |
+
+<a id="joypad-wake-up-after-stop"></a>
+
+## Wake the processor with a button
+
+The `STOP` instruction halts the processor until a button is pressed. In this program, the processor stops, wakes up, loads `$5A` into `A` and halts. Watch the processor's clock enable and program counter before and after you press a button.
+
+<div data-lab="gameboy" data-preset="stop"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=stop">Open this circuit on circt.io</a></div>
+
+The screen is off in this program, so step by dots. If you stepped by whole frames, you would miss the moment it wakes.
+
+<a id="joypad-polling-and-vblank-interrupts"></a>
+
+## Read the buttons
+
+A program can't read all eight buttons at once. It selects either the direction buttons or the action buttons, then reads four bits, where 0 means pressed.
+
+You can see this in a demo. [At this moment](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=joypad), the processor has selected the directions and reads `$EE` while Right is held. If you hold A instead, it reads `$EF`, as if nothing were pressed, because A belongs to the other group. Another version of the program reads the buttons [once per frame](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=frames), using the interrupt that the screen sends after it has finished drawing.
+
+<a id="test-the-timer-control-register-in-ruby"></a>
+
+## Test the timer in Ruby
+
+The Game Boy's timer has a control register named TAC. Only its lowest three bits can be written, and the upper five always read as 1. This program writes 5 and reads the register back. Save it as `timer.rb`, then [run it](../installation/getting-started.md#run-the-examples) with `ruby timer.rb`. It needs the `circt-examples` gem.
 
 ```ruby
 require 'circt/examples/gameboy'
@@ -60,60 +106,31 @@ end
 timer.set_input(:cpu_wr, 0)
 timer.propagate
 raise 'TAC write' unless timer.get_output(:cpu_do) == 0xfd
+puts format('wrote $05, read back $%02X', timer.get_output(:cpu_do))
 ```
 
-The [timer](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/timer.rb) selects a divider bit and detects a falling edge. Overflow and interrupt timing require several enabled clocks. The [timer tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/gameboy/hdl/timer_spec.rb) cover those transitions.
-
-At [Serial and timer requests](https://circt.io/blog/game-boy-peripherals/#machine), the CPU has read the interrupt flags into `A`. Set **Timer** to **Off** at dot 4816. The value changes from `$EC` to `$E8`, clearing the timer request in bit 2 while the serial request in bit 3 remains set.
-
-## Game Boy runner and cartridge input
-
-`bundle exec circt examples gameboy --demo` runs a built-in demo. A local cartridge goes in the positional slot, as in `bundle exec circt examples gameboy path/to/local.gb`. The default `--mode ir --sim compile` executes the cartridge with a compiled engine. The terminal’s `--mode ruby` advances counters without fetching instructions. For Ruby pin tests, use the [SM83 and peripheral components](../reference/game-boy.md#sm83-instruction-execution) directly. The separate `import` command uses `examples/gameboy/reference` and `circt/examples/gameboy/import` to stage external HDL.
-
-Follow the [Game Boy implementation series](https://circt.io/blog/series/game-boy/) or [open the full board](https://circt.io/simulator/?runner=gameboy) to use LCD controls, local media and compatible checkpoints.
-
-## Decode eight pixels from two tile bytes
-
-A tiny boot program can exercise the whole display path. The CPU fills a tile, the graphics hardware reads two bitplanes and a palette selects the final shades.
-
-A synthetic boot image writes sixteen copies of `$55` at `$8000`. Those bytes encode one eight-by-eight tile. Each row contains a low plane and a high plane. Matching bits in both planes select either color zero or color three.
-
-Change the tile byte to invert or widen the stripes. Change only the palette to keep the same color indices while choosing different displayed shades.
-
-<div data-lab="gameboy" data-preset="stripes"></div>
-
-A Ruby reference function can compute the expected shade indices before looking at any framebuffer. Each pixel takes one bit from each plane, with the leftmost pixel in bit seven.
-
-Set up the [workspace](../installation/getting-started.md). Save `tile.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib tile.rb`.
-
-```ruby
-def shades(low, high, palette)
-  7.downto(0).map do |bit|
-    color = low[bit] | (high[bit] << 1)
-    (palette >> (2 * color)) & 3
-  end
-end
-
-row = shades(0x55, 0x55, 0xe6)
-raise 'unexpected stripe pattern' unless row == [2, 3] * 4
-raise 'reversed stripe pattern' unless shades(0xaa, 0xaa, 0xe6) == [3, 2] * 4
-p row
+```text
+wrote $05, read back $FD
 ```
 
-The two input patterns differ by a one-pixel shift. The palette still maps color index zero to shade two and index three to shade three. A mismatched first pixel can indicate a bit-order error even when every later stripe looks regular.
+The [timer's source code](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/timer.rb) counts clock cycles and asks for an interrupt when it overflows. That takes many cycles to test, as the [full tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/gameboy/hdl/timer_spec.rb) show.
 
-### Choose a checkpoint in the data path
+<a id="game-boy-runner-and-cartridge-input"></a>
 
-| Stage | Observation |
-| --- | --- |
-| Instruction fetch | The boot ROM supplies the instruction that loads HL with $8000. |
-| VRAM fill | Sixteen bytes define both bitplanes of tile zero. |
-| Palette setup | Register $FF47 receives $E6. |
-| Display enable | Register $FF40 receives $91. |
-| Scanout | Alternating shades repeat across a visible line. |
+## Run a game
 
-To trace CPU activity on this board, compare [instruction fetch](#sm83-instruction-fetch) with [wake-up after STOP](#joypad-wake-up-after-stop) and [the timer control test](#test-the-timer-control-register-in-ruby). [Open a fresh board](https://circt.io/simulator/?runner=gameboy) for the device controls and live LCD.
+In the [workspace](../installation/dev-environment.md), run the built-in demo or a cartridge file of your own.
 
-[Follow the Game Boy series](https://circt.io/blog/series/game-boy/).
+```sh
+bundle exec circt examples gameboy --demo
+bundle exec circt examples gameboy path/to/local.gb
+```
 
-**Reference** · [Game Boy](../reference/game-boy.md)
+Both use a compiled engine by default, which is needed to run real programs.
+
+> [!NOTE]
+> With `--mode ruby`, this command only advances counters and doesn't run any instructions. To test the hardware in Ruby, use the [processor and its components](../reference/game-boy.md#processor) directly.
+
+You can also [open the Game Boy in the browser](https://circt.io/simulator/?runner=gameboy) and load a file there, or read the [Game Boy book](https://circt.io/books/game-boy/). There is a separate importer for an existing Verilog version of the Game Boy, `circt examples gameboy import`.
+
+**Reference** · [Game Boy reference](../reference/game-boy.md)

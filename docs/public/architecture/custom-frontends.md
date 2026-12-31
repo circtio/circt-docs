@@ -1,16 +1,20 @@
 ---
-title: "Register a custom frontend"
+title: "Write a compiler frontend"
 tags:
   - architecture
   - compiler
   - ruby
 ---
 
-A frontend maps a source object to hardware. If a tool supplies [FIRRTL text](../reference/compiler.md#compile-firrtl), use `frontend: :firrtl` for CIRCT type inference and lowering. For hardware MLIR or compatible bytecode, pass the bytes directly to `frontend: :mlir`. A registered emitter is useful when your application has its own source types, validation or elaboration rules.
+A frontend turns some kind of input into hardware. You can add your own if your program has its own way to describe a circuit, such as a configuration object, and you want to compile it directly.
 
-## Register a parameterized inverter frontend
+You may not need one. If your tool can already write [FIRRTL](../reference/compiler.md#compile-firrtl) or MLIR, pass that text to the built-in `:firrtl` or `:mlir` frontend.
 
-The emitter accepts an integer width and generates a word inverter. Register it on a local compiler to keep other compiler instances independent.
+<a id="register-a-parameterized-inverter-frontend"></a>
+
+## Compile from a number
+
+This frontend takes a width and returns an inverter of that size. After [setting up the compiler](../installation/dev-environment.md), save it as `emitter.rb` and run `bundle exec ruby emitter.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -29,22 +33,28 @@ end
 
 design = compiler.compile(6, frontend: :invert_width, top: 'Invert6')
 raise 'wrong pins' unless design.interface.map(&:width) == [6, 6]
-puts CIRCT::Codegen.verilog(design)
+puts "#{design.top_name}: #{design.interface.map(&:width).join(' and ')} bits"
 ```
 
-Run this with `bundle exec ruby emitter.rb` after [compiler setup](../installation/dev-environment.md). The input is an integer during elaboration. The hardware input `a` remains a six-bit port. A width of `0` triggers validation before backend selection.
+```text
+Invert6: 6 and 6 bits
+```
 
-## Emitter contract
+`register` belongs to this one `compiler` object, so it doesn't affect other compilers in your program. Checking the input first gives a clear message for a mistake such as a width of 0.
 
-`register` accepts a name and a Ruby block. The block receives the caller's input, `top:` and any extra keyword options. Duplicate registration on the same compiler raises an error. Return one of these values.
+<a id="emitter-contract"></a>
 
-| Return value | Compiler behavior |
+## What a frontend returns
+
+`register` takes a name and a block. The block receives the input, `top:` and any other keyword options from the call. Using the same name twice on one compiler raises an error. The block must return one of these.
+
+| Return | What the compiler does |
 | --- | --- |
-| String containing hardware MLIR or bytecode | Verify and select a top |
-| `CIRCT::Compiler::Emission` | Also retain source files, provenance, hints and an optional suggested top |
-| `CIRCT::Design` | Reuse the verified design after checking any requested top matches |
+| A string of hardware MLIR or bytecode | Checks it and finds the top module |
+| `CIRCT::Compiler::Emission` | The same, and also keeps the source files, history and a suggested top module |
+| `CIRCT::Design` | Uses this design, after checking that its top module matches |
 
-For a generated file, preserve a reproducible path and a short description of the emitter. In this second example, `__FILE__` records the Ruby file that generated the hardware.
+`Emission` is the best choice for a real frontend, because it records where the hardware came from. In this second example, `__FILE__` is the Ruby file that generated it. Save it as `emission.rb` and run `bundle exec ruby emission.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -62,9 +72,13 @@ compiler.register(:library_part) do |part, top:|
 end
 design = compiler.compile(CIRCT::HDL::HalfAdder, frontend: :library_part, top: 'Half')
 raise 'missing output' unless design.interface.map(&:name).include?('cout')
-p design.provenance
+puts "made by #{design.provenance.inspect[/library_part/]}"
 ```
 
-A caller-supplied `top:` takes priority over the suggested name. Validate the source separately from compiler diagnostics. Then run [the same vectors](../tools/verification.md) with a trusted reference and at least one real session. To add an execution engine instead, use the [backend registry](./backend-plugins.md).
+```text
+made by library_part
+```
+
+If the caller passes `top:`, it is used instead of the one you suggest. To test your frontend, compare its output with a component you trust by running [the same test vectors](../tools/verification.md) on both. To add a simulator instead, see [Write a simulation backend](./backend-plugins.md).
 
 **Reference** · [Compiler API](../reference/compiler.md)

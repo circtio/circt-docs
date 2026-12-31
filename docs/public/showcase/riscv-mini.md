@@ -1,16 +1,20 @@
 ---
-title: "From Chisel to Ruby with riscv-mini"
+title: "riscv-mini: import a Chisel processor"
 tags:
   - showcase
   - import
   - riscv
 ---
 
-[Berkeley's riscv-mini](https://github.com/ucb-bar/riscv-mini/tree/3eda724c437c73f3192fcbaaf76ae93b5eb870b0) is a three-stage RV32I core. Follow an instruction through the [Ruby datapath](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/datapath.rb) or start with its register file. The example imports the CPU at its instruction and data cache interfaces. The harness supplies the two memories.
+[riscv-mini](https://github.com/ucb-bar/riscv-mini/tree/3eda724c437c73f3192fcbaaf76ae93b5eb870b0) is a small RISC-V processor from Berkeley. It was written in Chisel, a hardware language based on Scala. This example imports it into Ruby, where you can read it, change it and check it against the original.
 
-## Change a register on a clock edge
+The import covers the processor itself. Its caches aren't included, so the tests connect it directly to two memories, one for instructions and one for data.
 
-The [register file](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/reg_file.rb) has two read addresses and one write port. Set the first read address to register 5 and leave the second on register 0. Save the following program as `read_register.rb` and run `bundle exec ruby read_register.rb` in the [workspace](../installation/dev-environment.md). The Ruby interpreter runs the checked-in component directly.
+<a id="change-a-register-on-a-clock-edge"></a>
+
+## Change a register
+
+The [register file](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/reg_file.rb) is a good part to begin with. It has two outputs and one input. This program writes 42 to register 5, then tries to write 17 to register 0. In RISC-V, register 0 always reads as zero, so the second write should have no effect. Save it as `read_register.rb` in the [workspace](../installation/dev-environment.md) and run `bundle exec ruby read_register.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -31,30 +35,47 @@ bank.set_input(:io_wen, 1)
   end
   pair = [:io_rdata1, :io_rdata2].map { |port| bank.get_output(port) }
   raise 'unexpected register contents' unless pair == [expected_x5, 0]
-  p pair
+  puts "write #{value} to x#{address}: x5 = #{pair[0]}, x0 = #{pair[1]}"
 end
 ```
 
-The first rising edge stores 42. The second attempts to write 17 to register zero. Find `regs_MPORT_en` in the Ruby file. A reduction OR on the write address disables writes to zero. A mux on each read path guarantees that a read from zero returns zero. Each row specifies the write address, write data and expected value in register 5. Change the second row to `[5, 17, 17]` and rerun the example. The second read now returns `[17, 0]`.
+```text
+write 42 to x5: x5 = 42, x0 = 0
+write 17 to x0: x5 = 42, x0 = 0
+```
 
-## Trace the configuration back to Chisel
+In the Ruby file, look for `regs_MPORT_en`. It turns off writing when the address is zero. The two read paths also return zero for register 0, so the rule is applied twice.
 
-The [elaborator](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/Emit.scala) constructs each configuration separately. CIRCT resolves the CHIRRTL memory ports, bit widths and resets. The [FIRRTL importer](../reference/import.md#firrtl-and-chirrtl) uses that typed hierarchy to produce eight Ruby classes per configuration. The [manifest](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/manifest.json) associates the fixed configurations with their upstream Scala locations, uninitialized state and FIRRTL digests.
+To see a write that does work, change the second row to `[5, 17, 17]` and run the program again. Register 5 now becomes 17.
 
-| Configuration | Constructor | Compare the ALUs |
+<a id="trace-the-configuration-back-to-chisel"></a>
+
+## Compare the two versions
+
+Chisel generates hardware from settings, and the project imports two versions of the processor. The most visible difference is in the arithmetic unit.
+
+| Version | Chisel configuration | Arithmetic unit |
 | --- | --- | --- |
-| Area optimized | `MiniConfig().core` | [Shared logic](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/alu_area.rb) |
-| Simple | `CoreConfig(xlen = 32)` | [Separate operations](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/simple/alu_simple.rb) |
+| Small | `MiniConfig().core` | [Shares logic between operations](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/alu_area.rb) |
+| Simple | `CoreConfig(xlen = 32)` | [Has separate logic for each operation](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/simple/alu_simple.rb) |
 
-Each tree is editable at its selected widths. A new generator configuration requires a new elaboration.
+A good way to understand the processor is to follow one instruction through the [datapath](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/area/datapath.rb), which connects its three stages.
 
-## Run the upstream programs
+Chisel writes [FIRRTL](../reference/glossary.md#firrtl), and the [importer](../reference/import.md#firrtl-and-chirrtl) turns that into eight Ruby classes for each version. The widths are fixed by then. If you want a different configuration, you have to generate it again from [Chisel](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/Emit.scala). The [manifest](https://github.com/circtio/circt-workspace/blob/main/examples/riscv_mini/hardware/manifest.json) records which Scala source each module came from.
 
-Install the pinned CIRCT tools, JDK 17, Coursier (`cs`), Verilator, a C++ compiler and the native simulators. The [project instructions](https://github.com/circtio/circt-workspace/tree/main/examples/riscv_mini) explain how to run one backend or regenerate to a temporary directory.
+<a id="run-the-upstream-programs"></a>
+
+## Run the project's test programs
+
+You need the [compiler](../installation/dev-environment.md) and native engines, JDK 17, Coursier (`cs`), Verilator and a C++ compiler.
 
 ```sh
 git submodule update --init examples/riscv_mini/reference
 bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 ```
 
-The command first compares regenerated files with the checkout. The reference simulator runs SystemVerilog emitted independently by Chisel. Five candidates compile the checked-in Ruby through fresh FIRRTL. A sixth runs that Ruby directly in a separate process with compiler tools off its search path. Select `--backend ruby` to check this interpreter alone. The checks follow each program from reset release to its host completion write. They compare instruction fetches, valid data requests, selected write bytes, aborts and the reported result on every cycle. Empty and invalid bus slots carry no meaningful data.
+This repeats the import and checks that the files are the same. It then runs the programs on the Verilog that Chisel produces and on the Ruby version, and compares every instruction fetch, memory access and result on each clock cycle. The Ruby version runs on six engines: five compiled ones and the Ruby interpreter.
+
+To run only the interpreter, which doesn't use the compiler, replace `all` with `ruby`. The [project notes](https://github.com/circtio/circt-workspace/tree/main/examples/riscv_mini) list the other options.
+
+**Reference** · [Importing HDL as Ruby](../reference/import.md) · [RISC-V reference](../reference/risc-v.md)

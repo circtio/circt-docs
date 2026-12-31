@@ -1,70 +1,48 @@
 ---
-title: "Diagrams and visualizer"
+title: "Diagrams"
 tags:
   - tools
   - diagrams
+  - ruby
 ---
 
-A component diagram shows the ports of a module. A hierarchy identifies the instance that owns a signal. A netlist shows connections between instances. A gate diagram expands the logic into primitive operations.
+You can draw any component from the command line or from Ruby. The first step is to choose the view that answers your question.
 
-## Generate SVG and DOT diagrams
+<a id="pick-the-smallest-useful-view"></a>
 
-Use [the CLI](./cli.md) from a configured workspace. The command prints each output path. For Graphviz-backed formats install the `dot` executable.
+## Choose a view
+
+| Question | View | `--level` |
+| --- | --- | --- |
+| What are this component's pins? | Component | `component` |
+| Which components are inside it? | Hierarchy | `hierarchy` |
+| Which wire leads to this input? | Netlist | `netlist` |
+| Which gates produce this output? | Gates | `gate` |
+| When did this signal change? | A [waveform](./debugging.md) instead of a diagram | — |
+
+<a id="generate-svg-and-dot-diagrams"></a>
+
+## Draw a component from the command line
+
+Run these in a [configured workspace](../installation/dev-environment.md). Some formats also need the `dot` program from Graphviz. Each command prints the path of the file it creates.
 
 ```sh
 bundle exec circt diagram CIRCT::HDL::FullAdder --level component --format svg --out build/views
 bundle exec circt diagram CIRCT::HDL::FullAdder --level gate --bit-blasted --format dot --out build/views
 ```
 
-Available single-component levels are `component`, `hierarchy`, `netlist` and `gate`. Use `--depth 2` or `--depth all` for nested components. `--bit-blasted` separates individual gate-level wires. Choose SVG for a scalable illustration, DOT for further graph processing or PNG for a raster image. The batch spelling differs slightly. `--all --mode hierarchical` requests the hierarchy for each component.
+| Option | What it does |
+| --- | --- |
+| `--depth 2` or `--depth all` | Also draws the components inside this one |
+| `--bit-blasted` | Draws each bit of a bus as a separate wire in a gate diagram |
+| `--format` | `svg` for a scalable drawing, `png` for an image, `dot` for a graph that other programs can process |
+| `--all --mode hierarchical` | Draws the hierarchy of every component. This batch form uses `--mode` instead of `--level`. |
 
-## Generate a schematic bundle in Ruby
+<a id="trace-a-carry-through-two-graph-formats"></a>
 
-Save this as `draw.rb` and run `bundle exec ruby draw.rb`. The object methods generate local views. The schematic bundle supplies hierarchy and signal metadata to an interactive viewer.
+## Draw a component from Ruby
 
-<!-- test:compiled -->
-```ruby
-require 'circt/components'
-require 'circt/diagram'
-
-adder = CIRCT::HDL::FullAdder.new('adder')
-File.write('adder.svg', adder.to_svg)
-File.write('adder.dot', adder.to_dot)
-puts adder.to_diagram
-
-design = CIRCT.compile(CIRCT::HDL::FullAdder, frontend: :ruby, top: 'Add')
-schematic = CIRCT::Codegen::Schematic.bundle(design: design)
-p schematic.fetch(:top_path)
-raise 'empty hierarchy' if schematic.fetch(:components).empty?
-```
-
-`CIRCT::Diagram.component`, `hierarchy` and `netlist` build graph views from instances. `CIRCT::Diagram.gate_level` takes a [lowered gate netlist](../synthesis/gate-synthesis.md). A class's `to_schematic` produces structured data. Use the instance methods for quick inspection and file output.
-
-## Compare carry generation and propagation
-
-Select `cout` under **Probe** in the full adder. Set `a = b = 1` and toggle `cin`. The operands generate a carry, so `cout` stays high in **Waveforms**. Clear `b` and toggle `cin` again. Now `cout` follows `cin`. Compare the measured values in **Trace**.
-
-<div data-lab="adder"></div>
-
-The waveform viewer groups consecutive equal bus values. Use **Mark** to compare two samples and **Ruby** to inspect the implementation. A missing sample indicates an unknown value.
-
-## Simulator schematic
-
-The [full simulator](../simulation/browser-simulation.md) uses a schematic model with layout, viewport navigation, hit testing and live values. Canvas 2D and WebGL 2 share the drawing primitives. A drawing worker can update activity without rebuilding the hardware model. Match the schematic's `live_name` to the [source map](../architecture/artifacts.md) before looking up a nested signal.
-
-Use a [circuit embed](./embedding.md) to include waveforms, traces and tests in a design review.
-
-## Trace a carry through two graph formats
-
-The carry in a full adder can come from two operands that are both one, or from an incoming carry that passes through unequal operands. Probe carry-out, then compare the routes at inputs 110 and 101.
-
-The order of the three digits is `a`, `b` and `cin`. Both combinations produce the same sum and carry. Their intermediate signals explain the difference.
-
-<div data-lab="adder"></div>
-
-A diagram in a code review should be reproducible. Generate the source graph and the rendered image from one named instance.
-
-Set up the [compiler environment](../installation/dev-environment.md). Save `views.rb` at the workspace root and run `bundle exec ruby views.rb`.
+Drawing from Ruby is useful when a diagram belongs in a code review, because anyone can create it again from the same source. Save this as `views.rb` in the workspace and run `bundle exec ruby views.rb`. It also prints a text version of the diagram.
 
 <!-- test:compiled -->
 ```ruby
@@ -81,18 +59,58 @@ File.write('add.svg', drawing)
 puts part.to_diagram
 ```
 
-Open `add.svg` to check the pin names. `add.dot` is the graph description. For a gate-level drawing, use `bundle exec circt diagram CIRCT::HDL::FullAdder --level gate --format svg --out build/views`.
+```text
+     ┌────────────────────┐
+     │        add         │
+     │    (FullAdder)     │
+     ├────────────────────┤
+────▶├a               sum ┤▶────
+────▶├b              cout ┤▶────
+────▶├cin                 │     
+     └────────────────────┘
+```
 
-### Pick the smallest useful view
+Open `add.svg` to check the pins. `add.dot` describes the same diagram as a graph.
 
-| Question | View |
-| --- | --- |
-| What can a caller connect? | Component boundary |
-| Where is the ALU instantiated? | Hierarchy |
-| Which wire reaches this input? | Netlist |
-| Which operations generate a carry? | Gate path |
-| When did that carry change? | Timing history or VCD |
+`CIRCT::Diagram` has methods for the other views. `component`, `hierarchy` and `netlist` take a component, while `gate_level` takes a [gate netlist](../synthesis/gate-synthesis.md).
 
-The [browser simulator](../simulation/browser-simulation.md) connects live values to a schematic. To share an interactive view in your own article, use the [embed configurator](embedding.md).
+<a id="compare-carry-generation-and-propagation"></a>
 
-**Reference** · [Diagram formats](../reference/diagrams.md)
+## Follow a signal in the simulator
+
+A drawing shows how things are connected, but not what is happening on the wires. The simulator shows both. In this full adder, the carry output can be 1 for two different reasons.
+
+1. Under **Probe**, select `cout`.
+2. Set `a` and `b` to 1 and switch `cin` on and off. The two operands produce a carry by themselves, so `cout` stays high.
+3. Clear `b` and switch `cin` again. Now `cout` follows `cin`, because the carry is only passing through.
+
+<div data-lab="adder"><a hidden href="https://circt.io/embed/v1/index.html?demo=adder&view=inspect">Open this circuit on circt.io</a></div>
+
+Choose **Mark** to compare two moments, or **Ruby** to see the source code. To put a circuit like this in your own page, see [Embedding circuits in a web page](./embedding.md).
+
+<a id="generate-a-schematic-bundle-in-ruby"></a><a id="simulator-schematic"></a>
+
+## Create data for an interactive schematic
+
+If you are building your own viewer, you can export a schematic as structured data. It contains the component hierarchy and a name for each signal that you can use to look up its live value. Save this as `schematic.rb` and run `bundle exec ruby schematic.rb`.
+
+<!-- test:compiled -->
+```ruby
+require 'circt/components'
+require 'circt/diagram'
+
+design = CIRCT.compile(CIRCT::HDL::FullAdder, frontend: :ruby, top: 'Add')
+schematic = CIRCT::Codegen::Schematic.bundle(design: design)
+puts "top module: #{schematic.fetch(:top_path)}"
+raise 'empty hierarchy' if schematic.fetch(:components).empty?
+```
+
+```text
+top module: top
+```
+
+The top of the hierarchy is always called `top`, whatever the module's own name is.
+
+The [browser simulator](../simulation/browser-simulation.md) uses this format for its **Schematic** tab. [Diagram and schematic formats](../reference/diagrams.md) describes the fields.
+
+**Reference** · [Diagram and schematic formats](../reference/diagrams.md)

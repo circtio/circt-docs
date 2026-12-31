@@ -1,16 +1,64 @@
 ---
-title: "Import HDL and regenerate Ruby"
+title: "Import Verilog and VHDL"
 tags:
   - synthesis
   - import
   - ruby
 ---
 
-Use an existing hardware block by importing its translation unit. A successful import gives you a verified design for simulation or export. **Raising** adds editable Ruby classes when the operations and names can be represented by the DSL. It is a separate step with separate diagnostics.
+If you already have a design in Verilog, SystemVerilog, VHDL or FIRRTL, you can import it and use it with the rest of the toolkit. There are two steps, and you may need only the first.
 
-## Import a half adder and test the generated Ruby
+1. **Import** reads the source and gives you a checked design, which you can simulate or export.
+2. **Raise** turns that design into Ruby classes you can edit. Some designs import without problems but can't be raised, because they use something the Ruby DSL has no way to express.
 
-Save this as `import_half.rb`. After [compiler setup](../installation/dev-environment.md) run `bundle exec ruby import_half.rb` in a fresh working directory with the workspace bundle. The script generates its Verilog input from the Ruby half adder.
+<figure class="circuit-figure">
+  <div class="drawing flow">
+    <div class="node"><span>HDL source</span><small>Top, includes and options</small></div>
+    <span aria-hidden="true">→</span>
+    <div class="node"><span>Typed design</span><small>Verified module hierarchy</small></div>
+    <span aria-hidden="true">→</span>
+    <div class="node"><span>Raised class</span><small>Editable Ruby and test vectors</small></div>
+  </div>
+</figure>
+
+You need the compiler, so [set up the development environment](../installation/dev-environment.md) first.
+
+<a id="round-trip-an-xor-gate"></a>
+
+## Import a small module
+
+This program writes a one-gate Verilog file, imports it, raises it to Ruby and tests all four input pairs. It creates `exclusive.v`, so run it in a directory that doesn't already have a file with that name. Save it as `round_trip_xor.rb` and run `bundle exec ruby round_trip_xor.rb`.
+
+<!-- test:compiled -->
+```ruby
+require 'circt/components'
+require 'circt/import'
+require 'circt/raise'
+
+File.write('exclusive.v', CIRCT::HDL::XorGate.to_verilog(top_name: 'Exclusive'))
+design = CIRCT.compile('exclusive.v', frontend: :verilog, top: 'Exclusive')
+result = CIRCT::Raise.to_components(design.mlir, top: 'Exclusive', strict: true)
+raise result.diagnostics.inspect unless result.success?
+
+dut = result.components.fetch('Exclusive').new('xor')
+[0, 1].product([0, 1]).each do |a, b|
+  dut.set_input(:a0, a)
+  dut.set_input(:a1, b)
+  dut.propagate
+  raise 'wrong XOR' unless dut.get_output(:y) == (a ^ b)
+end
+puts '4 input pairs passed'
+```
+
+```text
+4 input pairs passed
+```
+
+<a id="import-a-half-adder-and-test-the-generated-ruby"></a>
+
+## Check the generated Ruby
+
+For a real project, look at the import report before raising, and compile the generated Ruby again afterwards. This longer example does both with a half adder. Save it as `import_half.rb` and run `bundle exec ruby import_half.rb`.
 
 <!-- test:compiled -->
 ```ruby
@@ -34,25 +82,39 @@ end
 CIRCT::Test.check(part.new('generated'), vectors)
 fresh = CIRCT.compile(part, frontend: :ruby, top: 'Generated', fresh: true)
 raise 'wrong top' unless fresh.top_name == 'Generated'
-p report.modules.map(&:name)
+puts "imported #{report.modules.map(&:name).join(', ')}"
 ```
 
-The final `fresh: true` asks for new elaboration from the generated Ruby. Reusing the imported bytes could conceal a problem in regeneration. Keep the same vectors for the original and regenerated [native sessions](../simulation/rtl-simulation.md).
+```text
+imported Half
+```
+
+The option `fresh: true` near the end makes the compiler start again from the generated Ruby. Without it, the compiler could reuse the imported design, and you wouldn't notice a mistake in the generated class. For a design with a clock, also run the same test vectors on the original and the generated version in a [compiled simulation](../simulation/rtl-simulation.md).
 
 ## Import from the command line
 
-The first command stops after translation and leaves cleaned MLIR in `build/check`. The second enables raising and formatting, producing the Ruby files and an import report.
+The first command imports `half.v` and stops, leaving the compiler's version of it in `build/check`. The second also raises it, and writes formatted Ruby files and an import report.
 
 ```sh
 bundle exec circt import --mode verilog --input half.v --top Half --out build/check --no-raise
 bundle exec circt import --mode verilog --input half.v --top Half --out build/ruby --format
 ```
 
-`--mode verilog` accepts Verilog and SystemVerilog. `--mode circt` takes an existing MLIR file. `--mlir-out` retains the Verilog translation. Repeated `--tool-arg` options pass settings to the translator. Strict mode is on by default. When raising to Ruby, inspect `import_report.json` or supply `--report` to select the report path. A declared `--extern` can help diagnose an incomplete library. Bind every dependency before execution.
+| Option | What it does |
+| --- | --- |
+| `--mode verilog` | Read Verilog or SystemVerilog. Use `--mode circt` for an existing MLIR file. |
+| `--mlir-out` | Keep the translated MLIR |
+| `--tool-arg` | Pass a setting to the Verilog translator. You can repeat it. |
+| `--report` | Choose where to write the report, which is `import_report.json` by default |
+| `--extern` | Declare a module whose source you don't have. This helps you find other problems, but you need a real implementation before you can simulate. |
 
-### Start from the original declarations
+By default, import stops at the first thing it can't translate safely.
 
-For parameterized RTL, install [the optional Slang binding and save the Echo example](../reference/import.md#verilog-and-systemverilog). For a Chisel design, supply its elaborated `.fir` file. The following commands show each route independently.
+<a id="start-from-the-original-declarations"></a>
+
+### Import parameterized Verilog or Chisel
+
+Two kinds of source need a different command. If your Verilog has parameters that you want to keep in the Ruby version, install the [optional Slang reader](../reference/import.md#verilog-and-systemverilog) and use `--source-aware`. If your design is written in Chisel, import the `.fir` file that Chisel generates.
 
 ```sh
 bundle exec circt import --mode verilog --source-aware --input Echo.sv --top Echo \
@@ -61,75 +123,39 @@ bundle exec circt import --mode firrtl --input Top.fir --out build/top
 bundle exec circt import --mode firrtl --input Top.fir --out build/compiled --no-raise
 ```
 
-The first two commands write editable Ruby and an `import_report.json`. Check `source_import.modules` for the configuration of each definition. Before changing a width, review [signed arithmetic](../reference/import.md#reusable-widths-and-signedness) and [packed selections](../reference/import.md#packed-selections). The last command directly compiles the FIRRTL file into `build/compiled/Top.core.mlir`. Use a separate directory per import to keep results from different configurations apart.
+The first two commands write Ruby files and a report. The third skips Ruby and writes `build/compiled/Top.core.mlir`. Give each import its own directory so that the results don't mix.
 
-## Stage VHDL and mixed sources
+In the report, `source_import.modules` lists the configuration of every module. Before you change a width in the generated Ruby, read about [signed arithmetic](../reference/import.md#which-parameters-stay-adjustable) and [selecting parts of a signal](../reference/import.md#arrays-of-bits).
 
-Install GHDL with synthesis support in addition to `circt-verilog`. For a simple project `--mode mixed --input path/to/top.sv --top Top` scans alongside the top source. For a larger project supply `--mode mixed --manifest path/to/import.yml`. The Ruby frontends `:mixed` and `:vhdl` use the same staged path through `require 'circt/import'`.
+<a id="stage-vhdl-and-mixed-sources"></a>
 
-A version 1 YAML or JSON manifest records `top.name`, `top.file` and a nonempty `files` list. File entries can include `path`, `language` and `library`. Paths resolve relative to the manifest. Specify `include_dirs`, `defines` and the `vhdl` settings for the standard, work directory, analysis arguments, synthesis arguments and synthesis targets where needed. The default VHDL standard is `08`. The [staging implementation](https://github.com/circtio/circt-rb/blob/main/gems/circt-import/lib/rhdl/codegen/circt/mixed_sources.rb) records inputs and generated Verilog under the output directory.
+## Import VHDL or mixed projects
 
-## Diagnose a failed import
+For VHDL, also install [GHDL](https://ghdl.github.io/ghdl/) with synthesis support. The importer uses it to translate VHDL to Verilog first.
 
-| Symptom | What to inspect |
+- **Small project:** use `--mode mixed --input path/to/top.sv --top Top`. The importer looks for other source files next to the top file.
+- **Larger project:** list the files in a manifest and use `--mode mixed --manifest path/to/import.yml`.
+
+A manifest is a YAML or JSON file with version 1, a `top.name`, a `top.file` and a list of `files`. Each file can have a `path`, a `language` and a `library`. Paths are relative to the manifest. Add `include_dirs` and `defines` if your project needs them, and a `vhdl` section to set the language standard (`08` by default), work directory, analysis and synthesis arguments, or synthesis targets.
+
+From Ruby, load `circt/import` and use the frontends `:mixed` and `:vhdl`. The importer keeps its inputs and the Verilog it generated in the output directory, which helps when something goes wrong.
+
+<a id="diagnose-a-failed-import"></a><a id="locate-translation-failures"></a>
+
+## Fix a failed import
+
+| Problem | What to do |
 | --- | --- |
-| No unique root | List `report.modules`, check diagnostics and select an exact top symbol. |
-| Unsupported operation | Inspect `report.op_census` and `module_diagnostics`. Check whether the backend supports that operation. |
-| Driver or process error | The execution profile uses settled two-state logic. Real delays, unresolved drivers and unmatched event controls need a source-level decision. Use `wired_or:` only for buses with proven wired-OR semantics. |
-| `raise.name` | Two identifiers collapse to the same Ruby name. Rename the conflicting source identifiers or keep the verified design. |
-| Changed startup behavior | Compare declaration values, clocked reset and memory contents separately. Exercise a reset between edges as well as at the edge. |
+| It can't find a single top module | List `report.modules` and choose the exact name, including upper and lower case. |
+| Missing or unresolved modules | Add the missing files or include directories, and check your `--extern` declarations. |
+| Invalid hardware | Find the operation named in the error messages. |
+| An operation isn't supported | See `report.op_census` and `module_diagnostics`, and check whether another engine supports it. |
+| A driver or process error | The simulators use only 0 and 1 and ignore delays. Change source code that depends on real delays or on several drivers for one wire. Use `wired_or:` only for a bus that is meant to combine its drivers with OR. |
+| `raise.name` | Two names became the same Ruby name. Rename one in the source, or use the imported design without raising it. |
+| It behaves differently after import | Compare the starting values, the reset and the memory contents one at a time. Test reset between clock edges as well as on an edge. |
 
-For editable files, `CIRCT::Raise.to_sources` returns generated source and `to_dsl` writes to an `out_dir:`. Check success and diagnostics before using either result. [AO486](../showcase/ao486.md) and [SPARC64](../showcase/sparc64.md) show how source preparation changes with a complete imported system.
+To raise a design to files from Ruby, use `CIRCT::Raise.to_sources`, which returns the source text, or `to_dsl`, which writes to a directory. Both can fail, so check `success?` and the diagnostics before using the result.
 
-## Round-trip an XOR gate
+[AO486](../showcase/ao486.md) and [SPARC64](../showcase/sparc64.md) apply this process to complete processors.
 
-A compiler can verify hardware that the Ruby generator cannot express directly. Keep the imported design as an independent input to simulation. Treat regeneration as a second translation with its own diagnostics and tests.
-
-<figure class="circuit-figure">
-  <div class="drawing flow">
-    <div class="node"><span>HDL source</span><small>Top, includes and options</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Typed design</span><small>Verified module hierarchy</small></div>
-    <span aria-hidden="true">→</span>
-    <div class="node"><span>Raised class</span><small>Editable Ruby and test vectors</small></div>
-  </div>
-</figure>
-
-This program creates a local source file from the library, imports it and checks the resulting Ruby class on all four inputs. Use a fresh path if `exclusive.v` already exists.
-
-Set up the [compiler environment](../installation/dev-environment.md). Save `round_trip.rb` at the workspace root and run `bundle exec ruby round_trip.rb`.
-
-<!-- test:compiled -->
-```ruby
-require 'circt/components'
-require 'circt/import'
-require 'circt/raise'
-
-File.write('exclusive.v', CIRCT::HDL::XorGate.to_verilog(top_name: 'Exclusive'))
-design = CIRCT.compile('exclusive.v', frontend: :verilog, top: 'Exclusive')
-result = CIRCT::Raise.to_components(design.mlir, top: 'Exclusive', strict: true)
-raise result.diagnostics.inspect unless result.success?
-
-dut = result.components.fetch('Exclusive').new('xor')
-[0, 1].product([0, 1]).each do |a, b|
-  dut.set_input(:a0, a)
-  dut.set_input(:a1, b)
-  dut.propagate
-  raise 'wrong XOR' unless dut.get_output(:y) == (a ^ b)
-end
-```
-
-The original input reaches the generated class through the exported module. To test a further round trip, compile that class with `fresh: true` and reuse the same input pairs.
-
-### Locate translation failures
-
-| Failure | Next check |
-| --- | --- |
-| Unresolved symbols | Choose a top, include dependencies and inspect external declarations. |
-| Invalid hardware | Find the offending operation in the verifier diagnostics. |
-| Name collision in Ruby | Check identifiers that normalize to the same class or pin name. |
-| Changed behavior | Compare reset and initialization, then replay both clock phases. |
-
-For mixed projects the [staging guide](#stage-vhdl-and-mixed-sources) covers GHDL and manifests. The [AO486 example](../showcase/ao486.md) applies the same process to a CPU hierarchy.
-
-**Reference** · [Import and regeneration](../reference/import.md)
+**Reference** · [Importing HDL as Ruby](../reference/import.md)

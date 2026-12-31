@@ -1,38 +1,62 @@
 ---
-title: "Simulation benchmarks and trace costs"
+title: "Simulation performance"
 tags:
   - reference
   - simulation
   - performance
 ---
 
-A ten-cycle regression and a guest operating system boot spend time in different parts of the simulator. Measure model preparation, session startup, execution and result collection independently. Keep the final state or a short trace with the timing results. A faster run that skipped work has no useful speedup.
+This page helps you choose an engine, run the project's benchmarks and understand their results. To measure and speed up your own simulation step by step, see [Measure and improve speed](../simulation/performance-tuning.md). For results that were measured earlier, see [Past benchmark results](./benchmark-results.md).
 
-## Execution backends
+<a id="execution-backends"></a>
 
-| Path | Work before the first clock | What to measure |
+## Choose an engine
+
+Engines that run faster usually take longer to start. For a short test, a quick start matters more. For millions of cycles, the running speed does.
+
+| Engine | What happens before the first clock cycle | Good for |
 | --- | --- | --- |
-| Ruby component | Construct an instance and wire it into the reference simulator | Input propagation, callbacks and debugging overhead. Suitable for a small test with frequent Ruby access. |
-| Native IR interpreter | Load a word-level execution plan into a native interpreter | Dispatch cost and calls across the Ruby boundary. Useful for short runs on an existing model. |
-| Native IR JIT | Generate machine code with Cranelift | Generation time and warm throughput for the actual design. |
-| Native IR compiler | Generate specialized code, compile it and load the library | First and cached loads separately. A series of runs can reuse the compiled result. |
-| Gate interpreter, JIT or compiler | Lower the circuit, schedule primitive gates and initialize packed lanes | Clocks per second, lanes per clock and packing overhead. Record the [SIMD mode](./gate-level.md). |
-| Verilator | Export RTL and compile a C++ simulation | Build time, host-to-device data exchange and sustained clocks. Useful for checking an exported design. |
-| Arcilator | Prepare the CIRCT representation and compile the lowered model with LLVM | Lowering and link time, followed by execution of the same vectors as another RTL engine. |
+| Ruby component | Almost nothing | Small tests where you look at many signals |
+| Native interpreter | Loads the model | Short runs |
+| Native JIT | Creates machine code in memory | Medium runs |
+| Native compiler | Compiles a library, and reuses it in later runs | Long runs, or many runs of one design |
+| Gate engines | Convert the design to gates | [Many small tests at once](./gate-level.md#how-values-are-packed) |
+| Verilator | Exports Verilog, and compiles a C++ program | Long runs, and checking the exported Verilog |
+| Arcilator | Compiles the design with LLVM | Long runs, and comparing with another engine |
 
-[Install the compiler and native runtimes](../installation/dev-environment.md). A workspace can build one extension and verify that it loads, for example `bundle exec rake 'native:build[ir_compiler]' 'native:check[ir_compiler]'`. The target names are `ir_interpreter`, `ir_jit`, `ir_compiler`, `netlist_interpreter`, `netlist_jit`, `netlist_compiler` and `isa_simulator`. The last target runs the MOS 6502 instruction model. Omitting the target builds or checks all extensions.
+<a id="choose-a-backend-by-total-time"></a>
 
-Run `bundle exec rake deps:verilator` from the workspace and [select the pinned release](../installation/dev-environment.md#install-verilator-5048). Confirm that `verilator --version` reports **5.048**. Arcilator comparisons need `firtool`, `arcilator` and `llc` on the executable path. Use the matched versions from `bundle exec rake deps:circt`. Record the versions, CPU, available SIMD instructions and host load before comparing revisions.
+### Compare the total time
 
-### Choose a backend by total time
+The time for a run is roughly the starting time plus the number of cycles divided by the speed.
 
-For `N` clocks, estimate `total = setup + N / rate`. If one engine saves 3 microseconds per clock and adds 3 seconds of setup, the extra setup pays for itself after about one million clocks. Recompute with cached setup time when several runs share a model. The [measurement guide](../simulation/performance-tuning.md) shows how to check the final count and collect a median.
+> **Example:** one engine saves 3 microseconds in every cycle, but needs 3 seconds longer to start. It becomes worthwhile after about one million cycles.
 
-Timing units matter. A gate tick can evaluate many independent lanes. A CPU instruction can require many ticks. A board runner can batch a fixed number of peripheral clocks per CPU cycle. Preserve that ratio when comparing boards and report the unit counted by the harness.
+If you run the same model many times, use the starting time of the later runs, because the compiled library is reused.
 
-## Benchmarks
+Make sure that you compare the same unit. One step can be a clock cycle, a whole processor instruction or, in the gate engines, one cycle in each of 64 copies.
 
-Run the [workspace Rake tasks](https://github.com/circtio/circt-workspace/blob/main/Rakefile) at the repository root. Quote the whole task name to prevent the shell from expanding brackets. In these examples the interpreter runs the selected native workloads.
+### Install the engines
+
+[Development environment](../installation/dev-environment.md) explains how to install the compiler, Verilator 5.048 and the native engines. To build and check only one native engine, name it, as in this example:
+
+```sh
+bundle exec rake 'native:build[ir_compiler]' 'native:check[ir_compiler]'
+```
+
+| Name | Engine |
+| --- | --- |
+| `ir_interpreter`, `ir_jit`, `ir_compiler` | The native engines |
+| `netlist_interpreter`, `netlist_jit`, `netlist_compiler` | The gate engines |
+| `isa_simulator` | The MOS 6502 emulator |
+
+Without a name, all of them are built or checked.
+
+<a id="benchmarks"></a>
+
+## Run the benchmarks
+
+Run these in the [workspace](https://github.com/circtio/circt-workspace/blob/main/Rakefile). Keep the quotation marks, because some shells treat square brackets as special.
 
 ```sh
 RHDL_BENCH_LANES=8 RHDL_BENCH_CYCLES=1000 bundle exec rake 'bench:native[gates]'
@@ -40,22 +64,25 @@ RHDL_BENCH_BACKENDS=interpreter bundle exec rake 'bench:native[mos6502,1000]'
 RHDL_BENCH_BACKENDS=interpreter bundle exec rake 'bench:native[apple2,1000]'
 ```
 
-The native form is `bench:native[scope,count]`. The [benchmark task](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/benchmark_task.rb) uses a comma-separated `RHDL_BENCH_BACKENDS` filter only on the scopes indicated below. Use the filter keys exactly as shown. In particular, the [board CLI](./cli.md#runner-modes) uses different spellings for several engines.
+The form is `bench:native[name,count]`. `RHDL_BENCH_BACKENDS` chooses the engines, separated by commas. The names differ from the ones on the [command line](./cli.md#run-an-example-system), so copy them from this table.
 
-| Scope | Default count and workload | Filter keys |
-| --- | --- | --- |
-| `gates` | Default scope. Inverter feeding a D flip-flop with feedback. Uses `RHDL_BENCH_CYCLES` (100,000) and `RHDL_BENCH_LANES` (64) in place of the positional count. Reports ticks per second. | Fixed gate interpreter |
-| `cpu8bit` | 5,000,000 cycles of a jump to address zero in `FastHarness`. Default batch size 4,096. | `compiler`, `arcilator_gpu` or its alias `gpu` where supported |
-| `mos6502` | 5,000,000 cycles of the CPU with a memory bridge, AppleIIGo ROM and the Karateka memory dump. | `interpreter`, `jit`, `compiler`, `verilator` |
-| `apple2` or `ir` | 5,000,000 cycles on the Apple II system with the same guest workload. | `interpreter`, `jit`, `compiler`, `verilator`, `arcilator` |
-| `gameboy` | 1,000 frames of the local `pop.gb` fixture. Each frame is 154 lines of 456 dots. | Fixed compiler and Verilator comparison |
-| `riscv` | 100,000 cycles of a single-cycle core booting xv6 with a filesystem image. | `compiler`, `verilator`, `circt` |
+| Name | What it runs | Default count | Engines you can choose |
+| --- | --- | --- | --- |
+| `gates` (default) | A tiny circuit in the gate interpreter | `RHDL_BENCH_CYCLES`, or 100,000 cycles, with `RHDL_BENCH_LANES`, or 64 lanes | None |
+| `cpu8bit` | An endless loop on CPU8 | 5,000,000 cycles | `compiler`, `arcilator_gpu` |
+| `mos6502` | A game on the 6502 processor | 5,000,000 cycles | `interpreter`, `jit`, `compiler`, `verilator` |
+| `apple2` or `ir` | The same game on the whole Apple II | 5,000,000 cycles | `interpreter`, `jit`, `compiler`, `verilator`, `arcilator` |
+| `gameboy` | A game on the Game Boy, with `pop.gb` | 1,000 frames | None. Compares the compiler with Verilator. |
+| `riscv` | The start of xv6 | 100,000 cycles | `compiler`, `verilator`, `circt` |
 
-The MOS 6502 and Apple II tasks skip the interpreter above 100,000 cycles. Missing fixtures may produce an early diagnostic, and unavailable engines can be skipped. Read the status of every requested engine before comparing the rate column. Separate initialization from execution and verify that the terminal PC or other observed state agrees at the same stopping point.
+> [!NOTE]
+> An engine can be skipped if it isn't installed, or if a file is missing. The interpreter is also skipped above 100,000 cycles in `mos6502` and `apple2`. Check the status of each engine before you compare the speeds, and check that they all stopped in the same state.
 
-## Saved execution plans
+<a id="saved-execution-plans"></a>
 
-The [plan benchmark](https://github.com/circtio/circt-workspace/blob/main/script/benchmark_circt.rb) accepts `counter`, `cpu8` or `mos6502`. Build `ir_compiler` first. Give each run an empty temporary directory to isolate the generated native libraries. The benchmark creates its own model cache inside that directory.
+### Measure starting and loading times
+
+[This benchmark](https://github.com/circtio/circt-workspace/blob/main/script/benchmark_circt.rb) measures how long it takes to create and load a model. It needs the native compiler. Each run uses an empty temporary directory, so that nothing is reused from an earlier one.
 
 ```sh
 for design in counter cpu8 mos6502; do
@@ -65,52 +92,24 @@ for design in counter cpu8 mos6502; do
 done
 ```
 
-| JSON field | Measurement |
+| Result | What it measures |
 | --- | --- |
-| `format`, `input_bytes`, `mlir_bytes` | Runtime payload format and size, plus source MLIR size. `rhdp` identifies the binary plan. The payload size excludes the manifest, debug maps and native library. |
-| `cold_ms`, `warm_ms` | First export and median of five repeats. The script checks each repeat against the original MLIR and payload. |
-| `first_load_ms`, `cached_load_ms` | First native load and median of three cached loads with the payload already in memory. |
-| `ticks_ms` | Median of five runs. Each includes a reset and 100,000 ticks without loading a program or ROM. |
-| `peak_mib` | Parent process high-water resident memory from Linux `/proc/self/status`, when available. Compiler child processes have their own peaks. |
+| `format`, `input_bytes`, `mlir_bytes` | The format and size of the model, and the size of the MLIR |
+| `cold_ms`, `warm_ms` | Time to create the model, the first time and when repeated |
+| `first_load_ms`, `cached_load_ms` | Time to load it, the first time and when repeated |
+| `ticks_ms` | Time for 100,000 cycles without a program |
+| `peak_mib` | Most memory used by the Ruby process, not including the compiler. Linux only. |
 
-### Historical comparison
+<a id="historical-comparison"></a>
+<a id="compiling-large-register-banks"></a>
 
-The following medians compare JSON at `0fc3d6f8` with a binary plan at `ff604f1a` in the original RHDL benchmark. The experiment alternated revisions for 12 pairs on one pinned AMD EPYC 7763 CPU with Ubuntu 24.04, Ruby 3.3.14, Rust 1.101.0 and CIRCT `firtool-1.143.0`. Every invocation had a fresh temporary directory. The arrows give the two medians in that order.
+For numbers measured earlier, see [Past benchmark results](./benchmark-results.md).
 
-| Design | Input bytes | Cold export ms | Repeat export ms | First load ms | Cached load ms | 100k ticks ms | Peak MiB |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Counter | 2,561 → 733 | 208 → 244 | 1.31 → 0.69 | 80 → 80 | 0.32 → 0.19 | 1.43 → 1.40 | 48.8 → 47.3 |
-| CPU8 | 82,272 → 22,600 | 270 → 306 | 30.98 → 8.48 | 211 → 187 | 3.96 → 1.64 | 14.40 → 14.44 | 52.0 → 49.6 |
-| MOS 6502 | 513,395 → 86,695 | 581 → 621 | 207.06 → 47.55 | 1,313 → 1,392 | 21.57 → 6.92 | 58.59 → 54.34 | 74.3 → 65.7 |
+<a id="native-trace-buffers"></a>
 
-The binary plan reduced payload size by 71–83%. Cold export took another 36–40 ms. It included reading the verified hierarchy in a host process, writing a plan and manifest and checking their hashes. Repeat export and cached load were substantially cheaper. CPU8 tick time barely changed. On the MOS 6502, waiting for the first native load cost an additional 79 ms.
+## What recording a waveform costs
 
-A separate profile on an AMD EPYC 9V74 measured nine fresh processes per design. The host read includes process startup and conversion to Ruby objects. Source locations added by the emitter account for part of the MLIR size difference. For small designs, include the manifest in storage estimates.
-
-| Design | MLIR bytes, earlier → later | Location bytes | Median host read ms | Plan plus manifest bytes |
-| --- | --- | ---: | ---: | ---: |
-| Counter | 1,352 → 1,527 | 175 | 32.3 | 2,413 |
-| CPU8 | 57,969 → 65,059 | 3,968 | 48.1 | 24,748 |
-| MOS 6502 | 495,626 → 511,674 | 11,976 | 138.5 | 90,573 |
-
-## Compiling large register banks
-
-Every register must sample its inputs from the same pre-edge state. The [native compiler](https://github.com/circtio/circt-runtime/blob/main/ir/ir_compiler/src/core.rs) divides the scheduled sampler into functions of at most 256 inputs. They fill their original slots in the next-state buffer. The simulator commits after all samples are ready. Shared expressions may be repeated in several functions, so a larger source file can require less memory to compile.
-
-The [SPARC64 matrix](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/runners/ir_runner_mlir_opt_matrix_spec.rb) exercised a regenerated design with 6,914 compiled register inputs. The host handled the remaining slots, including wide values. The following historical trial used one AMD EPYC 7763, the same MLIR, empty compiler caches, optimization level 2 and 64 code generation units. Compile time and memory cover a single cold compiler process for each variant. Clock time is the median of three runs.
-
-| Inputs per function | Functions | Source bytes | Compile s | Peak GiB | 4,096 clocks s |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| All | 1 | 6,347,605 | 881.74 | 14.78 | 2.093 |
-| 256 | 28 | 7,891,935 | 219.10 | 1.05 | 2.071 |
-| 512 | 14 | 7,287,677 | 201.22 | 1.17 | 2.076 |
-| 1,024 | 7 | 7,043,559 | 345.47 | 1.68 | 2.075 |
-
-The 256-input limit gave the lowest peak memory. All variants agreed at eight snapshots of 7,401 signals and across 1,321 bus transactions. These are startup measurements. The [dual-core integration test](https://github.com/circtio/circt-workspace/blob/main/spec/examples/sparc64/integration/multicore_spec.rb) checks workload completion and acknowledged transfers against the staged RTL.
-
-## Native trace buffers
-
-Measure clock execution and VCD extraction separately. This run enables capture on the second pass, then checks both results against the same count. The trace data stays in memory only for the duration of the script. Use the [native interpreter](../installation/dev-environment.md#add-native-simulation).
+Recording slows a simulation down, and the finished waveform takes up memory. Measure the two separately. This program runs a counter twice, first without and then with recording. It needs the [native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines).
 
 <!-- test:native -->
 ```ruby
@@ -137,13 +136,11 @@ CIRCT::Session.open(model) do |sim|
 end
 ```
 
-The low-level [IR wrapper](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-rust/lib/rhdl/sim/native/ir/simulator.rb) and [ABI adapter](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim/lib/rhdl/sim/native/abi.rb) first query the blob length, allocate a temporary buffer, copy the returned bytes into Ruby and free the temporary allocation. Exceptions and early returns also release it. A retained VCD string still occupies Ruby heap space. Limit the capture window and release unused strings before diagnosing a native leak.
-
-At revisions `333013ac` and `4ce2c05e`, a regression experiment supplied a one-MiB trace per read to each wrapper in a fresh process. After three warmups it read 128 traces, checked every result and collected garbage every fourth read. Resident growth fell from 130 to 2 MiB on Ruby 3.3 and from 132 MiB to zero on Ruby 3.1. The [ABI tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/abi_spec.rb) check ownership directly. For typical recording and analysis, see [probes and VCD output](./debugging.md#vcd-and-text-output).
+Your times will be different. If a waveform is very large, record only the part you need, and let go of the text as soon as you've written it to a file.
 
 ## Browser benchmarks
 
-Use the [web simulator](./web-simulator.md) with the matching WebAssembly modules, fixture images and runtime plans. The Apple II and RISC-V tasks run the modules under Bun. The Game Boy task builds the production application and measures the worker and display in headless Chromium.
+These measure the [web simulator](./web-simulator.md). The Apple II and RISC-V benchmarks use Bun. The Game Boy benchmark uses Chromium without a window.
 
 ```sh
 bundle exec rake 'bench:web[apple2,10000]'
@@ -151,25 +148,27 @@ RHDL_BENCH_BACKENDS=compiler,arcilator,verilator bundle exec rake 'bench:web[ris
 bundle exec rake 'bench:web[gameboy,3]'
 ```
 
-- `apple2` defaults to 5,000,000 cycles of the Apple II fixture. `riscv` defaults to 100,000 cycles of xv6 boot. Both discover backends unless `RHDL_BENCH_BACKENDS` specifies a required set. The tasks check runner kind, loaded bytes, warmup and completed cycles. Missing requested engines or failed runs cause an error after the summary.
-- `gameboy` takes a sample count, default 3. Each backend restores the Level 1 checkpoint. Warmup checks the Down input and expected LCD image. The [browser benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_wasm_bench.ts) checks PC, frame counter and a digest of the 160 × 144 display against the reference backend.
-- `rawFps` is the median of six-frame samples while the debugger and rendering are paused. Each WebAssembly call advances up to 4,096 dots. `uiFps` counts completed hardware frames through the first repaint after at least six frames of ordinary playback. The task verifies that the worker remains active.
+| Name | What it runs | Default |
+| --- | --- | --- |
+| `apple2` | A game on the Apple II | 5,000,000 cycles |
+| `riscv` | The start of xv6 | 100,000 cycles |
+| `gameboy` | Level 1 of a game, with the display | 3 samples |
+
+If you choose engines with `RHDL_BENCH_BACKENDS` and one of them is missing or fails, the benchmark ends with an error.
+
+The Game Boy benchmark reports two speeds. `rawFps` is the simulation alone. `uiFps` also includes drawing the screen, so it's what someone using the simulator would see.
 
 ### Compare Apple II runs at a bus event
 
-The Apple II benchmark reports throughput. An `OK` result verifies that the runner loaded the fixture and completed the requested work. The engines can reach different instructions at the same reported cycle count.
+Two engines can report the same number of cycles and still be at different points in the program. They don't start counting at the same moment: Verilator and Arcilator run some extra clock cycles during reset that the compiler skips. After 10,000 cycles, for example, the compiler was at address `0xB816` and the other two at `0xB822`. When the compiler was given the same extra cycles, all three agreed.
 
-For example, with the bundled fixture the 10,000-cycle command above ended at `pc_debug = 0xB816` on the compiler and `0xB822` on both Verilator and Arcilator. The [benchmark](https://github.com/circtio/circt-web/blob/main/bench/apple2_wasm_bench.ts#L182-L205) warms up for three cycles after reset. The [Verilator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build.rb#L455-L461) and [Arcilator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/utilities/web_apple2_arcilator_build.rb#L563-L569) wrappers run 14 master ticks with reset asserted and 140 more after release before zeroing their counters. The [compiler reset](https://github.com/circtio/circt-runtime/blob/main/ir/ir_compiler/src/ffi.rs#L1714-L1734) restores [core state](https://github.com/circtio/circt-runtime/blob/main/ir/ir_compiler/src/core.rs#L1466-L1494) without running those Apple II ticks.
+To check that two engines behave the same, begin at an event that you can recognize in both, such as the first instruction read from `0xB82A`. From there, compare the address, direction and data of each bus transfer.
 
-Repeating the 10,000-cycle benchmark with the same 14 asserted and 140 deasserted master ticks on the compiler gave `0xB822` on all three engines. A separate replay advanced one master tick at a time and matched all 140,304 sampled PCs. This comparison covers the program counter for this fixture and interval.
+<a id="game-boy-presentation-timing"></a>
 
-For a parity check, align traces at a known bus event, such as the first opcode fetch at the fixture's reset target `0xB82A`. Compare address, read/write direction and data at each subsequent transfer. A fixed clock offset alone does not establish equivalence.
+## Measure the Game Boy display
 
-## Game Boy presentation timing
-
-The display clock is 4,194,304 dots per second, or about 59.7275 Hz at 70,224 dots per frame. A 600-frame interval lasts about 10.046 seconds. Use the [live benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_live_bench.ts) to distinguish compute capacity from delivery to the canvas.
-
-After a production build and Chromium installation, run these commands from the workspace. The first measures 180 frame periods after 24 warmup periods with a target of 30 FPS. The second checks physical clock drift. The third compares panel costs with signal tracing off and on.
+A real Game Boy shows about 59.73 frames per second. [This benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_live_bench.ts) checks whether the web simulator keeps up. Build the web application and install Chromium first.
 
 ```sh
 (cd web && bun run bench:gameboy:live 180 24 30)
@@ -177,36 +176,33 @@ After a production build and Chromium installation, run these commands from the 
 (cd web && bun run bench:gameboy:tabs 600 24 01)
 ```
 
-The live task accepts a fourth argument, `verilator` (default), `arcilator` or `compiler`. A target of `0` keeps correctness checks and reports achieved rates. A positive target checks for missing or repeated presentations. `native` requires at least 600 measured periods, at least 60 FPS of direct simulation capacity and live timing within one refresh of the hardware clock.
-
-| Metric | Interpretation |
+| Command | What it checks |
 | --- | --- |
-| `modelFps` | Actual dots divided by 70,224 and elapsed seconds. |
-| `submittedFps`, `observedFps` | Distinct frame IDs submitted to the canvas and observed by animation callbacks. An idle guest can have identical pixels on successive frames. |
-| `simulatedMs`, `clockSpanMs` | Total time spent inside clock calls and wall time between boundary clocks. Gaps include worker stalls. `workerDots` includes warmup. |
-| `idleCallbacks` | Browser callbacks with no fresh image. A display that refreshes faster than the hardware can have idle callbacks during correct playback. |
-| `display.waitingForClock`, `display.afterClock` | Idle polls before the next frame finished computing and polls after it completed. Set `RHDL_GAMEBOY_IDLE_TRACE=1` for individual records. Positive `clockLagMs` means the worker was still computing. |
-| `display.intervalsMs`, `stats.intervalsMs` | Interval buckets for all callbacks and for fresh images respectively. Read `p95FrameMs` and `longestFrameMs` alongside average throughput. |
-| `latency` | Key event to first matching hardware input and guest response at `FF8B`. The latter includes guest polling and sampling at vertical blank. |
-| `directFps` | Unpaced replay of the same controls at the same clock offsets. Comparisons check LCD, frame ID, PC and button state. Restores and image hashing run outside live timing. |
+| First | 180 frames at 30 frames per second, after a warm-up of 24 |
+| Second | 600 frames at the original speed, and whether the clock drifts |
+| Third | What each panel of the simulator costs, with recording off and on |
 
-The [tab benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_tabs_bench.ts) accepts trace orders `01`, `0110` and `01101001`. Append one or more distinct tab IDs to limit the comparison. The following historical measurements used Chromium 145 on an AMD EPYC 9V45 with the scheduled Verilator worker. One 600-frame run per setting measured average work per displayed frame. The main and worker threads overlap, so adding their times overstates the critical path.
+A fourth argument chooses the engine: `verilator` (the default), `arcilator` or `compiler`. A target of `0` only reports the speed, without requiring one.
 
-| Tab and ID | Main ms, off → on | Worker ms, off → on |
-| --- | --- | --- |
-| I/O `ioTab` | 1.28 → 1.78 | 6.37 → 6.49 |
-| Components `componentTab` | 2.02 → 2.29 | 6.32 → 6.55 |
-| Waveform `vcdTab` | 1.61 → 2.54 | 6.72 → 6.75 |
-| Schematic `componentGraphTab` | 2.41 → 5.27 | 6.59 → 9.20 |
-| Memory `memoryTab` | 1.42 → 1.71 | 6.31 → 6.42 |
-| Editor `editorTab` | 1.29 → 1.54 | 6.62 → 6.55 |
+| Result | What it means |
+| --- | --- |
+| `modelFps` | Frames simulated per second |
+| `submittedFps`, `observedFps` | Different frames sent to the screen, and actually shown |
+| `directFps` | Speed of the same game without waiting for the screen |
+| `simulatedMs`, `clockSpanMs` | Time spent simulating, and the total time |
+| `clockLagMs`, `display.waitingForClock` | If the first is positive, or the second is high, the simulation was too slow for the screen |
+| `display.afterClock`, `idleCallbacks` | Screen updates that had nothing new to show. Normal on a screen faster than the Game Boy. |
+| `stats.intervalsMs`, `p95FrameMs`, `longestFrameMs` | Time between new frames. High values mean that playback isn't smooth, even if the average is good. |
+| `latency` | Time from pressing a key until the hardware, and then the game, notices |
 
-The live trial presented all 600 frames once each in 10.033 seconds with a 16.725 ms 95th-percentile interval. The replay matched all 601 observations including the initial state. Unpaced rates were 180.55 FPS for scheduled Verilator, 14.59 for plain Verilator and 6.67 for Arcilator. Use these numbers to identify the measurement boundaries. Host scheduling, browser version and trace settings affect reproducibility.
+For the third command, `01` measures with recording off and then on. `0110` and `01101001` repeat this in different orders, which makes the result more reliable. To measure only some panels, add their names, such as `vcdTab`.
 
-## Profiling
+<a id="profiling"></a>
 
-1. Keep the model ID, tool versions, engine, host, program, input events and stop condition fixed. Choose a final state that proves the workload reached its target.
-2. Compare cold and cached preparation. If first load dominates, time the compiler child separately. If repeated loading dominates, inspect payload size and model reuse.
-3. Time a block of clocks with no intermediate reads, then repeat with probes and tracing. A large difference localizes the cost to observation, data transfer or rendering.
-4. For combinational tests compare packed lanes with serial vectors and include time to pack and unpack the values. For large systems isolate the CPU from memory and I/O work.
-5. In the browser, check worker activity, batch size, refresh cadence and hidden panels. Reduce a discrepancy to the first divergent edge or display frame before optimizing. See the [simulation contract](./simulation.md#session-contract) and [artifact formats](../architecture/artifacts.md).
+## Find out what is slow
+
+1. **Keep everything else the same.** Use the same model, tool versions, computer, program and stopping point. Make sure that the final state proves that the work was really done.
+2. **Separate starting from running.** If the first start is slow, look at the compiler. If every start is slow, look at the size of the model and whether it's reused.
+3. **Measure without looking.** Run many cycles without reading any signals, then again with your usual checks and recording. If the difference is large, the checks are the slow part.
+4. **Include conversion.** With the gate engines, count the time needed to pack and unpack the values.
+5. **In the browser,** try closing panels, turning off recording and changing how many cycles run between updates.

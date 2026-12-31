@@ -6,18 +6,24 @@ tags:
   - ruby
 ---
 
-A finite state machine turns a protocol into a small set of transitions. Consider a controller with a request and a completion pulse. Once busy, it must ignore later requests until the transaction completes. The initial state is idle.
+A state machine is a circuit that is always in one of a few named states, and moves between them when its inputs meet a condition. It's the usual way to control anything that happens in steps.
 
-| Current state | Inputs at the rising edge | Next state |
+This guide uses a controller that handles one job at a time. It starts idle. A `start` signal makes it busy, and it then ignores further `start` signals until `done` arrives.
+
+| Current state | Input at the clock edge | Next state |
 | --- | --- | --- |
 | Idle | `start = 1` | Busy |
 | Idle | `start = 0` | Idle |
 | Busy | `done = 1` | Idle |
 | Busy | `done = 0` | Busy |
 
-## Describe the transition table
+It helps to write this table before any code, because it makes you decide what every state does with every input. You can [run every example](../installation/getting-started.md#run-the-examples) here with plain Ruby.
 
-The state machine helper connects named states, outputs and transitions. A transition tests its input on the edge. The first satisfied transition wins. Outputs belong to the current state, so every state here sets `busy`.
+<a id="describe-the-transition-table"></a>
+
+## Write the states in Ruby
+
+The state machine helper lets you write the table almost directly. Each `state` lists its output values and the transitions that leave it. If more than one transition applies, the first one wins. Save this as `transaction.rb` and run `ruby transaction.rb`.
 
 ```ruby
 # transaction.rb
@@ -52,19 +58,29 @@ def check_transaction(dut)
     [{ inputs: pins.merge(clk: 0), outputs: {} },
      { inputs: pins.merge(clk: 1), commit: true, outputs: { busy: busy } }]
   end
-  CIRCT::Test.check(dut, vectors)
+  results = CIRCT::Test.check(dut, vectors)
+  puts "busy: #{results.values_at(1, 3, 5, 7).map { |row| row[:busy] }.join(' ')}"
 end
 
 check_transaction(Transaction.new('table'))
 ```
 
-Save this as `transaction.rb`. Run it with the [Ruby interpreter](../installation/getting-started.md). The final row asserts both `start` and `done`. Because the controller was already busy, only `done` decides the next state.
+```text
+busy: 0 1 1 0
+```
 
-`output_state` can expose the encoding on an output. For a simulation model, `after: n` counts rising edges in a state and `when_cond:` also accepts a Ruby predicate. Model delays explicitly as counters when you intend to export. Arbitrary Ruby predicates cannot travel through the compiler.
+The last test sets `start` and `done` together. The controller was already busy, so only `done` matters and it returns to idle.
 
-## Make the state register explicit
+The helper has a few more options for simulation. `output_state` makes the current state visible on an output, `after: n` waits for a number of clock edges, and `when_cond:` accepts a block of Ruby code. If you plan to compile the design, don't use the last two: Ruby code can't be turned into hardware, and delays should be written as counters.
 
-For a compiled controller, express the table as a register and next-state logic. Save this second file beside the first. Both implementations use an active-high asynchronous reset and the same tests.
+> [!WARNING]
+> Use this helper only for simulation in Ruby. A state machine written with it can compile without an error and still lose its transitions. For a controller you plan to compile or export, write the state register yourself, as in the next section, and then test the compiled version.
+
+<a id="make-the-state-register-explicit"></a>
+
+## Write a state machine you can compile
+
+To compile a state machine, store the state in a register and describe the next state with ordinary logic. With only two states, one bit is enough. Save this second file as `busy_bit.rb` beside the first one and run `ruby busy_bit.rb`. It reuses the same checks.
 
 ```ruby
 require_relative 'transaction'
@@ -86,15 +102,22 @@ end
 check_transaction(BusyBit.new('register'))
 ```
 
-For a controller with more states, declare a wider state register. Use `case_select` to choose the next value and set a default recovery state. Check reset during a transaction, a completion that arrives early and a request held across the return to idle.
+```text
+busy: 0 1 1 0
+busy: 0 1 1 0
+```
 
-The [CPU8 control unit](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb) makes similar decisions during fetch, decode, execution and memory access. [Step through its first program](../showcase/8bit-cpu.md) and compare retired instructions with clock cycles.
+Loading `transaction.rb` runs its check first, so you see two matching lines, one for each version.
 
-## One pulse per request
+With more states, use a wider register and choose the next state with `case_select`. Its default is a good place to recover to a safe state. Besides the normal sequence, test a reset in the middle of a job, a `done` that arrives early and a `start` that stays high after the job ends.
 
-A one-bit controller can turn a long request into a single event. The key is remembering whether the current high level has already been accepted.
+The [CPU8 control unit](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-cpu8/lib/circt/examples/cpu8/hdl/cpu/control_unit.rb) is a larger example that steps through fetching, decoding and running each instruction. You can [watch it run a program](../showcase/8bit-cpu.md).
 
-If a producer holds request high for three clocks, a simple level check observes three requests. Remembering the previous level makes the first sampled high level special. A low level arms the controller again.
+<a id="one-pulse-per-request"></a><a id="write-the-transition-table-first"></a>
+
+## Turn a long signal into one pulse
+
+If a request signal stays high for three clock edges, a circuit that only checks its level sees three requests. To count it once, remember what the signal was on the previous edge and react only when it changes from low to high.
 
 <figure class="circuit-figure">
   <div class="drawing flow">
@@ -106,9 +129,14 @@ If a producer holds request high for three clocks, a simple level check observes
   </div>
 </figure>
 
-Both assignments read the old state at the active edge. The output pulse is one only when the new input is high and the previous sample was low.
+| Previous | Request now | Pulse | Remembered for next time |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0 | 1 | 1 | 1 |
+| 1 | 0 | 0 | 0 |
+| 1 | 1 | 0 | 1 |
 
-Set up the [workspace](../installation/getting-started.md). Save `pulse.rb` at the workspace root and run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib pulse.rb`.
+Save this as `pulse.rb` and run `ruby pulse.rb`.
 
 ```ruby
 require 'circt/dsl'
@@ -139,19 +167,15 @@ actual = [0, 1, 1, 1, 0, 1, 0].each_with_index.map do |bit, n|
   dut.get_output(:pulse)
 end
 raise 'pulse width' unless actual == [0, 1, 0, 0, 0, 1, 0]
+puts "pulse: #{actual.join(' ')}"
 ```
 
-The input was high on four edges. Two pulses emerged. The first low sample between requests returns the controller to the armed state.
+```text
+pulse: 0 1 0 0 0 1 0
+```
 
-### Write the transition table first
+The request was high on four edges but produced only two pulses, one for each time it went high. Both assignments use the values from before the edge, so `pulse` still sees the old `previous`.
 
-| Previous | Request | Next previous | Pulse |
-| --- | --- | --- | --- |
-| 0 | 0 | 0 | 0 |
-| 0 | 1 | 1 | 1 |
-| 1 | 0 | 0 | 0 |
-| 1 | 1 | 1 | 0 |
+This circuit assumes that the request changes in step with the same clock. A push button or a signal from another clock needs extra circuitry to synchronize it first.
 
-This design assumes the request is synchronous to the input clock. Mechanical switches and asynchronous inputs require additional conditioning. For a controller that waits for a completion signal, see the [transaction example](#describe-the-transition-table).
-
-**Reference** · [Ruby DSL](../reference/ruby-dsl.md) · [Component behavior](../reference/components.md)
+**Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Component behavior](../reference/components.md)
