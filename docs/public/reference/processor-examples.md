@@ -70,7 +70,9 @@ at 0x80000000. It writes the sum into that line, loads it and reports
 both results through ordered mailbox writes. `B` events show branch
 resolution and misprediction. `C` events show the reorder buffer head
 and the retiring instruction. `A`, `D` and `E` mark TileLink handshakes.
-The second run increases response latency from one to five cycles.
+In `fallthrough` the branch is predicted correctly. Compare it with
+`short` to see a misprediction and recovery. The `delayed` case increases
+response latency from one to five cycles.
 The board supplies the 17 synchronous SRAM models missing from the
 generated RTL. Its single-client memory manager handles the requests
 used by these programs.
