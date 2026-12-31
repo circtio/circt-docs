@@ -31,8 +31,9 @@ uses the OpenSPARC 1.3 FPGA design. One core has eight hardware strands,
 divided into groups 0–3 and 4–7. Each group can select a strand in the
 same cycle. The demo drives the two selectors with all strands ready.
 Each one-hot selection moves that strand to the back of its group's queue.
-The `check` command also compares the instruction-cache SRAMs against
-Sun's RTL when the fill data arrives after the clock rises.
+The `check` command compares late instruction-cache fills against Sun's
+RTL. It also checks all three register-file read ports when the write
+enable changes after the read clock rises.
 
 The native runs enable strand 0, strands 0 and 4, then all eight strands.
 The guest reads its hardware strand ID and uses a different pair of memory
