@@ -46,7 +46,7 @@ export CIRCT_SLANG_PYTHON="$PWD/.venv-circt/bin/python"
 
 Set `CIRCT_SLANG_PYTHON` again in every new terminal. If it's missing, the import fails.
 
-The following program writes a small SystemVerilog module and converts it. Save it as `echo.rb` and run `bundle exec ruby echo.rb`.
+The following program writes a small SystemVerilog module and converts it. Save it as `echo.rb` and run `bundle exec ruby echo.rb`. It also creates `Echo.sv` and a `build` folder next to your program.
 
 <!-- test:compiled -->
 ```ruby

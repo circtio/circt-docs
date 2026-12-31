@@ -19,10 +19,12 @@ Choose **Demos** to start a board with a program already loaded. To boot MS-DOS 
 
 The **System** tab shows a map of the machine. Each block has a count of its events since reset, and a bar for the last six seconds of running time.
 
-- **Select a block** to see what it does and what its count means. During a DOS boot, try **Floppy** and **DMA**, then **PS/2** while you type.
-- **Explore** opens the block's schematic, with the display still visible in a small window. **← System** takes you back.
-- **Activity** shows which signals are changing. It takes samples, so it can miss very short pulses.
-- **Share** copies a link that starts the same board with the same view and speed. It doesn't include anything you typed or the contents of memory.
+- **Select a block** to see what it does, what its count means and what is inside it. During a DOS boot, try **Floppy** and **DMA**, then **PS/2** while you type.
+- **Choose the panels** you want to see together: **Diagram**, **Schematic**, **Memory** and **Waveforms**. Most machines can also show the **Display**, **Controller** and **Sound**. All panels show the same machine at the same moment. For example, open the [486 with its display, diagram and memory](https://circt.io/simulator/?runner=ao486&demo=dos&panels=display,diagram,memory).
+- **Activity** shows which signals are changing. Like the small waveforms in **System**, it takes samples, so it can miss very short pulses. To record every change, use the [**Waveforms** tab](#set-breakpoints-and-record-signals).
+- **Share** copies a link that starts the same board with the same panels, view and speed. It doesn't include your code, breakpoints, anything you typed or the contents of memory.
+
+When you open another tab, the display stays visible in a small window. **← System** takes you back.
 
 There are two versions of the 486. **AO486 · Full system** simulates the disk, keyboard and video controllers as hardware. **AO486 · CPU only** replaces them with software and starts up faster.
 
@@ -88,14 +90,21 @@ The simulator runs many cycles between screen updates, but a breakpoint can stop
 **Cycles per frame** sets how many cycles run in each batch, and **UI interval (cycles)** sets how often the screen is updated. **Pause** waits for the current batch to finish.
 
 <a id="schematic-navigation"></a>
+<a id="explore-the-schematic"></a>
 
-## Explore the schematic
+## Look inside a machine
 
-The **Schematic** tab draws the circuit. Enter the name of a module or signal and select **Find** to go to it. To browse instead, use **Components**, which lists every module with its signals and source code.
+Large machines are made of parts inside parts. Start in **Hierarchy**, which shows them as blocks:
 
-- **Follow a wire:** select a wire or pin to highlight where it goes and see its width and current value. **Center** returns to your selection.
-- **Go inside a module:** double-click it, or select it and choose **Open module**. **Up** returns to the module that contains it and **Top** returns to the whole circuit.
-- **Show activity:** choose **Start trace** to color the wires as they change, and **Stop trace** to go back to plain colors.
+1. Open the [hierarchy of the 486](https://circt.io/simulator/?runner=ao486&view=hierarchy) and go to **AO486 CPU → Pipeline → Execute → Shift**. The path at the top takes you back up. You can also search for a part or a signal.
+2. Look at the **Signals** panel for the current values. **Source** shows the code of the part, or the place where it's used. Some parts have both Ruby and Verilog.
+3. Choose **Show in schematic** to see the wires.
+
+In the **Schematic** tab, enter the name of a part or signal and select **Find** to go to it.
+
+- **Follow a wire:** select a wire or pin to highlight where it goes and see its width and current value. **Center** returns to your selection. The colors show activity, even when you aren't recording.
+- **Go inside a part:** double-click it, or select it and choose **Open module**. **Up** returns to the part that contains it and **Top** returns to the whole circuit.
+- **See which wires belong together:** switch on **Group outlines**. **System component** and **Microarchitecture** show larger and smaller groups.
 - **Move around:** drag to pan, and scroll or pinch to zoom. In a large diagram, use the overview at the lower right.
 
 | Action | Shortcut with the schematic focused |
@@ -137,16 +146,37 @@ Open the URL that the server prints. It rebuilds when you change a file. Set `WE
 
 If a machine doesn't start, the most likely cause is an old build that mixes files from two versions. Run `bundle exec rake web:check` again to verify them. To package the simulator as an application, see [Desktop simulator](../tools/desktop.md). To put one circuit in your own page, see [Embedding circuits in a web page](../tools/embedding.md).
 
+<a id="follow-a-program-and-stop-at-a-line"></a>
+
+## Write and debug a program
+
+The **Editor** tab holds a small assembly program for each included machine. You can change it, run it on the simulated hardware and stop at any line.
+
+1. Open the [Apple II program](https://circt.io/simulator/?runner=apple2&view=editor). It copies a message to the screen. Replace `HELLO, CIRCT!` with your own text.
+2. Choose **Build .bin**, then **Load into memory**. Your program replaces the one that was running, and the machine is paused.
+3. Click the line number next to `sta $0400,x`, or put the cursor on that line and press **F9**. This sets a breakpoint.
+4. Choose **Run**. The machine stops at that line, before the first character is written.
+5. Open **System** and choose **Run** again. The first character appears on the display. Select the breakpoint notice to go back to your program.
+6. Press **F10** in the program, or choose **Next instruction**, to continue one instruction at a time.
+
+**Clear stops** removes the breakpoints. After you edit the program, build and load it again. **Load** at the top of the page brings back the original machine. Your changes are kept until you reload the page.
+
+To see the bytes that each line became, open **Memory** and switch on **Source**. If you want to read another part of the program while it runs, switch off **Follow source**.
+
+> [!NOTE]
+> These programs run directly on the hardware, without DOS, Linux or xv6. The [reference](../reference/web-simulator.md#write-a-program) lists the limits and the starting address of each machine.
+
+<a id="run-ruby-in-terminal"></a>
 <a id="run-a-ruby-regression-in-the-editor"></a>
 
-## Fix a circuit in the browser
+## Run Ruby in the terminal
 
-The editor has a short exercise with a half adder that contains a bug.
+1. Open **Terminal** at the top of the page and enter `mirb`.
+2. Enter `n = 10`, and then `n + 5`. The result is `15`.
+3. Enter `exit` to go back to the simulator's own commands.
 
-1. Open the [half-adder exercise](https://circt.io/simulator/?example=half-adder), or select **Editor** and then **Half-adder regression**.
-2. Choose **Run tests**. In the waveform, look at the sum and carry for the inputs `11`.
-3. Replace `a | b` with `a ^ b` and run the tests again. All four input pairs should pass.
+To run a single line, enter `mirb 6 * 7`. The result is `42`. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#fix-a-version-mismatch) it needs.
 
-The code runs in your browser, separately from the board that is loaded. The clock and recording controls in the toolbar still belong to the board. To write your own Ruby, switch to **Ruby workspace**, which has an editor and a terminal. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#fix-a-version-mismatch) it needs.
+To test a circuit written in Ruby, install the gem and follow [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
 
 **Reference** · [Web simulator reference](../reference/web-simulator.md) · [Debugging API](../reference/debugging.md)

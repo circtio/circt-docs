@@ -103,7 +103,7 @@ For your own circuit, **Clock** lists the possible clocks. With `forced`, the si
 ## Signals and recordings
 
 - **Watches** show the current values. They work without recording.
-- **Breakpoints** stop **Run** when a signal has a certain value.
+- **Breakpoints** stop **Run** when a signal has a certain value. To stop at a line of your own program, see [Write a program](#write-a-program).
 - **Recordings** keep the history. **Start** begins one, **Stop** ends it, **Clear** deletes it and **Save VCD** downloads it as a [VCD file](./glossary.md#vcd).
 
 To find a signal, type part of its name. Recording continues when you open another panel.
@@ -121,21 +121,28 @@ With Arcilator and Verilator, the time in the file is only the number of the sam
 
 <a id="schematics-and-signal-identity"></a>
 
-## Components and schematic
+## Hierarchy and schematic
 
-**Components** lists the parts of the system with their live values, and for included systems the Ruby and Verilog code.
+**Hierarchy** shows the parts of the system as blocks inside blocks. The diagram in **System** shows the same blocks. Search for a part or a signal, or select a block to open it.
+
+| In Hierarchy | What it shows |
+| --- | --- |
+| **Signals** | The current values. They're updated even when you aren't recording. |
+| **Source** | The code of the part, or the place where it's used, in Ruby and, if available, Verilog. Select a signal to go to the line that defines it. |
+| **Show in schematic** | The wires of the part |
 
 In **Schematic**, search for a part or a signal, or click one to highlight its connections. If a connection has no value, the engine doesn't make it available.
 
 | To | Use |
 | --- | --- |
 | See everything | **Fit** |
+| See which parts belong together | **Group outlines**, with a switch each for the system and for smaller groups. The circuit itself doesn't move. |
 | Go back to the selection | **Center** |
 | Restore the first view | **Reset** in the toolbar of the schematic. The **Reset** at the top of the page restarts the system. |
 | Look inside a part | Double-click it, or **Open module** |
 | Go back out | **Up** or **Top** |
 
-The [guide](../simulation/browser-simulation.md#explore-the-schematic) lists the keyboard and touch controls.
+The [guide](../simulation/browser-simulation.md#look-inside-a-machine) lists the keyboard and touch controls.
 
 Signals inside a part have longer names in the list of signals. For example, `debug_pc` in the Apple II's processor is called `cpu__debug_pc`.
 
@@ -225,7 +232,7 @@ Open **Terminal** at the top of the page, and enter one command per line. Put qu
 
 | Command | What it does |
 | --- | --- |
-| `tab NAME` | Opens `io`, `vcd`, `memory`, `components`, `schematic` or `editorTab` |
+| `tab NAME` | Opens `system`, `hierarchy`, `schematic`, `memory`, `waveforms` or `editor`. The older names `io`, `components` and `vcd` also work. |
 | `config show`, `terminal show` | Shows the settings or the terminal. Also `hide` and `toggle`. |
 | `terminal clear` | Clears the output |
 | `theme shenzhen`, `theme original` | Dark or light colors |
@@ -234,13 +241,41 @@ Open **Terminal** at the top of the page, and enter one command per line. Put qu
 
 <a id="editor-and-ruby-runtime"></a>
 
-## Ruby editor
+## Ruby
 
-**Editor → Ruby workspace** contains an editor (Vim), a terminal and the recording. **Execute in mirb** runs what is in the editor, even if you haven't saved it. If exporting a design fails, the reason appears in the editor's terminal.
+Enter `mirb` in the terminal to use Ruby. You can open other tabs, or hide the terminal, and continue later. See [Run Ruby in the terminal](../simulation/browser-simulation.md#run-ruby-in-the-terminal).
 
-The [half adder example](https://circt.io/simulator/?example=half-adder) runs a test written in Ruby. Its waveform belongs to the test, and the controls at the top of the page still belong to the system. See [Fix a circuit in the browser](../simulation/browser-simulation.md#fix-a-circuit-in-the-browser).
+If Ruby doesn't start on your own copy of the simulator, the server may be missing the [required headers](../tools/desktop.md#fix-a-version-mismatch). Everything else works without them.
 
-If Ruby doesn't start on your own copy of the simulator, the server may be missing the [required headers](../tools/desktop.md#fix-a-version-mismatch).
+<a id="machine-programs-and-source-maps"></a>
+
+## Write a program
+
+**Editor** turns an assembly program into bytes and runs them on the selected machine. For a first program, follow [Write and debug a program](../simulation/browser-simulation.md#write-and-debug-a-program). The [syntax](https://github.com/circtio/circt-web/blob/main/app/components/editor/assembler/README.md) is described in the source repository.
+
+| Machine | The example starts at | Where to see the result |
+| --- | --- | --- |
+| CPU8 | `$0020` | The text display |
+| MOS 6502, Apple II | `$0800` | The text display, which starts at `$0400` |
+| Game Boy | `$0150` | The LCD |
+| RISC-V, all three versions | `0x80000000` | The serial console at `0x10000000` |
+| SPARC64 | `0x10000` | The shared screen memory. Both processors run the program. |
+| AO486, both versions | `2000:0100` | The VGA text display at `B800:0000` |
+
+- **Limits:** a program is one file, and at most 65,536 bytes when built. Some machines allow less. Not every instruction is supported, and there are no includes or macros.
+- **No operating system:** the program replaces DOS, xv6 or Linux until you load the machine again.
+- **Downloads:** select a filename to download the source, the program or the line map. The map is a JSON file that connects each line to its address and bytes.
+
+| Control | What it does |
+| --- | --- |
+| **Build .bin**, or Ctrl/⌘+Enter | Builds the program |
+| **Load into memory** | Starts the machine again with your program, paused |
+| Line number, or F9 | Sets a breakpoint. It has to be on an instruction, and not on data or a label. |
+| **Next instruction**, or F10 | Runs until the next instruction of your program. It gives up after 8,192 cycles. In a loop, it can stop at the same line again. |
+| **Follow source** | Scrolls to the line that is running |
+| **Memory → Source** | Shows your lines next to their bytes, and marks bytes that have changed. For xv6, it shows the C code. |
+
+**Step** at the top of the page still runs clock cycles, not instructions. If you change the program, its breakpoints stop working until you build and load it again. On SPARC64, a breakpoint on one processor stops both.
 
 <a id="game-boy-runner"></a>
 <a id="start-and-reset-behavior"></a>
@@ -260,7 +295,7 @@ Starting points, buttons, cartridges and playback are described in [Game Boy in 
 | An included system doesn't start | Look for missing files in the event log. If you host the simulator yourself, `simulation_worker.js` and `gameboy_worker.js` have to come from the same address as the page. |
 | The page reports "main thread fallback" | The simulation runs more slowly, because a background process couldn't start. If the system has stopped, reload the page. |
 | The schematic is slow or disappears | Open the panel again. The simulation isn't affected. |
-| The system runs, but Ruby doesn't | See [Ruby editor](#ruby-editor). You can also [run the simulator locally](../simulation/browser-simulation.md#run-the-simulator-locally) or use the [desktop version](../tools/desktop.md). |
+| The system runs, but Ruby doesn't | See [Ruby](#ruby). You can also [run the simulator locally](../simulation/browser-simulation.md#run-the-simulator-locally) or use the [desktop version](../tools/desktop.md). |
 
 <a id="runtime-architecture"></a>
 <a id="artifact-compatibility"></a>
