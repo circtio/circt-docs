@@ -8,6 +8,8 @@ DOCS = Pathname.new(__dir__).parent.realpath
 PUBLIC_ROOT = DOCS.join('docs/public')
 WORKSPACE = Pathname.new(ARGV.fetch(0)).realpath if ARGV.any?
 SITE = Pathname.new(ARGV.fetch(1)).realpath if ARGV.size > 1
+# The website's checks set this to the revision of the books they publish.
+BOOKS = Pathname.new(ENV['CIRCT_BOOKS']).realpath if ENV['CIRCT_BOOKS']
 BRANCH = %r{\Ahttps://github\.com/skryl/rhdl/(?:blob|tree)/codex/circt-reorg(?:/(.*))?\z}
 ORG = %r{\Ahttps://github\.com/circtio/([^/]+)(?:/(?:blob|tree)/main(?:/(.*))?)?\z}
 
@@ -45,9 +47,14 @@ def resolve(path, url)
       return WORKSPACE.join(match[1] || 'README.md')
     elsif (match = ORG.match(url))
       project, file = match.captures
-      # The website consumes the workspace. It is not a workspace package.
+      # The website and the books are not workspace packages.
       if project == 'circt-io'
         return SITE.join(file || 'README.md') if defined?(SITE)
+
+        return
+      end
+      if project == 'circt-books'
+        return BOOKS.join(file || 'README.md') if defined?(BOOKS)
 
         return
       end
