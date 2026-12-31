@@ -39,6 +39,9 @@ Use these pages to check a pin, a clock edge, a command option or a compiler bou
 
 ## Processors and systems
 
+The [T2, A2O and BOOM examples](./processor-examples.md) cover strand selection,
+out-of-order completion, branch recovery and cycle-by-cycle comparison with RTL.
+
 | Hardware | Implementation reference | Program walkthrough |
 | --- | --- | --- |
 | CPU8 | [Instruction encoding and memory](./cpu8.md) | [Checksum and display](https://circt.io/blog/series/cpu8/) |

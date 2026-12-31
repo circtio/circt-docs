@@ -108,6 +108,9 @@ The syntax is `examples BOARD [options] [program]`. A board can include several 
 | [`ao486`](#ao486) | `ir` with `compile` | `verilog`, `circt`. Use the [import commands](#reference-imports) for regeneration and comparison. |
 | `sparc64` | [Import](#reference-imports) | See the [SPARC64 guide](../showcase/sparc64.md) for execution directly from the checked-in Ruby. |
 | `sparc-t1` | [Sun chip8](../showcase/open-sparc-t1.md) | Use `verify` for regeneration and `compare --out DIR` for the two Verilator builds and Sun programs. |
+| `sparc-t2` | [Two thread groups](./processor-examples.md#opensparc-t2) | Run the Ruby picker with `demo`. Use `compare --system --out DIR` to check all eight strands. |
+| `a2o` | [POWER completion tags](./processor-examples.md#ibm-a2o) | Use `check` for tag arithmetic and `compare --system --out DIR` for the LiteX system. |
+| `boom` | [Branch recovery](./processor-examples.md#sonicboom) | Use `demo` to step the rename hardware and `compare --system --out DIR` to run the RV64 tile. |
 | `riscv-mini` | [Chisel import](../showcase/riscv-mini.md) | Use `check` to regenerate or `verify --suite isa --backend all` to compare both elaborations. |
 
 `verilog` selects Verilator. `circt` as a **mode** selects Arcilator. Native IR and gate paths default to `compile`. When measuring throughput, distinguish clock cycles from a runner's instruction steps. `--speed` or `-s` sets the amount of work per frame or chunk. `--debug` or `-d` enables the board's debug display.
@@ -182,6 +185,11 @@ The full board and all three CPU backends send a single Backspace during the bun
 For the CPU runner, specify `--headless --cycles N` for a bounded test. With `-m verilog` or `-m circt`, the CPU and its PC devices run together in native batches. With no cycle or speed limit the launcher can wait for the DOS prompt to stabilize between chunks. Use `--debug` to inspect guest state. See [AO486 parity](../showcase/ao486.md#interpret-a-parity-result) for the verification boundary.
 
 ## Reference imports
+
+The [T2, A2O and BOOM examples](./processor-examples.md) share the commands
+`demo`, `source`, `import`, `verify`, `check`, `export`, `run` and `compare`.
+Use `--system` on `import`, `verify`, `export` or `compare` to select the complete
+processor. Each board has its own reference and tests.
 
 `examples BOARD import` is a board-specific wrapper for source discovery, translation and generation. Initialize the matching reference submodule first. For instance, a Game Boy import uses the following paths.
 
