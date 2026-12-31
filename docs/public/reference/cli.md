@@ -146,6 +146,7 @@ The form of the command is `examples SYSTEM [options] [program]`. Most systems c
 | `sparc-t2` | [Two thread groups](./processor-examples.md#opensparc-t2) | Run the Ruby picker with `demo`. Use `compare --system --out DIR` to check all eight strands. |
 | `a2o` | [POWER completion tags](./processor-examples.md#ibm-a2o) | Use `check` for tag arithmetic and `compare --system --out DIR` for the LiteX system. |
 | `boom` | [Branch recovery](./processor-examples.md#sonicboom) | Use `demo` to step the rename hardware and `compare --system --out DIR` to run the RV64 tile. |
+| `nvdla` | [INT8 convolution](../showcase/nvdla.md) | Use `demo` for an eight-lane dot product and `compare --system --out DIR` for the accelerator. |
 | `riscv-mini` | See the [riscv-mini guide](../showcase/riscv-mini.md) | `check` generates it again, and `verify --suite isa --backend all` compares both versions |
 
 ### MOS 6502
@@ -341,12 +342,13 @@ Both `compare` and `replay` accept `--diagnostic NAME`, as often as you like, to
 | `red_tlb:chip8_mini` | All 64 entries of both address translation tables. This one takes longer. |
 | `fitod_rnd_near:chip8_full`, `fitos_rnd_near:chip8_full` | Conversion of signed integers to floating point |
 
-### Import and compare T2, A2O and BOOM
+### Import and compare T2, A2O, BOOM and NVDLA
 
-The [T2, A2O and BOOM examples](./processor-examples.md) share the commands
+The [T2, A2O and BOOM examples](./processor-examples.md) and
+[NVDLA](../showcase/nvdla.md) share the commands
 `demo`, `source`, `import`, `verify`, `check`, `export`, `run`, `compare` and `replay`.
 Use `--system` on `import`, `verify`, `export` or `compare` to select the complete
-processor. Reuse a trusted comparison with `replay --build DIR --out NEW_DIR`.
+design. Reuse a trusted comparison with `replay --build DIR --out NEW_DIR`.
 Add `--sweep` to run the extended input set on both existing binaries.
 
 ### Check all the imports

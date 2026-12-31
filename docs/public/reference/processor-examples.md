@@ -12,6 +12,26 @@ configured processor as a separate tree of Ruby classes. The three
 programs compute a sum, read it back and add one. They expose different
 parts of the implementation along the way.
 
+## Compare programs in the browser
+
+Open a link to run a short experiment on the full Verilated design.
+Change the selection in **System** to restart the hardware. Each completed
+choice keeps its clock count until you leave the board. **Assembly** opens
+the guest code and **Model source** downloads the corresponding design,
+board, inputs and rebuild instructions.
+
+| Demo | What changes | Observations with the supplied board |
+| --- | --- | --- |
+| [T2 strand selection](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Each enabled strand draws a row and inverts it. | Strands 0 + 1 give 0 dual picks. Strands 0 + 4 give 6. All eight give 97 and complete in 525 clocks. |
+| [A2O multiply chains](https://circt.io/simulator/?runner=a2o&demo=chains) | Run the multiplies on one accumulator or four. | The last group spans 15 clocks with one chain and 3 with four. Both programs take 1,190 clocks including boot, looping and memory traffic. |
+| [BOOM branch prediction](https://circt.io/simulator/?runner=boom&demo=pixels) | Reorder 16 lit and 16 dark pixels. | Alternating, grouped and mixed inputs give 12, 19 and 26 recoveries in 461, 509 and 583 clocks. Each stores 16 and then 17. |
+
+The browser workloads are different from the native summation tests below.
+Compare clock counts within one board. These clock counts measure the
+simulated hardware. They do not measure elapsed time on your computer.
+See also the [T1 barrier](../showcase/open-sparc-t1.md) and the
+[NVDLA convolution](../showcase/nvdla.md).
+
 ## Run the Ruby demos
 
 From a [development workspace](../installation/dev-environment.md) with
