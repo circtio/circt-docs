@@ -36,21 +36,21 @@ python3 -m venv .venv-circt
 export CIRCT_SLANG_PYTHON="$PWD/.venv-circt/bin/python"
 ```
 
-In a new shell, set `CIRCT_SLANG_PYTHON` again. Save the following module in `Echo.sv`.
+In a new shell, set `CIRCT_SLANG_PYTHON` again. Run the following example in an empty directory. It writes `Echo.sv`, changes the width from four to seven at import time and generates Ruby in `build/echo`.
 
-```systemverilog
-module Echo #(parameter WIDTH = 4) (
-  input  logic [WIDTH-1:0] a,
-  output logic [WIDTH-1:0] y
-);
-  assign y = a;
-endmodule
-```
-
+<!-- test:compiled -->
 ```ruby
 require 'circt/import'
 require 'circt/raise'
 
+File.write('Echo.sv', <<~SV)
+  module Echo #(parameter WIDTH = 4) (
+    input  logic [WIDTH-1:0] a,
+    output logic [WIDTH-1:0] y
+  );
+    assign y = a;
+  endmodule
+SV
 report = CIRCT::Import.from_source('Echo.sv', frontend: :systemverilog,
                                     top: 'Echo', parameters: { 'WIDTH' => 7 })
 abort report.diagnostics.map(&:message).join("\n") unless report.success?
