@@ -27,15 +27,30 @@ The help output should list commands such as `diagram`, `export` and `import`. S
 
 ## Install the compiler
 
-Compiling a design requires the **full shared** distribution of [firtool-1.143.0](https://github.com/llvm/circt/releases/tag/firtool-1.143.0), including the CIRCT headers and shared libraries. The setup task installs it and prepares the [native compiler](../architecture/compilation-pipeline.md).
+Compiling a design requires the **full shared** distribution of [firtool-1.162.0](https://github.com/llvm/circt/releases/tag/firtool-1.162.0), including the CIRCT headers and shared libraries. The setup task installs it and prepares the [native compiler](../architecture/compilation-pipeline.md).
 
 | System | Before running setup |
 | --- | --- |
 | Linux x86-64 | The setup task uses the Linux x64 archive. |
-| Intel Mac, macOS 15 or later | Install the Xcode command line tools. |
-| Apple Silicon, macOS 15 or later | Install the Xcode command line tools and Rosetta. For a source build also run `rustup target add x86_64-apple-darwin`. |
+| Intel Mac, macOS 15 or later | Build the shared libraries from the pinned sources as described below. |
+| Apple Silicon, macOS 15 or later | Install the Xcode command line tools. The setup task downloads native arm64 tools. |
 
-On Apple Silicon, Ruby loads an arm64 library. The pinned CIRCT tools and the worker programs that load CIRCT run as Intel processes under Rosetta. Keep the default arm64 Rust toolchain for the library.
+On Intel Macs, use Xcode command line tools, CMake and Ninja. Build both LLVM and CIRCT for the host with shared libraries. Keep this prefix first on PATH before running the setup task. The Ruby reference interpreter runs without these tools.
+
+```sh
+git clone --recursive --depth 1 --shallow-submodules --branch firtool-1.162.0 https://github.com/llvm/circt.git
+export CIRCT_ROOT="$HOME/.local/firtool-1.162.0"
+export MACOSX_DEPLOYMENT_TARGET=15.0
+cmake -G Ninja -S circt/llvm/llvm -B build-shared \
+  -DCMAKE_INSTALL_PREFIX="$CIRCT_ROOT" -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_ENABLE_PROJECTS=mlir -DLLVM_EXTERNAL_PROJECTS=circt \
+  -DLLVM_EXTERNAL_CIRCT_SOURCE_DIR="$PWD/circt" -DLLVM_TARGETS_TO_BUILD=host \
+  -DLLVM_INSTALL_UTILS=ON -DBUILD_SHARED_LIBS=ON
+cmake --build build-shared --target install
+export PATH="$CIRCT_ROOT/bin:$PATH"
+```
+
+Check the compiler and worker installation on all platforms.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -45,7 +60,7 @@ firtool --version
 bundle exec rake build:circt_host
 ```
 
-Both version reports should show `firtool-1.143.0`. The final command checks the library and prints ABI 1 and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
+Both version reports should show `firtool-1.162.0`. The final command checks the library and prints ABI 1 and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
 
 On Linux, if a tool can't find a shared library, add the local library directory and check the versions again.
 

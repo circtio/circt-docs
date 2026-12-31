@@ -30,9 +30,10 @@ works without the compiler.
 ## Rust and C
 
 Install stable Rust and set `CIRCT_ROOT` to the prefix of the full shared
-`firtool-1.143.0` distribution containing `bin`, `include` and `lib`. The
-commands use Cargo's default target directory. On Apple Silicon, install
-Rosetta first and use a native arm64 terminal.
+`firtool-1.162.0` distribution containing `bin`, `include` and `lib`. The
+commands use Cargo's default target directory. On Apple Silicon, use the
+native arm64 toolchain. See the [installation guide](../public/installation/dev-environment.md)
+for Intel Mac source builds.
 
 ```sh
 cd packages/circt-host
@@ -41,14 +42,7 @@ export CIRCT_HOST_BIN="$PWD/target/debug"
 if [ "$(uname -s)" = Darwin ]; then
   export MACOSX_DEPLOYMENT_TARGET=15.0
 fi
-cargo build --locked -p circt-capi
-if [ "$(uname -sm)" = "Darwin arm64" ]; then
-  rustup target add x86_64-apple-darwin
-  cargo build --locked -p circt-worker --target x86_64-apple-darwin
-  export CIRCT_HOST_BIN="$PWD/target/x86_64-apple-darwin/debug"
-else
-  cargo build --locked -p circt-worker
-fi
+cargo build --locked -p circt-capi -p circt-worker
 cargo run --locked -p circt-core --example compile
 cc -Iinclude test/design.c -Ltarget/debug -lcirctio \
   -Wl,-rpath,"$PWD/target/debug" -o target/check-design
@@ -72,8 +66,8 @@ context. See [ABI 1](https://github.com/circtio/circt-host/blob/main/ABI.md)
 for request formats and saved sessions.
 
 Unset `CIRCT_HOST_BIN` before returning to the Ruby examples. Ruby's
-override expects the library and workers together. A split macOS build
-puts the host library and Intel workers in different directories.
+override expects the library and workers together. Use matching native
+architectures for the library, the workers and the CIRCT distribution.
 
 ## Check import and raising
 
