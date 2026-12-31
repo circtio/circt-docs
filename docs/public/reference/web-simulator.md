@@ -43,7 +43,7 @@ puts plan.model_id
 
 The program writes `toggle.rhdp` and prints the ID of the model. Now open the simulator.
 
-1. Choose **Generic IR Runner**. In **Settings → IR source**, select `toggle.rhdp`, wait until its details appear and choose **Load**.
+1. Choose **Custom design**. In **Settings → IR source**, select `toggle.rhdp`, wait until its details appear and choose **Load**.
 2. Set **Clock** to `clk`, **Step size** to 1 and **Cycles per frame** to 100. In **Waveforms**, add `q` to **Watches**. Under **Breakpoints**, enter `q` with the value `1` and choose **Add**.
 3. In **Trace settings**, choose **Start**, and then **Run**. The simulation stops at cycle 1, where `q` is 1.
 4. Under **Breakpoints**, choose **Clear**, and then **Step**. At cycle 2, `q` is 0 again.
