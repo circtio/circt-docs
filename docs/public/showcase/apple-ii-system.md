@@ -50,7 +50,7 @@ The Apple II has one block of memory that both the processor and the display use
   <figcaption>Switch the clock phase to see whose address reaches memory. The processor is trying to write in both cases (<code>cpu_we</code> is high and <code>ras_n</code> is low), but memory accepts the write only in the processor's half. The <a href="#write-to-the-text-screen">running board</a> below drives the actual pins.</figcaption>
 </figure>
 
-The clock signal that decides whose turn it is is called `phi0`. The dollar sign marks a hexadecimal address.
+The clock signal `phi0` decides whose turn it is. The dollar sign marks a hexadecimal address.
 
 <a id="trace-a-text-store"></a>
 

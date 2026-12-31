@@ -235,16 +235,16 @@ byte 6: 0x00000013
 
 RISC-V adds features through extensions. This table shows what works.
 
-| Family | Implemented or tested behavior |
+| Extension | What works |
 | --- | --- |
-| M | MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU. Division by zero returns all ones as quotient and the dividend as remainder. Signed minimum divided by −1 returns signed minimum and zero remainder |
-| [A](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/atomic_extension_spec.rb) | LR.W reserves a word, SC.W returns zero on success and a nonzero status on failure. AMOSWAP, ADD, XOR, AND, OR, MIN, MAX, MINU and MAXU word forms return the old word |
-| [Zacas](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zacas_extension_spec.rb) | AMOCAS.W compares memory against the pre-write destination value, conditionally stores rs2 and returns the old word |
-| [Zawrs](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zawrs_extension_spec.rb) | WRS.NTO and WRS.STO are accepted system encodings. The tests check instruction acceptance without a timing guarantee for waits |
+| M | MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU. Dividing by zero gives a quotient with all bits set, and the dividend as the remainder. Dividing the lowest signed number by −1 gives the same number again, with a remainder of 0. |
+| [A](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/atomic_extension_spec.rb) | LR.W reserves a word. SC.W returns 0 if it succeeded and another value if it didn't. AMOSWAP, AMOADD, AMOXOR, AMOAND, AMOOR, AMOMIN, AMOMAX, AMOMINU and AMOMAXU change a word and return the old value. |
+| [Zacas](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zacas_extension_spec.rb) | AMOCAS.W compares a word in memory with `rd`. If they're equal, it stores `rs2`. Either way, it returns the old word. |
+| [Zawrs](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zawrs_extension_spec.rb) | WRS.NTO and WRS.STO are accepted. The tests don't check how long they wait. |
 | Zba, Zbb | SH1ADD, SH2ADD, SH3ADD, ANDN, ORN, XNOR, MIN, MAX, MINU and MAXU |
-| Zbkb, Zbc | PACK, PACKH and carry-less multiply variants CLMUL, CLMULH and CLMULR |
-| Zicsr, Zifencei | CSRRW, CSRRS, CSRRC and immediate forms, plus FENCE.I |
-| [Cache operations](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zicbo_extension_spec.rb) | Zicbop, Zicbom and Zicboz encodings act as no-ops in this model. In particular, a CBO.ZERO test cannot assume memory is cleared |
+| Zbkb, Zbc | PACK, PACKH, and multiplying without carries: CLMUL, CLMULH and CLMULR |
+| Zicsr, Zifencei | CSRRW, CSRRS and CSRRC, the same with a constant, and FENCE.I |
+| [Cache operations](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/zicbo_extension_spec.rb) | The instructions of Zicbop, Zicbom and Zicboz are accepted but do nothing. CBO.ZERO, for example, doesn't clear any memory. |
 
 > [!WARNING]
 > The register `misa` and the assembler name more features than are complete. Check this table and the tests instead.

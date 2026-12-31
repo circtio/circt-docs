@@ -121,8 +121,8 @@ Each circuit measures time in its own unit.
 | --- | --- |
 | Circuits without a clock | One set of inputs |
 | Counter, register, RAM, CPU8 and RISC-V | One clock cycle |
-| Apple II | One write to text memory, or one master clock tick in its book program |
-| MOS 6502 | One bus read, or one processor clock in its book program |
+| Apple II | One write to text memory, or one master clock tick in its longer program |
+| MOS 6502 | One bus read, or one processor clock in its longer program |
 | Game Boy | One LCD dot |
 
 <a id="change-the-probe-set"></a>
@@ -178,8 +178,8 @@ A `circt-widget` element has methods you can call and events you can listen for.
 | Method or event | What it does |
 | --- | --- |
 | `ready` event | The circuit has started. |
-| `action(name)` | `step`, `run`, `pause` or `reset` a circuit with a clock. The six book programs also accept `back` and `restore`. |
-| `control('checkpoint', id)` | In a book program, go to a checkpoint. `control('seek', tick)` goes to any time, and `control('byte', 65)` changes the byte in the RISC-V program. |
+| `action(name)` | `step`, `run`, `pause` or `reset` a circuit with a clock. The six longer programs also accept `back` and `restore`. |
+| `control('checkpoint', id)` | In a longer program, go to a checkpoint. `control('seek', tick)` goes to any time, and `control('byte', 65)` changes the byte in the RISC-V program. |
 | `control(name, value)` | Set an input. In Inspect view, `probe` selects a signal and `cursor` selects a sample. Samples start at 0 for the oldest, and `-1` means the live value. |
 | `sample` event | There is a new sample. Its detail has `pins`, `ticks`, `running` and sometimes `gate`. |
 | `inspect` event | The reader selected something. Its detail has `signal`, `index`, `pins`, `ticks`, `unit`, `live` and sometimes `probes`. |
