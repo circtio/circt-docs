@@ -123,6 +123,7 @@ cycles when a consumer refuses a transfer.
 | Preserve a carry from a growing addition | `a.add_full(b)`. Plain `a + b` wraps to the wider operand. |
 | Preserve sign during extension | Declare `sint(width)` and use `pad` to extend. A cast changes interpretation. |
 | Infer a width from drivers | Omit the width on an internal wire or output. Give top-level inputs concrete widths. |
+| Reuse an address bus across vector lengths and memory depths | Dynamic indices use the low `log2_ceil(depth)` bits. Every address selects entry zero when the depth is one. Guard out-of-range codes for other non-power-of-two depths. |
 | Pick hardware with a runtime signal | Use `mux` or `when_`. Use ordinary Ruby `if` for a generator parameter. |
 | Combine a default with conditional updates | Connect the default first. Later active connections take priority. |
 | Keep reset and sampling explicit | Declare a `TypedRawComponent` and use `with_clock_and_reset` around state. |
