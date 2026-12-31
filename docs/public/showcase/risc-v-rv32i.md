@@ -122,17 +122,17 @@ jump 0: wait
 jump 1: discard
 ```
 
-These waits cost time. In the [pipeline chapter](https://circt.io/blog/risc-v-pipeline/#lab), the same small program takes 15 clocks on the simple core and 20 on the pipeline. A real pipeline makes up for it by running its clock faster.
+These waits cost time, so a pipeline can need more clocks than the simple core for the same small program. A real pipeline makes up for it by running its clock faster. The book builds one in [Five Stages](https://circt.io/books/risc-v-linux/five-stages/).
 
 <a id="follow-a-byte-through-the-polling-loop"></a>
 
 ## Wait for a byte to arrive
 
-The RISC-V series has a program that reads a character from the serial port and sends it back. The serial port is a device called a UART, and the processor uses it by reading and writing address `$10000000`.
+One of the demo programs reads a character from the serial port and sends it back. The serial port is a device called a UART, and the processor uses it by reading and writing address `$10000000`.
 
-- [Clock 4](https://circt.io/blog/risc-v-load/#machine): the program asks whether a byte has arrived. It arrives just too late, so the answer is no and the program [asks again](https://circt.io/blog/risc-v/#machine).
-- [Clock 10](https://circt.io/blog/risc-v-receive/#machine): the program reads the byte.
-- [Clock 14](https://circt.io/blog/risc-v-transmit/#machine): the program sends it back, using the same address. The UART accepts it one clock later.
+- [Clock 4](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=status): the program asks whether a byte has arrived. It arrives just too late, so the answer is no and the program [asks again](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=retry).
+- [Clock 10](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=receive): the program reads the byte.
+- [Clock 14](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=transmit): the program sends it back, using the same address. The UART accepts it one clock later.
 
 <a id="follow-a-virtual-store-to-the-uart"></a>
 
@@ -144,7 +144,7 @@ This program writes to virtual address `$1000`, which is mapped to the serial po
 
 <div data-lab="riscv" data-preset="store"><a hidden href="https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=store">Open this circuit on circt.io</a></div>
 
-Select `data_ptw_addr1` and `data_eff_perm_w` under **Probe** to see the translation and the permission. **Tests** checks the three cases: no translation, a writable page and a read-only page. After a fault, `trap_tval` contains the virtual address, so that the operating system knows [what the program tried to reach](https://circt.io/blog/risc-v-sv32/#machine).
+Select `data_ptw_addr1` and `data_eff_perm_w` under **Probe** to see the translation and the permission. **Tests** checks the three cases: no translation, a writable page and a read-only page. After a fault, `trap_tval` contains the virtual address, so that the operating system knows [what the program tried to reach](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=fault).
 
 <a id="boot-a-guest"></a>
 
@@ -161,6 +161,6 @@ The [workspace](https://github.com/circtio/circt-workspace/tree/main/examples/ri
 
 If a system doesn't finish booting, compare it with the [boot milestone tests](https://github.com/circtio/circt-workspace/blob/main/spec/examples/riscv/linux_boot_milestones_spec.rb). Look for the first difference in the program counter, trap cause, serial output or disk activity.
 
-The [RISC-V series](https://circt.io/blog/series/risc-v/) covers all of this in more detail. One thing to watch for is that its short programs and xv6 finish an interrupt at different addresses: `$0C200004` in the series and `$0C201004` in [xv6](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/software/bin/xv6_kernel.asm#L11909-L11959).
+The [RISC-V book](https://circt.io/books/risc-v-linux/) covers all of this in more detail. One thing to watch for is that the demo program and xv6 finish an interrupt at different addresses: `$0C200004` [in the demo](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=complete) and `$0C201004` in [xv6](https://github.com/circtio/circt-workspace/blob/main/examples/riscv/software/bin/xv6_kernel.asm#L11909-L11959).
 
 **Reference** · [RISC-V reference](../reference/risc-v.md)

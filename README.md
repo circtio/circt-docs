@@ -8,7 +8,7 @@ alongside the SDK, compiler, simulation engines and applications they describe.
 | --- | --- |
 | Building a circuit in Ruby | [Guides](docs/public/index.md) · [Install](docs/public/installation/getting-started.md) · [Build your first circuit](docs/public/installation/first-circuit.md) |
 | Checking an API, port or clock edge | [Technical reference](docs/public/reference/index.md) · [Component library](docs/public/components/index.md) |
-| Debugging a system | [Processors and systems](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Articles](https://circt.io/blog/) |
+| Debugging a system | [Processors and systems](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Books](https://circt.io/books/) |
 | Working on the toolchain | [Contributor procedures](docs/contributing/index.md) · [Documentation map](docs/contributing/coverage.md) |
 
 Only [docs/public](docs/public/) is published as documentation. The site

@@ -18,7 +18,7 @@ The processor is called the SM83. This program begins by loading three registers
 
 <div data-lab="gameboy" data-preset="fetch"><a hidden href="https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=fetch">Open this circuit on circt.io</a></div>
 
-The [processor](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/cpu/sm83.rb) and the [complete system](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) are both single Ruby files. The Game Boy series shows the moment when the processor [starts reading the cartridge](https://circt.io/blog/game-boy-cartridge/#machine).
+The [processor](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/cpu/sm83.rb) and the [complete system](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-gameboy/lib/circt/examples/gameboy/hdl/gameboy.rb) are both single Ruby files. You can open the demo at the moment when the processor [starts reading the cartridge](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=handoff).
 
 <a id="tile-bitplanes-and-palette-mapping"></a><a id="decode-eight-pixels-from-two-tile-bytes"></a>
 
@@ -80,7 +80,7 @@ The screen is off in this program, so step by dots. If you stepped by whole fram
 
 A program can't read all eight buttons at once. It selects either the direction buttons or the action buttons, then reads four bits, where 0 means pressed.
 
-You can see this in the Game Boy series. In the [joypad chapter](https://circt.io/blog/game-boy-joypad/#machine), the processor has selected the directions and reads `$EE` while Right is held. If you hold A instead, it reads `$EF`, as if nothing were pressed, because A belongs to the other group. A later chapter reads the buttons [once per frame](https://circt.io/blog/game-boy/#machine), using the interrupt that the screen sends after it has finished drawing.
+You can see this in a demo. [At this moment](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=joypad), the processor has selected the directions and reads `$EE` while Right is held. If you hold A instead, it reads `$EF`, as if nothing were pressed, because A belongs to the other group. Another version of the program reads the buttons [once per frame](https://circt.io/embed/v1/index.html?demo=gameboy&view=inspect&preset=palette&checkpoint=frames), using the interrupt that the screen sends after it has finished drawing.
 
 <a id="test-the-timer-control-register-in-ruby"></a>
 
@@ -131,6 +131,6 @@ Both use a compiled engine by default, which is needed to run real programs.
 > [!NOTE]
 > With `--mode ruby`, this command only advances counters and doesn't run any instructions. To test the hardware in Ruby, use the [processor and its components](../reference/game-boy.md#processor) directly.
 
-You can also [open the Game Boy in the browser](https://circt.io/simulator/?runner=gameboy) and load a file there, or read the [Game Boy series](https://circt.io/blog/series/game-boy/). There is a separate importer for an existing Verilog version of the Game Boy, `circt examples gameboy import`.
+You can also [open the Game Boy in the browser](https://circt.io/simulator/?runner=gameboy) and load a file there, or read the [Game Boy book](https://circt.io/books/game-boy/). There is a separate importer for an existing Verilog version of the Game Boy, `circt examples gameboy import`.
 
 **Reference** · [Game Boy reference](../reference/game-boy.md)

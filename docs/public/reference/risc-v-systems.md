@@ -140,7 +140,7 @@ While DLAB is 1, offsets 0 and 1 set the transmission speed instead. Characters 
 
 Read characters with LBU. LB would treat those above 127 as negative numbers.
 
-The articles on [loads](https://circt.io/blog/risc-v-load/#machine) and [sending](https://circt.io/blog/risc-v-transmit/#machine) show both directions in detail.
+You can open the demo when the processor [checks for a byte](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=status), [reads it](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=receive) and [sends it back](https://circt.io/embed/v1/index.html?demo=riscv&view=inspect&preset=echo&checkpoint=transmit).
 
 <a id="virtio-block-queue"></a>
 

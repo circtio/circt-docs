@@ -6,7 +6,7 @@ tags:
   - ruby
 ---
 
-This page describes the [Apple II model](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb): its pins, memory map, display, keyboard and disk drive. To see it run first, read [Apple II system](../showcase/apple-ii-system.md) or the [series of articles](https://circt.io/blog/series/apple-ii/).
+This page describes the [Apple II model](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-apple2/lib/circt/examples/apple2/hdl/apple2.rb): its pins, memory map, display, keyboard and disk drive. To see it run first, read [Apple II system](../showcase/apple-ii-system.md) or the [Apple II book](https://circt.io/books/apple-ii/).
 
 There are two Apple II models in the workspace. Most of this page is about the first.
 

@@ -103,6 +103,6 @@ bundle exec ruby -r./byte_register -e 'puts ByteRegister.to_verilog(top_name: "B
 
 In the output, find `module ByteRegister` and the `posedge clk` block. The reset branch comes first, followed by the choice between the new data and the previous value.
 
-Next, learn more of the language in [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md), or see how [CPU8](https://circt.io/blog/series/cpu8/) uses the same enable pattern in a working processor.
+Next, learn more of the language in [Ruby DSL basics](../basics/ruby-dsl-fundamentals.md), or see how the [CPU8 book](https://circt.io/books/cpu8/) builds a whole processor out of registers like this one.
 
 **Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Component behavior](../reference/components.md)

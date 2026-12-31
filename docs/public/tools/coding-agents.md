@@ -18,7 +18,7 @@ Use the dependency versions already selected by the project.
 
 - **Ruby project** — Check the Gemfile and lockfile. Run project commands through `bundle exec` when the project uses Bundler. The [Ruby SDK](../installation/ruby-sdk.md) lists the require paths and board packages.
 - **CIRCT workspace** — From the workspace root, run `ruby packages/circt-workspace/verify.rb` to check the pinned projects and `bundle check` to check the installed gems. Follow [workspace setup](../installation/getting-started.md#get-the-workspace) for a new checkout. A mismatch in an existing checkout can mean a component has local changes. Inspect its diff before updating anything.
-- **Chapter download** — Run `ruby example.rb` with the required gems installed. To use the workspace's reference interpreter, run `RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib /path/to/example.rb` from the workspace root.
+- **Book example** — Clone [circt-books](https://github.com/circtio/circt-books) next to the workspace. From the workspace root, run `ruby ../circt-books/run.rb 02 --list` to list the examples of Volume 2, and `ruby ../circt-books/run.rb 02 05_sum.rb` to run one.
 
 <a id="establish-the-expected-behavior"></a>
 

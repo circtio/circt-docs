@@ -108,7 +108,8 @@ Each case starts with a new harness, so nothing is left over from the one before
 ## Explore further
 
 - The [processor's source code](https://github.com/circtio/circt-rb-examples/blob/main/gems/circt-mos6502/lib/circt/examples/mos6502/hdl/cpu.rb) connects a decoder, address generator, control unit, arithmetic unit and registers.
-- The [6502 series](https://circt.io/blog/series/mos-6502/) uses the indirect jump in a longer program. Its [indexed read](https://circt.io/blog/mos-6502-addressing/#machine) at clock 23 does cross into the next page correctly, so you can compare it with the [jump](https://circt.io/blog/mos-6502/#machine) at clock 96.
+- A longer demo program also uses the indirect jump. Its [indexed read](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=indexed) at clock 23 does cross into the next page correctly, so you can compare it with the [jump](https://circt.io/embed/v1/index.html?demo=mos6502&view=inspect&preset=checksum&checkpoint=dispatch) at clock 96.
+- The [6502 book](https://circt.io/books/mos-6502/) builds a 6502 and explains [this mistake](https://circt.io/books/mos-6502/pointers-and-a-famous-mistake/).
 - You can [open the 6502 in the full simulator](https://circt.io/simulator/?runner=mos6502), or see it at work in the [Apple II](./apple-ii-system.md), where `$0400` is the first character on the screen.
 - In the workspace, `bundle exec circt examples mos6502 --demo` runs a demo.
 

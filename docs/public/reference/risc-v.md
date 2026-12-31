@@ -8,7 +8,7 @@ tags:
 
 This page describes the two RISC-V processors in the examples: their pins, instructions, privilege levels and virtual memory. For the devices around them and for starting xv6 and Linux, see [RISC-V devices and operating systems](./risc-v-systems.md).
 
-To see them run first, read [RISC-V cores and operating systems](../showcase/risc-v-rv32i.md) or the [series of articles](https://circt.io/blog/series/risc-v/).
+To see them run first, read [RISC-V cores and operating systems](../showcase/risc-v-rv32i.md) or the [RISC-V book](https://circt.io/books/risc-v-linux/).
 
 | Processor | How it works |
 | --- | --- |
