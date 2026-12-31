@@ -59,7 +59,7 @@ Add `?runner=` and an ID to the address to open a system directly. Without it, o
 
 | ID | What it runs | Engines, default first |
 | --- | --- | --- |
-| Generic IR | Your own `.rhdp` file, or an example such as CPU8 | Interpreter |
+| Custom design | Your own `.rhdp` file, or an example such as CPU8 | Interpreter |
 | [`cpu`](https://circt.io/simulator/?runner=cpu) | CPU8 with Conway's Game of Life | Compiler, Interpreter |
 | [`mos6502`](https://circt.io/simulator/?runner=mos6502) | The 6502 processor with the game Karateka, already started | Compiler, Interpreter |
 | [`apple2`](https://circt.io/simulator/?runner=apple2) | The whole Apple II with the same game, in color | Compiler, Interpreter, Arcilator, Verilator |

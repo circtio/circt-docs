@@ -44,7 +44,7 @@ From the keyboard, move to the row of tabs and use the left and right arrow keys
 
 | Machine | Default engine | Other engines |
 | --- | --- | --- |
-| Generic IR, for a saved `.rhdp` plan or older runtime JSON | Interpreter | — |
+| Custom design, for a saved `.rhdp` plan or older runtime JSON | Interpreter | — |
 | [CPU8](https://circt.io/simulator/?runner=cpu) | Compiler | Interpreter |
 | [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Compiler | Interpreter |
 | [Apple II](https://circt.io/simulator/?runner=apple2) | Compiler | Interpreter, Arcilator, Verilator |
