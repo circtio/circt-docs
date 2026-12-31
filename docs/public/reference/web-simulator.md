@@ -127,7 +127,7 @@ With Arcilator and Verilator, the time in the file is only the number of the sam
 
 | In Hierarchy | What it shows |
 | --- | --- |
-| **Signals** | The current values. They're updated even when you aren't recording. |
+| Wave icon | The signals of the selected part and their current values. They're updated even when you aren't recording. |
 | **Source** | The code of the part, or the place where it's used, in Ruby and, if available, Verilog. Select a signal to go to the line that defines it. |
 | **Show in schematic** | The wires of the part |
 

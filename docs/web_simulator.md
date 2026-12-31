@@ -38,7 +38,7 @@ This old address is kept so that existing links still work. If you followed a li
 | <a name="adding-a-runner-or-backend"></a>Adding a runner or backend | [Building and verifying the web simulator · Adding a runner or backend](contributing/tools-web.md#adding-a-runner-or-backend) |
 | <a name="controllers-and-views"></a>Controllers and views | [Building and verifying the web simulator · Controllers and views](contributing/tools-web.md#controllers-and-views) |
 | <a name="panel-visibility-and-tracing"></a>Panel visibility and tracing | [Web simulator reference · Signals and recordings](public/reference/web-simulator.md#signals-and-recordings) |
-| <a name="schematic-renderer"></a>Schematic Renderer | [Web simulator reference · Components and schematic](public/reference/web-simulator.md#components-and-schematic) |
+| <a name="schematic-renderer"></a>Schematic Renderer | [Web simulator reference · Hierarchy and schematic](public/reference/web-simulator.md#hierarchy-and-schematic) |
 | <a name="testing-strategy"></a>Testing strategy | [Building and verifying the web simulator · Browser tests](contributing/tools-web.md#browser-tests) |
 | <a name="static-assets"></a>Static Assets | [Building and verifying the web simulator · Build pipeline](contributing/tools-web.md#build-pipeline) |
 

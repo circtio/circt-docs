@@ -90,15 +90,14 @@ The simulator runs many cycles between screen updates, but a breakpoint can stop
 **Cycles per frame** sets how many cycles run in each batch, and **UI interval (cycles)** sets how often the screen is updated. **Pause** waits for the current batch to finish.
 
 <a id="schematic-navigation"></a>
-<a id="explore-the-schematic"></a>
 
 ## Look inside a machine
 
 Large machines are made of parts inside parts. Start in **Hierarchy**, which shows them as blocks:
 
 1. Open the [hierarchy of the 486](https://circt.io/simulator/?runner=ao486&view=hierarchy) and go to **AO486 CPU → Pipeline → Execute → Shift**. The path at the top takes you back up. You can also search for a part or a signal.
-2. Look at the **Signals** panel for the current values. **Source** shows the code of the part, or the place where it's used. Some parts have both Ruby and Verilog.
-3. Choose **Show in schematic** to see the wires.
+2. When a part has no smaller parts, its **Source** opens. **Definition** shows its code and **Instance** shows the place where it's used. Many parts have both Ruby and Verilog. The wave icon below the blocks shows the current values of its signals.
+3. Close the source with **×**, then choose **Show in schematic** to see the wires. While the source is open, this button is only an icon under the blocks.
 
 In the **Schematic** tab, enter the name of a part or signal and select **Find** to go to it.
 
