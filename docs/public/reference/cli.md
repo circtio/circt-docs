@@ -146,7 +146,7 @@ The form of the command is `examples SYSTEM [options] [program]`. Most systems c
 | `sparc-t2` | [Two thread groups](./processor-examples.md#opensparc-t2) | Run the Ruby picker with `demo`. Use `compare --system --out DIR` to check all eight strands. |
 | `a2o` | [POWER completion tags](./processor-examples.md#ibm-a2o) | Use `check` for tag arithmetic and `compare --system --out DIR` for the LiteX system. |
 | `boom` | [Branch recovery](./processor-examples.md#sonicboom) | Use `demo` to step the rename hardware and `compare --system --out DIR` to run the RV64 tile. |
-| `nvdla` | [INT8 convolution](../showcase/nvdla.md) | Use `demo` for an eight-lane dot product and `compare --system --out DIR` for the accelerator. |
+| `nvdla` | [MNIST digit recognition](../showcase/nvdla.md) | Use `demo` for the CNN with an editable MAC in the final layer or `compare --system --out DIR` for the complete accelerator. |
 | `riscv-mini` | See the [riscv-mini guide](../showcase/riscv-mini.md) | `check` generates it again, and `verify --suite isa --backend all` compares both versions |
 
 ### MOS 6502

@@ -35,7 +35,7 @@ These designs were written in Verilog or Chisel, imported, and turned into Ruby 
 - [SPARC64](./sparc64.md) has two processor cores that share memory.
 - [OpenSPARC T1](./open-sparc-t1.md) is Sun's complete chip, with eight cores and 32 hardware threads.
 - [OpenSPARC T2, IBM A2O and SonicBOOM](../reference/processor-examples.md) follow an instruction from thread selection or register renaming through a guest program's final stores.
-- [NVIDIA NVDLA](./nvdla.md) applies a 3 × 3 filter to an image. Pick one pixel and check the signed arithmetic behind it.
+- [NVIDIA NVDLA](./nvdla.md) recognizes MNIST digits. Draw your own digit and inspect each layer of the CNN.
 - [riscv-mini](./riscv-mini.md) is a small RISC-V core that was written in Chisel.
 
 To import a design of your own, see [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md).

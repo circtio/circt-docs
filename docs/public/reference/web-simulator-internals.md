@@ -56,7 +56,13 @@ board-specific timeout. The hardware and its board memory are recreated
 when you reset or choose another input.
 
 The System tab uses the board signals. The NVDLA display reads a copy of
-AXI memory from the same worker frame. T1 exposes progress during reset
+AXI memory from the same worker frame. For MNIST, the worker copies
+the 28 × 28 input on reset and programs five successive convolutions.
+The display reads the ten signed class scores from `0x7000`. The worker
+retains a custom image only until the user chooses another input or
+leaves the board. The share link contains no drawing data.
+
+T1 exposes progress during reset
 as pad events and counts monitored clocks once the chip starts. Its
 recorded timeline is a separate table of native trace events.
 
