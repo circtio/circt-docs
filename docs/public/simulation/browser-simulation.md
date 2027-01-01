@@ -61,6 +61,7 @@ From the keyboard, move to the row of tabs and use the left and right arrow keys
 | [OpenSPARC T2 strands](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Verilator | — |
 | [IBM A2O multiply chains](https://circt.io/simulator/?runner=a2o&demo=chains) | Verilator | — |
 | [SonicBOOM branch prediction](https://circt.io/simulator/?runner=boom&demo=pixels) | Verilator | — |
+| [NVDLA digit recognition](https://circt.io/simulator/?runner=nvdla&demo=mnist) | Verilator | — |
 | [NVDLA image filters](https://circt.io/simulator/?runner=nvdla&demo=filters) | Verilator | — |
 
 Compiled engines are built for one particular machine, which is why some choices are disabled. Some copies of the simulator also leave out the operating system images. If a kernel or disk is reported missing, the hardware model itself can still be fine.
