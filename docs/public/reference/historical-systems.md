@@ -20,6 +20,30 @@ with Verilator. The browser clocks the selected machine in a worker.
 4. Choose **Model source** to download the HDL, program, board adapter, build steps and
    license notices for that model. **Demo ROM** saves just the program where available.
 
+## Compare board and hardware clocks
+
+Switch from **Max** to **Normal** to aim for the original pace on the seven
+systems below. Normal limits how far the worker can run ahead of wall time.
+A busy computer or an expensive model can still run slowly. **Step** advances
+one board tick with the default settings. One tick can represent part of a
+processor clock, a memory cycle or a calculator operation.
+
+| System | Board ticks per second at Normal | What to compare |
+| --- | ---: | --- |
+| Atari 2600 | 4,772,727 | Divide by four for the NTSC 6507 clock of about 1.193 MHz. Count whole frames at each vertical sync. |
+| Apollo AGC | 50,000,000 | The FPGA uses a 50 MHz tick for gate delays. Multiply by 2,048 / 50,000 for the 2.048 MHz crystal. The simulation may fall well short of this rate. |
+| PDP-1 | 50,000,000 | Divide by 250 for the 200,000 five-microsecond memory slots per second. Instructions can use several slots. |
+| Intel 4004 | 750,000 | The 1,672-clock program takes about 2.23 ms at the original rate. Worker startup and screen updates can take longer than the program. |
+| Yamaha YM2151 | 3,579,545 | Divide by 64 for about 55,930 stereo sample pairs per second. Playback uses the sample buffer after the run. |
+| HP-35 | About 7,192 | The original 196 kHz serial calculator takes 56 ticks per microinstruction. The parallel board runs 56,262 microinstructions in 115,610 ticks on the supplied key sequence. |
+| Altair 8800 | 27,000,000 | The replica clocks the CPU, panel and UART together. On the supplied script, 1.2 million board ticks cover 95,371 original 8080 clock states. About 25.16 million board ticks per second would reproduce 2 MHz on that workload. |
+
+The HP-35 and Altair conversions depend on the program. The 2600 program
+sets its own frame length. Orbit Harvest uses 79,008 board clocks per frame,
+or about 60.4 frames per second at Normal. A typical 262-line NTSC frame
+runs at about 59.9 frames per second. The simulator can submit more frames
+than your monitor can display at Max.
+
 ## Try the four gaming systems
 
 Focus the video to use the arrow keys, Z or Space for the action button and Enter
