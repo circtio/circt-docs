@@ -20,8 +20,10 @@ Call `CIRCT.compile(input, frontend: name, top: 'Top')`. The frontend you name d
 | [`:firrtl`](../reference/compiler.md#compile-firrtl) | FIRRTL text | `circt/core`. To read a file, pass `File.read(path)`. |
 | `:mlir` | MLIR text or bytecode | `circt/core`. `files:`, `provenance:` and `hints:` help it find the original source. |
 | `:verilog`, `:systemverilog` | The path of a source file | `circt/core` and `circt-verilog`. Use `out_dir:` to keep the intermediate files. |
-| `:vhdl`, `:mixed` | VHDL, or a project in several languages | `circt/import` and GHDL. See [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md). |
+| `:vhdl`, `:mixed` | VHDL, or a project in several languages | `circt/import`. VHDL files need GHDL. See [Import Verilog and VHDL](../synthesis/legacy-ip-integration.md). |
 | [Your own](./custom-frontends.md) | Any Ruby object | A frontend you register |
+
+To get editable Ruby from source, use [import and raising](../reference/import.md#generate-ruby-from-source) before compilation. To integrate a language independently of Ruby, use the [Rust library or C API](./custom-frontends.md#use-the-native-compiler).
 
 <a id="simulation-targets"></a>
 
@@ -37,7 +39,7 @@ Call `CIRCT.compile(input, frontend: name, top: 'Top')`. The frontend you name d
 | [Browser simulator](../simulation/browser-simulation.md) | To run a ready-made computer without installing anything |
 | [Your own backend](./backend-plugins.md) | To connect another simulator |
 
-A model that has already been built can run without the original Ruby class.
+The `:compiler` backend is a simulator that generates native code. The [shared compiler](./compilation-pipeline.md) builds verified designs for every backend. A [saved model](./artifacts.md) can run without the original Ruby class.
 
 <a id="inspect-available-adapters"></a>
 

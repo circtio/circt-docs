@@ -90,7 +90,7 @@ The first step of compiling. Your Ruby code runs, and the result is a circuit wi
 
 ### FIRRTL
 
-A text format for circuits. The Ruby compiler creates it, and so does the hardware language Chisel. Its older form is called CHIRRTL. See [Export FIRRTL](./export.md#export-firrtl).
+A hardware description that preserves modules, registers, memories and aggregate types. The native builder emits FIRRTL from Ruby components. Chisel can emit a higher-level form called CHIRRTL. See [Export FIRRTL](./export.md#export-firrtl).
 
 ### Frontend
 

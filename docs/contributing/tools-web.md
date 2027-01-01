@@ -45,13 +45,19 @@ For local development use `bundle exec rake web:start` at `127.0.0.1:8080` by de
 
 ## Refreshing binaries
 
-Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, [Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048) and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses `--json-only --flatten` and generated C++ field names. The shared Linux build used Rust 1.101.0, CIRCT `firtool-1.143.0`, Clang 24.0.0git and Emscripten 7.0.5.
+Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, [Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048) and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses `--json-only --flatten` and generated C++ field names. The shared Linux build used Rust 1.101.0, CIRCT `firtool-1.162.0`, Clang 22.0.0git and Emscripten 4.0.12. Put an `llvm-mc` with RISC-V target support and `ld.lld` on PATH for the RV32 pipeline. The tested assembler and linker are from LLVM 19.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 (cd web && bun install --frozen-lockfile)
 bundle exec rake web:build
+bundle exec ruby web/tools/rv32_pipeline/generate.rb "$PWD"
+bundle exec ruby web/tools/compile_widgets.rb
 bun web/tools/generate_gameboy_checkpoints.ts verilator
+bun web/tools/generate_gameboy_checkpoints.ts arcilator
+bun web/tools/generate_gameboy_checkpoints.ts compiler
+bundle exec rake hygiene:check web:check
+bundle exec ruby web/tools/compile_widgets.rb --check
 ```
 
 The shared build covers CPU8, MOS 6502, Apple II, Game Boy and single-stage RV32, including both xv6 and Linux presets. Regenerate the separate five-stage RV32 Verilator model with `bundle exec ruby web/tools/rv32_pipeline/generate.rb "$PWD"` from the workspace root. The Game Boy saves contain generated state, so distribute the matching checkpoints with the binary. The [W1](https://github.com/circtio/circt-web#sparc64-and-five-stage-risc-v), [AO486 CPU](https://github.com/circtio/circt-web#ao486-floppy-boot) and [AO486 board](https://github.com/circtio/circt-web/tree/main/tools/ao486/system) builds use separate commands and Emscripten 3.1.69. The W1 and full AO486 builds derive component ports and connections from Verilator JSON and package source archives. Run the bundle verifier after regenerating them. It checks all 14 Verilator modules against `tools/verilator.version` and verifies the shared build stamp.

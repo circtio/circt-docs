@@ -6,7 +6,7 @@ These fixtures exercise the compiler boundary in the [workspace](https://github.
 
 The [JavaScript SDK](https://github.com/circtio/circt-js) accepts MLIR text
 or bytecode. Use Node.js 20 or later. Put `circt-opt` and `arcilator` from
-[firtool-1.143.0](https://github.com/llvm/circt/releases/tag/firtool-1.143.0)
+[firtool-1.162.0](https://github.com/llvm/circt/releases/tag/firtool-1.162.0)
 on `PATH`. The npm packages use these local programs. They run independently
 of the Ruby workspace.
 

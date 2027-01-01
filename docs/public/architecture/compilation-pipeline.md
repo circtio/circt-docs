@@ -6,12 +6,12 @@ tags:
   - ruby
 ---
 
-`CIRCT.compile` turns a component into a **design**: a checked circuit with fixed widths, memory contents and pins. You can then simulate that design, draw it or export it as Verilog. Because all of these start from the same design, they always describe the same circuit.
+`CIRCT.compile` turns a component into a **design**, a checked circuit with fixed widths, memory contents and pins. The Ruby SDK calls a [shared Rust compiler](./custom-frontends.md#use-the-native-compiler) through the C API of `libcirctio`. You can simulate the design, draw it or export it as Verilog.
 
 <figure class="circuit-figure">
   <div class="drawing">
     <div class="bank">
-      <a class="node" href="../reference/compiler.md#compile-firrtl"><span>Ruby or FIRRTL</span><small>Lower with firtool</small></a>
+      <a class="node" href="../reference/compiler.md#compile-firrtl"><span>Ruby or FIRRTL</span><small>Lower with CIRCT</small></a>
       <a class="node" href="../synthesis/legacy-ip-integration.md"><span>HDL</span><small>Import sources</small></a>
       <a class="node" href="./circt-ir-overview.md"><span>MLIR</span><small>Read text or bytes</small></a>
     </div>
@@ -39,14 +39,18 @@ tags:
 
 | Step | What happens | If something looks wrong, check |
 | --- | --- | --- |
-| 1. Build the circuit (elaboration) | Ruby runs your class with its parameters and connects the components inside it | Port widths, instance names and parameter values |
-| 2. Write FIRRTL | The Ruby frontend describes the circuit in [FIRRTL](../reference/glossary.md#firrtl), a hardware language used by compilers | Module names, source locations and memory contents |
-| 3. Translate to hardware MLIR | LLVM CIRCT's `firtool` works out any missing widths and turns the circuit into basic hardware operations | Register resets |
-| 4. Verify | The compiler checks that every operation is well formed and saves the result as bytecode | The compiler version, error messages and unknown operations |
-| 5. Read the result | Ruby loads the checked modules so that you can inspect them | The top module's pins |
+| 1. Run generators | Ruby runs the component code and sends the ports, expressions, connections, state and source locations to Rust in a batch | Instance names and parameter values |
+| 2. Build the circuit | The Rust builder specializes modules, checks widths and drivers, and emits annotated [FIRRTL](../reference/glossary.md#firrtl) | Port widths, register resets and initial memory contents |
+| 3. Translate to hardware MLIR | `firtool` parses the circuit. CIRCT passes infer types and lower the circuit to hardware operations. A worker restores parameters, initial values and named ROMs from annotations. | The emitted FIRRTL and source locations |
+| 4. Verify | `circt-opt` verifies the hardware and emits bytecode | The compiler version, error messages and unknown operations |
+| 5. Read the result | Rust selects the top and exposes typed views of the verified hierarchy to clients | The top module's pins |
 | 6. Prepare the output | The design becomes a simulation model, a netlist or Verilog | What the simulator supports, and your test vectors |
 
-Not every design goes through all six. A tool that already produces [FIRRTL](../reference/compiler.md#compile-firrtl) starts at step 3, and imported Verilog or existing MLIR starts at step 4. The Ruby interpreter skips compilation altogether and runs your class directly.
+The construction batch exists only during compilation. The design owns verified hardware MLIR. A frontend that already produces [FIRRTL](../reference/compiler.md#compile-firrtl) starts at step 3. Hardware MLIR goes straight to verification. Verilog and staged VHDL take a [separate path](../reference/import.md#source-preparation) to hardware MLIR.
+
+LLVM and CIRCT run in separate processes. The workers `circt-worker`, `circt-host` and `circt-host-import` handle lowering, typed inspection and import passes. This keeps their LLVM libraries out of the calling process, where a simulator may load a different version.
+
+The [Ruby interpreter](../installation/getting-started.md#test-a-one-bit-inverter) runs your components directly in Ruby, including in IRB. It skips all six steps. Run the same [test vectors](../tools/verification.md) against the interpreter and a compiled session to check that they agree.
 
 <a id="specializing-an-interface-at-elaboration"></a>
 

@@ -9,6 +9,7 @@ alongside the SDK, compiler, simulation engines and applications they describe.
 | Building a circuit in Ruby | [Guides](docs/public/index.md) · [Install](docs/public/installation/getting-started.md) · [Build your first circuit](docs/public/installation/first-circuit.md) |
 | Checking an API, port or clock edge | [Technical reference](docs/public/reference/index.md) · [Component library](docs/public/components/index.md) |
 | Debugging a system | [Processors and systems](docs/public/reference/index.md#processors-and-systems) · [Web simulator](docs/public/reference/web-simulator.md) · [Books](https://circt.io/books/) |
+| Integrating a language | [Native compiler in Rust and C](docs/contributing/native-core.md) · [Ruby frontend registration](docs/public/architecture/custom-frontends.md) |
 | Working on the toolchain | [Contributor procedures](docs/contributing/index.md) · [Documentation map](docs/contributing/coverage.md) |
 
 Only [docs/public](docs/public/) is published as documentation. The site
@@ -20,18 +21,23 @@ Use the site to run the circuits embedded in these guides.
 ```mermaid
 flowchart TD
   Ruby["Ruby component"] --> Ref["Ruby reference interpreter"]
-  Ruby --> Emit["Ruby elaboration"]
-  Emit --> FIR["FIRRTL circuit with source locations"]
+  Ruby --> ABI["Construction batch via C ABI"]
+  ABI --> Builder["Rust builder"]
+  Client["Rust frontend"] --> Builder
+  Builder --> FIR["FIRRTL circuit with source locations"]
   External["External FIRRTL"] --> FIR
-  FIR --> Lower["CIRCT firtool and SDK metadata restoration"]
+  FIR --> Lower["firtool parser and isolated CIRCT passes"]
   Lower --> MLIR["HW / Comb / Seq MLIR text or bytecode"]
   Direct["Hardware MLIR frontend"] --> MLIR
   HDL["Verilog, SystemVerilog and staged VHDL"] --> Tools["circt-verilog, GHDL and host passes"]
   Tools --> MLIR
-  MLIR --> Check["Pinned CIRCT verification and typed host"]
+  MLIR --> Check["CIRCT verification and typed inspection"]
   Check --> Design["Verified design, selected top and source locations"]
-  Design --> Report["Import report"]
-  Report --> Raise["Raise to editable Ruby"]
+  SVSource["Verilog or SystemVerilog"] --> Facts["Moore and Slang"]
+  Facts --> Report["Rust recovery plan"]
+  External --> Report
+  Design --> Report
+  Report --> Raise["Print editable Ruby"]
   Raise --> Ruby
   Design --> Synth["CIRCT synthesis and gate lowering"]
   Synth --> Lanes["Gate simulator"]
@@ -55,8 +61,8 @@ flowchart TD
   UI --> Desktop["Desktop bundle"]
 ```
 
-The [FIRRTL frontend](docs/public/reference/compiler.md#compile-firrtl) accepts a complete circuit from Ruby or another tool. HDL import and direct hardware MLIR meet it at the verified design. A design carries its verified bytecode, selected top and source information.
-Compiling a new one requires the pinned CIRCT release. A saved model can run
+The [native compiler](docs/public/architecture/compilation-pipeline.md) accepts a typed construction batch, FIRRTL or hardware MLIR. It also compiles HDL directly. To preserve editable parameters, [raise source](docs/public/reference/import.md#generate-ruby-from-source) before lowering.
+Compiling a new design requires the pinned CIRCT release. A saved model can run
 with the corresponding runtime and compatible target. The
 [artifact contracts](https://github.com/circtio/circt-contracts) describe model identity,
 debug information and the binary execution plan used by Rust.

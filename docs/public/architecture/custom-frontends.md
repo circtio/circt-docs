@@ -10,6 +10,20 @@ A frontend turns some kind of input into hardware. You can add your own if your 
 
 You may not need one. If your tool can already write [FIRRTL](../reference/compiler.md#compile-firrtl) or MLIR, pass that text to the built-in `:firrtl` or `:mlir` frontend.
 
+## Use the native compiler
+
+The [Rust compiler](https://github.com/circtio/circt-host) can run independently of Ruby. Pick the input closest to what your language produces.
+
+| Start with | Rust input for `Context::compile` | C format for `circtio_compile` |
+| --- | --- | --- |
+| A [typed circuit](https://github.com/circtio/circt-host/blob/main/crates/circt-builder/README.md) with ports, expressions, registers and hierarchy | `Input::Builder` | `CIRCTIO_BUILDER` |
+| FIRRTL text | `Input::Firrtl` | `CIRCTIO_FIRRTL` |
+| Hardware MLIR text or bytecode | `Input::Mlir` | `CIRCTIO_MLIR` |
+
+Keep language-specific generators and source locations in the frontend. A builder client sends a complete circuit in one call. The shared compiler checks the hardware, emits FIRRTL and returns a verified design. Each backend chooses how to prepare that design for execution.
+
+The [Rust adder](https://github.com/circtio/circt-host/blob/main/crates/circt-core/examples/compile.rs) shows how to construct a design and replay its FIRRTL. The [C incrementer](https://github.com/circtio/circt-host/blob/main/test/design.c) queries its hardware and execution plan through [ABI 1](https://github.com/circtio/circt-host/blob/main/ABI.md). For an extension inside a Ruby application, use the registration API below.
+
 <a id="register-a-parameterized-inverter-frontend"></a>
 
 ## Compile from a number

@@ -106,7 +106,7 @@ For one component, give its [name](./cli.md#component-names), `--lang` and `--ou
 | `--scope lib` | Only the component library |
 | `--scope examples` | Only the CPU8 and MOS 6502 examples, if their gems are installed |
 | `--scope all` | Both. This is the default for `--all`. |
-| `--tool PATH`, `--tool-arg ARG` | Use another `firtool`, or pass it an option. Verilog only. Repeat `--tool-arg` for more options. |
+| `--tool PATH`, `--tool-arg ARG` | Select `firtool` from the pinned CIRCT release or pass it an option. Verilog only. Repeat `--tool-arg` for more options. |
 | `--clean` | Deletes files from the two default directories, whatever `--out` says. Add `--lang` to clean only one of them. |
 
 If one component fails, `--all` continues with the rest, and the exit status then shows an error. In a script, export to an empty directory and check the exit status before using the files.
@@ -115,7 +115,7 @@ If one component fails, `--all` continues with the rest, and the exit status the
 
 ## Import from the command line
 
-`circt import` converts existing hardware to Ruby. It works in two steps, which you can also run separately if you want to look at the result in between:
+`circt import` converts existing hardware to Ruby. Use [source-aware Verilog or FIRRTL import](./import.md#generate-ruby-from-source) to recover the circuit before lowering. For the hardware MLIR route, you can inspect the intermediate file by running two commands.
 
 1. Convert the source to MLIR.
 2. Create Ruby files from the MLIR. The options call this "raising".

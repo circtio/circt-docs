@@ -56,7 +56,9 @@ ruby inverter.rb
 
 Inside `behavior`, `<=` connects an output to an expression. The rest of the program is the test. It sets a pin with `set_input`, lets the circuit settle with `propagate` and reads the result with `get_output`. If you replace `~a` with `a`, the first check fails because the output is 0 for a low input.
 
-To try other inputs interactively, open `irb -rcirct/dsl`.
+To try other inputs interactively, run `irb -r ./inverter.rb` in the same directory. Create a new gate with `gate = Inverter.new('shell')`, then call `set_input`, `propagate` and `get_output` on it. To start with just the DSL, run `irb -rcirct/dsl`.
+
+This is the **Ruby reference interpreter**. It runs without Cargo, `libcirctio` or LLVM CIRCT. The [native interpreter](./dev-environment.md#build-the-native-simulation-engines) runs a compiled design. You can [test both](../tools/verification.md) with the same inputs.
 
 ## Run the examples
 
