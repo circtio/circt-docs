@@ -1,24 +1,96 @@
 ---
-title: "Find edges with NVIDIA NVDLA"
+title: "Recognize handwritten digits with NVIDIA NVDLA"
 tags:
   - showcase
   - import
   - simulation
 ---
 
-[Open the filter demo](https://circt.io/simulator/?runner=nvdla&demo=filters).
-The left grid shows an 8 × 8 letter A. On the right, each pixel appears
-when a memory write arrives from the accelerator. Select a pixel or move
-with the arrow keys to see which inputs contributed to it.
+[Open the MNIST demo](https://circt.io/simulator/?runner=nvdla&demo=mnist).
+The first image is a handwritten seven from the MNIST test set. A
+convolutional neural network (CNN) computes ten scores. The largest
+score, 64, belongs to **7**. Choose another digit above the image to
+run the same weights on a different sample.
 
 The [open NVDLA hardware](https://github.com/nvdla/hw/tree/1a65f1f5b48268accaa47c95f95c2601918be095)
-implements several operations used in neural networks. This example
-configures one direct convolution on `nv_small`, which has 64 signed
+executes all five layers in your browser. This example uses `nv_small` with 64 signed
 8-bit multiply-accumulate lanes. NVIDIA’s [DLA product page](https://developer.nvidia.com/deep-learning-accelerator)
 describes the accelerators in current devices. This simulation targets
 the public RTL revision linked above.
 
+## Try your own handwriting
+
+1. Select **Draw**. Write one large digit with a mouse, pen or finger.
+   With the keyboard, move the pen using the arrow keys. Press Space
+   to start or stop a stroke. Delete clears the pad.
+2. Select **Classify** or press Enter on the pad. The simulator scales
+   the ink to fit a 20 × 20 box, centers its mass in a 28 × 28 image
+   and sends that image to the simulated board.
+3. Look at the image the network received. The bars show signed 8-bit
+   scores. The vertical line is zero. Longer bars to the right mean
+   higher scores. Compare their order to find the second choice.
+4. Select **Draw** again to try a different shape. For example, try a
+   loop with a short tail and then with a long tail. Compare the scores
+   for 0, 6 and 9.
+
+**Reset** keeps your last submitted drawing so you can step through
+the same run. A sample selection or page reload discards the drawing.
+The simulator keeps your handwriting local. **Share** includes only
+the board settings and any selected built-in sample.
+
+## Read the scores and feature maps
+
+The input starts at `0x0000`. Each grayscale byte shifts right by one
+bit to fit the positive INT8 range. With the seven selected, open
+**Feature maps** and compare the first and fourth layers. Each thumbnail
+shows one channel. Brighter pixels indicate stronger responses. Each
+layer reads the preceding layer’s output from memory.
+
+| Layer | Convolution | Output | Address |
+| --- | --- | --- | --- |
+| 1 | 5 × 5 | 24 × 24 × 8 | `0x2000` |
+| 2 | 4 × 4, stride 2 | 11 × 11 × 16 | `0x4000` |
+| 3 | 3 × 3 | 9 × 9 × 16 | `0x5000` |
+| 4 | 3 × 3, stride 2 | 4 × 4 × 24 | `0x6000` |
+| 5 | 4 × 4 | Ten scores | `0x7000` |
+
+In the first four layers, the single data processor (SDP) sets negative
+responses to zero. This operation is called ReLU. The final layer keeps
+negative values. Open **Memory** at `0x7000` to inspect the scores for
+0 through 9. For the seven, the byte at `0x7007` is `0x40` (64). The
+byte at `0x7000` is `0xE0` (−32).
+
+**Hardware verified** means that the board observed five completion
+interrupts and checked all 8,240 output bytes against a separate
+calculation. This includes six padding bytes after the ten scores.
+Check **Prediction** against the label or the digit you drew separately.
+The trained INT8 model recognized 9,940 of 10,000 images on the
+standard MNIST test split. Accuracy on your drawings may differ.
+
+The simulation takes 39,455 clocks including reset and data movement.
+Select **CNN code** for the layer configuration and weight layout.
+**Model source** includes the 11,848 trained weights, example images,
+hardware, training script and rebuild instructions.
+
+## Stop after the first layer
+
+1. Select **Reset**, then open **Waveforms**. Under **Breakpoints**,
+   enter `layers_done` as the signal and `1` as its value. Select **Add**.
+2. Return to **System** and select **Run**. At clock 25,073, the board
+   has checked 4,608 bytes. Choose **Layer 1** under **Feature maps**.
+   Its eight channels respond to different parts of the strokes. The
+   scores stay blank until the last layer finishes.
+3. In **Waveforms**, select **Clear** under **Breakpoints**. Return to
+   **System** and select **Run** to finish. To pause at a later layer
+   instead, add a breakpoint with a value of `2`, `3` or `4` before
+   resuming.
+
 ## Trace one bright pixel
+
+For a closer look at one convolution, [open the filter demo](https://circt.io/simulator/?runner=nvdla&demo=filters).
+The left grid shows an 8 × 8 letter A. On the right, each pixel appears
+when a memory write arrives from the accelerator. Select a pixel or move
+with the arrow keys to see which inputs contributed to it.
 
 Choose **Identity**. The center coefficient is 1 and the other eight are
 zero, so the output matches the input. Choose **Edges** and select pixel
@@ -86,10 +158,10 @@ and configuration.
 ## Check the hardware in Ruby
 
 From the [workspace](../installation/dev-environment.md), run
-`ruby --disable-gems examples/nvdla/bin/nvdla demo`. This steps one
-editable multiply-accumulate unit in the Ruby interpreter. With all
-eight lanes enabled, the dot product is −31. Mask the high four lanes
-to get −3 or the low four lanes to get −28.
+`ruby --disable-gems examples/nvdla/bin/nvdla demo`. This prints the
+first test image. Ruby computes the first four layers and clocks an
+editable eight-lane multiply-accumulate unit for the final layer.
+Compare the ten printed scores with the simulator.
 
 To check the full design, install the pinned compiler, Verilator 5.048,
 a C++ compiler, Make, cpp, Perl and Python with `pyslang==10.0.0`. Set
@@ -107,8 +179,10 @@ The reference uses NVIDIA’s generated Verilog with its FPGA memory
 models. The second build exports the complete editable Ruby hierarchy
 through FIRRTL. Both receive the same requests. The comparison checks
 each accepted transaction at the same clock, and a separate Ruby
-calculation checks the signed results. The sweep combines three filters
-with four input tensors. It exercises the direct INT8 path.
+calculation checks the signed results. The sweep exercises all ten MNIST
+samples and twelve single-layer filter cases.
 
 See the [source and build notes](https://github.com/circtio/circt-workspace/tree/main/examples/nvdla)
-for the memory model, license, and instructions for editing the circuit.
+for the memory model, [training and evaluation instructions](https://github.com/circtio/circt-workspace/tree/main/examples/nvdla#reproduce-the-model-and-accuracy)
+and license. The sample images come from MNIST by Yann LeCun, Corinna
+Cortes and Christopher J.C. Burges under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

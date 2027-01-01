@@ -30,7 +30,7 @@ The browser workloads are different from the native summation tests below.
 Compare clock counts within one board. These clock counts measure the
 simulated hardware. They do not measure elapsed time on your computer.
 See also the [T1 barrier](../showcase/open-sparc-t1.md) and the
-[NVDLA convolution](../showcase/nvdla.md).
+[NVDLA digit recognizer](../showcase/nvdla.md).
 
 ## Run the Ruby demos
 

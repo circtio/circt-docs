@@ -74,7 +74,7 @@ Add `?runner=` and an ID to the address to open a system directly. Without it, o
 | [`sparc_t2`](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | One OpenSPARC T2 core draws and inverts rows on up to eight strands | Verilator |
 | [`a2o`](https://circt.io/simulator/?runner=a2o&demo=chains) | IBM A2O runs one or four multiply chains | Verilator |
 | [`boom`](https://circt.io/simulator/?runner=boom&demo=pixels) | SonicBOOM counts set bits and reports branch recoveries | Verilator |
-| [`nvdla`](https://circt.io/simulator/?runner=nvdla&demo=filters) | [NVIDIA NVDLA](../showcase/nvdla.md) filters an 8 × 8 image and checks all eight channels | Verilator |
+| [`nvdla`](https://circt.io/simulator/?runner=nvdla&demo=mnist) | [NVIDIA NVDLA](../showcase/nvdla.md) runs a five-layer CNN on an MNIST sample or your drawing | Verilator |
 
 If you change the system, the engine you chose stays selected if the new system supports it. Check it before you compare speeds.
 
@@ -92,10 +92,16 @@ For example, [BOOM with alternating pixels](https://circt.io/simulator/?runner=b
 starts the same loop with a regular pattern.
 
 **Verified** means the board observed the expected results. Memory is
-read-only for these experiments. **Assembly** or **Layer code** opens
+read-only for these experiments. **Assembly**, **CNN code** or **Layer code** opens
 the program. Use **Model source** for the complete, rebuildable source.
 The T1 **Recorded run** slider shows a separate native run and leaves
 the live simulation paused.
+
+On [NVDLA](../showcase/nvdla.md), **Draw** opens a handwriting pad.
+Select **Classify** to run the CNN. **Hardware verified** checks the
+arithmetic for that image. Compare the predicted digit with what you
+wrote. Use [Inspect filters](https://circt.io/simulator/?runner=nvdla&demo=filters)
+for a single convolution with editable channel selections.
 
 <a id="clock-and-run-control"></a>
 
