@@ -36,7 +36,7 @@ The [Game Boy](./web-simulator-game-boy.md) has its own [worker for playback](ht
 | Model of a system, its description, source code and schematic | `assets/fixtures/<runner>/ir/`, for example `apple2.rhdp` and `apple2.json` |
 | Compiled engines (WebAssembly) | `assets/pkg/` |
 | Programs for RISC-V | `assets/fixtures/riscv/software/bin/` |
-| T1, T2, A2O, BOOM and NVDLA signals, workload, hierarchy, notices and source | `assets/processors/<runner>/` |
+| Processor and [historical system](./historical-systems.md) signals, programs, hierarchy, notices and source | `assets/processors/<runner>/` |
 
 > [!WARNING]
 > Always update these files together, along with the worker scripts. An engine compiled for another system can load without an error and then run the wrong circuit.
@@ -78,6 +78,24 @@ for the source archives and compiler versions.
 ```sh
 bundle exec ruby web/tools/processors/verify.rb --fresh "$PWD" sparc_t1 sparc_t2 a2o boom nvdla
 ```
+
+## Interactive historical systems
+
+The [twelve historical boards](./historical-systems.md) use the processor worker
+with an extra output buffer. Each update transfers a copy of the pixels,
+terminal bytes, audio samples or instrument data alongside the current pins.
+The UI never writes into the model's memory. The panel sends controller and
+switch values back through a worker command. The host holds short button
+presses through the next simulated poll.
+
+The host validates local media before replacing a board. Reset retains the
+active image in the worker. Eject requests a new board with its built-in
+image. No local media is added to share links or gallery previews.
+
+The structural view follows direct connections in the top two levels of
+Verilator's elaborated design. Repeated gate arrays show representative
+instances. Clock and memory timing, FPGA substitutions and host peripherals
+are documented in the corresponding source archive.
 
 ## Check the AO486 and SPARC64 models
 

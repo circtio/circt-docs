@@ -8,7 +8,7 @@ tags:
 
 This page describes the controls of the [web simulator](https://circt.io/simulator/), and the systems you can open in it. If you haven't used it before, start with [Browser simulator](../simulation/browser-simulation.md).
 
-There are two more pages: [Game Boy in the browser](./web-simulator-game-boy.md) and [How the web simulator works](./web-simulator-internals.md). To put a circuit in a page of your own, see [Embedding circuits in a web page](../tools/embedding.md).
+See also [Run historical hardware](./historical-systems.md), [Game Boy in the browser](./web-simulator-game-boy.md) and [How the web simulator works](./web-simulator-internals.md). To put a circuit in a page of your own, see [Embedding circuits in a web page](../tools/embedding.md).
 
 <a id="load-a-ruby-circuit"></a>
 
@@ -75,6 +75,20 @@ Add `?runner=` and an ID to the address to open a system directly. Without it, o
 | [`a2o`](https://circt.io/simulator/?runner=a2o&demo=chains) | IBM A2O runs one or four multiply chains | Verilator |
 | [`boom`](https://circt.io/simulator/?runner=boom&demo=pixels) | SonicBOOM counts set bits and reports branch recoveries | Verilator |
 | [`nvdla`](https://circt.io/simulator/?runner=nvdla&demo=mnist) | [NVIDIA NVDLA](../showcase/nvdla.md) runs a five-layer CNN on an MNIST sample or your drawing | Verilator |
+| [`atari2600`](https://circt.io/simulator/?runner=atari2600&demo=harvest) | 6502, TIA, PIA and RAM run Orbit Harvest | Verilator |
+| [`apollo`](https://circt.io/simulator/?runner=apollo&demo=luminary) | Apollo Guidance Computer starts Luminary 099 | Verilator |
+| [`cray1`](https://circt.io/simulator/?runner=cray1&demo=wake) | Cray VI doubles a 64-word vector | Verilator |
+| [`pdp1`](https://circt.io/simulator/?runner=pdp1&demo=figures) | PDP-1 draws a figure on a point display | Verilator |
+| [`amiga`](https://circt.io/simulator/?runner=amiga&demo=cove) | Minimig-AGA runs Copper Cove on an FX68K | Verilator |
+| [`i4004`](https://circt.io/simulator/?runner=i4004&demo=fibonacci) | 4004, 4001 and 4002 compute Fibonacci terms | Verilator |
+| [`ym2151`](https://circt.io/simulator/?runner=ym2151&demo=operators) | JT51 emits an isolated four-operator test tone | Verilator |
+| [`pdp11`](https://circt.io/simulator/?runner=pdp11&demo=rule90) | W11a sends a Rule 90 pattern through the DL11 | Verilator |
+| [`psx`](https://circt.io/simulator/?runner=psx&demo=prism) | MiSTer PSX projects and shades a crystal | Verilator |
+| [`hp35`](https://circt.io/simulator/?runner=hp35&demo=hypotenuse) | HP-35 computes a hypotenuse and accepts key presses | Verilator |
+| [`altair8800`](https://circt.io/simulator/?runner=altair8800&demo=ribbon) | 8080, front panel and 88-2SIO print a moving ribbon | Verilator |
+| [`snes`](https://circt.io/simulator/?runner=snes&demo=grove) | MiSTer SNES runs Firefly Grove from a LoROM cartridge | Verilator |
+
+For the [twelve historical systems](./historical-systems.md), choose **Demos → Historic**. **Game ROMs** shows the four open programs and a preview of each machine’s video.
 
 If you change the system, the engine you chose stays selected if the new system supports it. Check it before you compare speeds.
 

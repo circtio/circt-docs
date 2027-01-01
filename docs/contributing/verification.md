@@ -248,6 +248,21 @@ exports each Ruby system and compares the FIRRTL and SystemVerilog to
 the inputs recorded in its web package. Pass one or more runner IDs
 after `"$PWD"` to check a subset.
 
+### Historical systems
+
+The [historical examples](../public/reference/historical-systems.md) use
+pinned HDL. The workspace check below runs without the HDL submodules.
+Use the [rebuild procedure](https://github.com/circtio/circt-workspace/tree/main/examples/common/retro)
+to compare a native run and two WebAssembly runs with one of the original designs.
+
+```sh
+bundle exec rspec spec/examples/historic_spec.rb
+python3 examples/common/retro/bindings.py --check
+cd packages/circt-web
+bun test test/components/processors/history.test.ts
+RHDL_REQUIRE_CHROMIUM=1 RHDL_TEST_DIST_ONLY=1 bun test test/integration/historical.test.ts
+```
+
 ### Eight-core OpenSPARC T1
 
 Start with `bundle exec rake 'spec:short[sparc_t1]'` for import, build
