@@ -60,11 +60,11 @@ Saved games are lost when you close the page. **Prince of Persia** loads the inc
 
 ## Speed and playback
 
-The game runs at the speed of a real Game Boy, even on a faster screen. It pauses while the browser tab is hidden.
+The default **Max** speed lets the simulation run as fast as your browser allows. Choose **Normal** to play at the original Game Boy speed, about 59.73 frames per second, if your computer can keep up. **Slow** targets one eighth of that clock rate. The simulation pauses while the browser tab is hidden.
 
 **Scheduled Verilator** is faster, because it calculates only the parts of the hardware that can change. Turn it off if you want to rule it out as the cause of a problem. The hardware is the same either way.
 
-To play smoothly, the simulator prepares up to three frames in advance. This delays your input by about 50 ms.
+At **Normal** speed, the simulator prepares up to three frames in advance. This delays your input by about 50 ms.
 
 If you pause, frames that haven't been shown are thrown away, and the debugger continues from the last one you saw. While you use breakpoints, they are checked after every dot, which is slower.
 
