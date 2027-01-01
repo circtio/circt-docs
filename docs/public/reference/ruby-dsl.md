@@ -193,7 +193,9 @@ To extend a signed byte to 16 bits, repeat bit 7 eight times and join the byte a
 
 ## Choose between values
 
-`mux(test, high, low)` gives `high` when the one-bit `test` is 1, and `low` otherwise. `if_else` is another name for the same thing. Make both values the same width. Otherwise Ruby can use the width of the chosen one while compiled hardware uses the wider.
+In a `behavior` block, `mux(test, high, low)` gives `high` when the one-bit `test` is 1, and `low` otherwise. `if_else` does the same thing. Both the Ruby interpreter and compiled hardware use the wider arm for the result width. For example, `cat(flag, mux(test, 1, byte))` puts `flag` at bit 8 whenever `byte` is eight bits wide, even when the selector picks `1`.
+
+A plain negative integer uses the result width. With an eight-bit `byte`, `mux(test, -1, byte)` produces `0xff` when selected. To specify a four-bit pattern, use `mux(test, lit(-1, width: 4), byte)`. Selecting that literal produces `0x0f`.
 
 `case_select(selector, choices, default: 0)` chooses from a list. Each key is a number or a group such as `[0, 2]`. The first match wins, and the default covers everything else. The result is as wide as the widest choice. The selector is unsigned, and a key that doesn't fit in it can never match.
 
@@ -261,7 +263,9 @@ When you test a component in Ruby, call `propagate` once with the clock low and 
 
 Clocked blocks have two methods of their own.
 
-- `case_of(selector, choices)` is like `case_select`, but the default goes inside the list as `default:`. The result is as wide as the first choice, or eight bits if that is a plain number.
+- Clocked `mux` and `if_else` retain the true arm's width. For an eight-bit `byte`, write `cat(flag, mux(test, lit(1, width: 8), byte))` to put `flag` at bit 8. A plain `1` would put it at bit 1.
+- In a clocked assignment, `q <= -1` retains the one-bit literal and sets an eight-bit register to `0x01`. Use `q <= lit(-1, width: 8)` for an eight-bit mask of ones.
+- Clocked `case_select` and `case_of` use the width of the first choice, or eight bits if that is a plain number. With `case_of(selector, choices)`, put the default inside the list as `default:`.
 - `if_chain(width: n)` tests conditions in order. Add `when_cond(condition, value)` for each and end with `else_val(value)`. If you leave out `else_val`, the result is zero, so write `else_val(q)` to keep a register's value.
 
 This example is the address register of a small processor. A jump (`redirect`) has priority over waiting (`stall`), and `format` says how many bytes to move forward. `previous` always holds the address from before the last edge.
