@@ -27,6 +27,12 @@ four times. After all 32 good traps the live worker advances another
 128 clocks, then checks the barrier byte and 32 four-byte words in the
 L2 arrays. The run finishes at monitored clock 27,168.
 
+Open **Hierarchy** during a live run to see a chart for each core. The
+chart shows changes sampled over the last six seconds of running time.
+The count below the core name shows how many of its four strands have
+reached the latest milestone. After the last trap, each core still reads
+**4/4 passed** as the board finishes the outstanding writes and checks L2.
+
 <a id="select-a-data-input"></a>
 
 ## Change a small part
