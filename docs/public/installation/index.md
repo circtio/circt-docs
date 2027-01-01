@@ -9,7 +9,7 @@ If you are new here, start with [Getting started](./getting-started.md).
 | What you want to do | What you need | Guide |
 | --- | --- | --- |
 | Try a ready-made circuit | A browser with WebAssembly | [Browser simulator](../simulation/browser-simulation.md) |
-| Write and test a circuit | Ruby 3.1 or later and the `circt-dsl` gem | [Getting started](./getting-started.md) |
+| Write and test a circuit | Ruby 3.1 or later and `circt-sim-ruby` from the workspace, or `circt-dsl` in the published preview | [Getting started](./getting-started.md) |
 | Add a clock, enable and reset | The same | [Build your first circuit](./first-circuit.md) |
 | Use the component library, boards or debugger | The `circt` gem, plus `circt-examples` for boards | [Ruby SDK](./ruby-sdk.md) |
 | Work on the SDK itself | Git with symbolic links, and Ruby | [Get the workspace](./getting-started.md#get-the-workspace) |

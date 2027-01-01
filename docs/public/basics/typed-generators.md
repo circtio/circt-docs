@@ -11,6 +11,10 @@ You need to preserve the carry and keep the result stable until the
 consumer accepts it. This guide builds that circuit and tests the first
 cycle in which the buffer can accept another request.
 
+## Moving between the two Ruby syntaxes
+
+Both `CIRCT::Component` and `CIRCT::TypedRawComponent` compile through the same typed builder. Keep existing component declarations and arithmetic as written. With two four-bit inputs, the original DSL's `a + b` can drive a five-bit sum. In a typed generator, use `a.add_full(b)` for that result. Typed `a + b` wraps to four bits. Keep one syntax per hierarchy.
+
 Use the [workspace](../installation/getting-started.md#get-the-workspace)
 with its pinned submodules. Run the complete
 [buffered adder](https://github.com/circtio/circt-docs/blob/main/examples/typed.rb)

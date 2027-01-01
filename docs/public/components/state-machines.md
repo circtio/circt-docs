@@ -71,16 +71,24 @@ busy: 0 1 1 0
 
 The last test sets `start` and `done` together. The controller was already busy, so only `done` matters and it returns to idle.
 
-The helper has a few more options for simulation. `output_state` makes the current state visible on an output, `after: n` waits for a number of clock edges, and `when_cond:` accepts a block of Ruby code. If you plan to compile the design, don't use the last two: Ruby code can't be turned into hardware, and delays should be written as counters.
+Use `output_state` to expose the current state and `after: n` to wait for a number of clock edges. The workspace compiler generates a counter for the delay. It also preserves the priority of transitions and retains any output omitted by a state. Use a signal for `when_cond:` when you plan to compile. A Ruby `Proc` can still run in the reference interpreter.
 
-> [!WARNING]
-> Use this helper only for simulation in Ruby. A state machine written with it can compile without an error and still lose its transitions. For a controller you plan to compile or export, write the state register yourself, as in the next section, and then test the compiled version.
+With the [native interpreter](../installation/dev-environment.md#build-the-native-simulation-engines) built, run the same checks on generated hardware.
+
+<!-- test:compiled -->
+```ruby
+require_relative 'transaction'
+require 'circt/sim/rust'
+
+design = CIRCT.compile(Transaction, frontend: :ruby, fresh: true)
+CIRCT::Session.open(design, backend: :interpreter) { |sim| check_transaction(sim) }
+```
 
 <a id="make-the-state-register-explicit"></a>
 
 ## Write a state machine you can compile
 
-To compile a state machine, store the state in a register and describe the next state with ordinary logic. With only two states, one bit is enough. Save this second file as `busy_bit.rb` beside the first one and run `ruby busy_bit.rb`. It reuses the same checks.
+You can also describe the same controller with a register and ordinary logic. With only two states, one bit is enough. Save this second file as `busy_bit.rb` beside the first one and run `ruby busy_bit.rb`. It reuses the same checks.
 
 ```ruby
 require_relative 'transaction'
