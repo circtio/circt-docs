@@ -12,9 +12,8 @@ consumer accepts it. This guide builds that circuit and tests the first
 cycle in which the buffer can accept another request.
 
 Use the [workspace](../installation/getting-started.md#get-the-workspace)
-on `codex/chisel-parity` with its pinned submodules. The released gems
-predate the typed API. Run the complete
-[buffered adder](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/examples/typed.rb)
+with its pinned submodules. Run the complete
+[buffered adder](https://github.com/circtio/circt-docs/blob/main/examples/typed.rb)
 from the workspace root.
 
 ```sh
@@ -22,12 +21,15 @@ bundle exec ruby packages/circt-docs/examples/typed.rb
 ```
 
 The default run uses Ruby. It requires no Scala, CIRCT tools or native
-simulator. For an interactive session, start `bundle exec irb` and enter
-the following code.
+simulator. Save the first block as `buffered_adder.rb` and the test as
+`test_adder.rb` in the same directory. Run `bundle exec ruby test_adder.rb`.
+For an interactive session, start `bundle exec irb -r ./buffered_adder.rb`
+and enter the test, starting with `dut =`.
 
 ## Declare the two interfaces
 
 ```ruby
+# buffered_adder.rb
 require 'circt/components'
 require 'circt/test'
 
@@ -58,6 +60,9 @@ the output data forward and sends the consumer's `ready` back to the queue.
 ## Hold a result under backpressure
 
 ```ruby
+# test_adder.rb
+require_relative 'buffered_adder'
+
 dut = BufferedAdder.new(bits: 4).reset
 dut.poke(:results, ready: false)
 dut.poke(:requests, valid: true, bits: {a: 15, b: 1})

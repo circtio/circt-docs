@@ -9,10 +9,10 @@ tags:
 # Chisel 7.17 compatibility
 
 This page covers the opt-in [typed Ruby generators](../basics/typed-generators.md)
-on the `codex/chisel-parity` branches. It describes equivalent hardware
+in the workspace. It describes equivalent hardware
 and testing capabilities. Ruby program structure, names and overloads
 differ from Scala. Existing `CIRCT::Component` designs keep their original
-semantics. The published gems predate these changes.
+semantics.
 
 ## Reading the evidence
 
