@@ -74,7 +74,7 @@ If you plan to replace existing hardware with an exported module, test the reset
 ## Export FIRRTL
 
 > [!WARNING]
-> This needs the workspace. The gem on RubyGems, `0.1.0.pre.1`, is too old to export FIRRTL.
+> Install `circt` version `0.2.0.pre.1` and the [pinned compiler tools](../installation/dev-environment.md) to use FIRRTL.
 
 ```sh
 bundle exec circt export --lang firrtl --out build/rtl --top MyCounter CIRCT::HDL::Counter

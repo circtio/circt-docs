@@ -18,7 +18,9 @@ signal names and serialized representations may change.
 
 ## Update your packages
 
-If you used the `0.0.1.pre.1` verifier, update your Gemfile to the [full SDK](../installation/ruby-sdk.md) at `0.1.0.pre.1` and install matching board gems. The `rhdl` gem on RubyGems belongs to a different project, so don't install it. For source builds, use the [pinned workspace](../installation/getting-started.md#get-the-workspace) and its local Gemfile to keep all packages on compatible revisions.
+Update your Gemfile to the [full SDK](../installation/ruby-sdk.md) at `0.2.0.pre.1` and install matching board gems. If you used `circt-dsl` for simulation in `0.1.0.pre.1`, add `gem 'circt-sim-ruby', '0.2.0.pre.1'`. The full SDK already includes the simulator.
+
+The `rhdl` gem on RubyGems belongs to a different project, so don't install it. For source builds, use the [pinned workspace](../installation/getting-started.md#get-the-workspace) and its local Gemfile to keep all packages on compatible revisions.
 
 `require 'rhdl'` still works for existing code. In new code, load only what you need: `circt/dsl` to write components, `circt/components` for the component library, or a single board such as `circt/examples/cpu8`. The [Ruby SDK page](../installation/ruby-sdk.md#what-each-package-provides) lists every entry point.
 
@@ -57,7 +59,7 @@ It checks both output bits, so it would also catch a swapped sum and carry.
 | Export SystemVerilog | `CIRCT::Codegen.verilog(design)` |
 | Export a selection of generators | `CIRCT::Codegen.export_to_files(classes, directory)` or [the CLI catalog](../reference/export.md#single-and-batch-exports) |
 
-In the source checkout, [FIRRTL](../reference/compiler.md#compile-firrtl) and MLIR text exports both include child definitions. The RubyGems release `0.1.0.pre.1` predates this change.
+In `0.2.0.pre.1`, [FIRRTL](../reference/compiler.md#compile-firrtl) and MLIR text exports both include child definitions.
 
 New compilation, netlist lowering and export require [the compiler installation](../installation/dev-environment.md). Apply an explicit top when a library has multiple roots. For a ROM initialized in Ruby, compile the loaded instance to capture its memory image.
 

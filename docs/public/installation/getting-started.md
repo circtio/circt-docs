@@ -9,12 +9,10 @@ In this guide you install the Ruby interpreter, describe a one-bit circuit and c
 
 ## Install the interpreter
 
-In the [current workspace](#get-the-workspace), run `irb -Ilib -rcirct/sim/ruby` or [install the standalone interpreter](./ruby-sdk.md#install-the-standalone-interpreter). The `circt-sim-ruby` package includes the DSL as a dependency. The full SDK includes both.
-
-For the older [RubyGems preview](https://rubygems.org/gems/circt-dsl), the interpreter ships inside the DSL gem.
+Install [the standalone interpreter](./ruby-sdk.md#install-the-standalone-interpreter) to run the examples below. It brings in the DSL as a dependency. With a [workspace checkout](#get-the-workspace), you can also start `irb -Ilib -rcirct/sim/ruby` directly.
 
 ```sh
-gem install circt-dsl -v 0.1.0.pre.1
+gem install circt-sim-ruby -v 0.2.0.pre.1
 ```
 
 ## Test a one-bit inverter
@@ -26,7 +24,7 @@ An inverter outputs the opposite of its input. Select NOT in the simulator and s
 To build the same circuit yourself, save this as `inverter.rb` in a new directory.
 
 ```ruby
-require 'circt/dsl'
+require 'circt/sim/ruby'
 
 class Inverter < CIRCT::Component
   input :a
@@ -68,10 +66,10 @@ Each example in these docs is a complete Ruby file. How you run it depends on wh
 
 | The example loads | Install | Run |
 | --- | --- | --- |
-| `circt/sim/ruby` | [Local interpreter packages](./ruby-sdk.md#install-the-standalone-interpreter) | `ruby example.rb` |
-| `circt/dsl` only in the public preview | `gem install circt-dsl -v 0.1.0.pre.1` | `ruby example.rb` |
-| `circt/components` or `circt/test` | `gem install circt --pre` | `ruby example.rb` |
-| `circt/examples/…` | `gem install circt-examples --pre` | `ruby example.rb` |
+| `circt/sim/ruby` or `circt/dsl` with simulation | `gem install circt-sim-ruby -v 0.2.0.pre.1` | `ruby example.rb` |
+| `circt/dsl` for elaboration alone | `gem install circt-dsl -v 0.2.0.pre.1` | `ruby example.rb` |
+| `circt/components` or `circt/test` | `gem install circt -v 0.2.0.pre.1` | `ruby example.rb` |
+| `circt/examples/…` | `gem install circt-examples -v 0.2.0.pre.1` | `ruby example.rb` |
 | Anything that needs the compiler or a native engine | [Development environment](./dev-environment.md) | `bundle exec ruby example.rb` in the workspace |
 
 If you have a [workspace checkout](#get-the-workspace), you can run all pure Ruby examples without installing any gems. Save the example at the workspace root and replace `ruby example.rb` with this command.
@@ -84,7 +82,7 @@ It runs the example against the workspace's own source code. `-Ilib` tells Ruby 
 
 ## Get the workspace
 
-The workspace is a Git repository that brings together matching versions of the SDK, compiler tools, simulators and example boards. You need it to export Verilog, use compiled engines, run the full systems or change the SDK.
+The workspace is a Git repository that brings together matching versions of the SDK, compiler tools, simulators and example boards. Use it to run the full systems or change the SDK.
 
 Before cloning, make sure Git is configured to preserve symbolic links. On Windows, use a Linux filesystem inside WSL.
 

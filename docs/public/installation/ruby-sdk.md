@@ -10,33 +10,26 @@ The Ruby SDK is made up of small gems, so a program can load only the parts it u
 
 ## Install from RubyGems
 
-You need Ruby 3.1 or later. The [`circt` gem](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) installs all 17 SDK gems, including the test library and the command-line tool. One of its dependencies, `fiddle`, is compiled during installation, so you also need a C compiler, Make and the development headers for libffi and Ruby. If you use the system Ruby on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
+You need Ruby 3.1 or later. The [`circt` gem](https://rubygems.org/gems/circt/versions/0.2.0.pre.1) installs all 19 SDK gems, including the test library and the command-line tool. One of its dependencies, `fiddle`, is compiled during installation, so you also need a C compiler, Make and the development headers for libffi and Ruby. If you use the system Ruby on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
-gem install circt -v 0.1.0.pre.1
+gem install circt -v 0.2.0.pre.1
 ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-To fix the published version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`. The [native compiler](./dev-environment.md#source-and-prebuilt-compilers), FIRRTL frontend and source-aware import examples use the newer workspace checkout.
-
-The published `0.1.0.pre.1` preview bundles the interpreter in `circt-dsl`. The newer workspace has a separate interpreter package. The local steps below work before those packages reach RubyGems.
+To fix the published version in a Bundler project, add `gem 'circt', '0.2.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`. The [native compiler](./dev-environment.md#source-and-prebuilt-compilers) builds from packaged sources on first use. For hardware compilation, install the pinned CIRCT tools and a Rust toolchain.
 
 ## Install the standalone interpreter
 
-From a [workspace checkout](./getting-started.md#get-the-workspace), install just the three pure Ruby packages into your own gem directory. They share a version and need no compiler, FFI library or native extensions.
+Use the [reference simulator](https://rubygems.org/gems/circt-sim-ruby/versions/0.2.0.pre.1) for interactive development. RubyGems also installs `circt-dsl` and `circt-support`. All three packages are pure Ruby and need no compiler, FFI library or native extensions.
 
 ```sh
-cd packages/circt-rb
-out="$(mktemp -d)"
-for name in circt-support circt-dsl circt-sim-ruby; do
-  (cd "gems/$name" && gem build "$name.gemspec" --output "$out/$name.gem")
-  gem install --local --no-document "$out/$name.gem"
-done
+gem install circt-sim-ruby -v 0.2.0.pre.1
 irb -rcirct/sim/ruby
 ```
 
-You can also start `irb -Ilib -rcirct/sim/ruby` from the workspace root without installing anything. Try the [one-bit inverter](./getting-started.md#test-a-one-bit-inverter) there. To compile with either Ruby syntax, install `circt-core` alongside `circt-dsl` and [set up the CIRCT tools](./dev-environment.md). The full `circt` gem includes the frontend, interpreter and compiler.
+You can also start `irb -Ilib -rcirct/sim/ruby` from the workspace root without installing anything. Try the [one-bit inverter](./getting-started.md#test-a-one-bit-inverter) there. To compile with optional type annotations, install `circt-core` alongside `circt-dsl` and [set up the CIRCT tools](./dev-environment.md). The full `circt` gem includes the frontend, interpreter and compiler.
 
 <a id="ruby-entry-points"></a>
 
@@ -94,14 +87,14 @@ The program prints the last case, where 1 + 1 gives a sum of 0 and a carry of 1.
 
 ## Install the example boards
 
-The processors and computer systems in these docs come as [seven more libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1). To check the installation, the second command below assembles a 6502 instruction. It should print `[169, 42]`.
+The processors and computer systems in these docs come as [seven more libraries](https://rubygems.org/gems/circt-examples/versions/0.2.0.pre.1). To check the installation, the second command below assembles a 6502 instruction. It should print `[169, 42]`.
 
 ```sh
-gem install circt-examples --pre
+gem install circt-examples -v 0.2.0.pre.1
 ruby -rcirct/examples -e 'p CIRCT::Examples::MOS6502::Assembler.new.assemble(%q(LDA #$2A))'
 ```
 
-In a Bundler project, add `gem 'circt-examples', '0.1.0.pre.1'` to the same Gemfile. The gems contain the hardware only. To run a full system with its display and controls, use the [workspace](./getting-started.md#get-the-workspace), and supply any ROM images or disks yourself.
+In a Bundler project, add `gem 'circt-examples', '0.2.0.pre.1'` to the same Gemfile. The gems contain the hardware only. To run a full system with its display and controls, use the [workspace](./getting-started.md#get-the-workspace), and supply any ROM images or disks yourself.
 
 `require 'circt/examples'` loads each board when you first use it. To load a single board directly, add its name, as in `require 'circt/examples/cpu8'`.
 
@@ -126,6 +119,8 @@ If you change the SDK, run `bundle exec rake packages:check` in the workspace. I
 <a id="frontend-roadmap"></a>
 
 ## Other languages
+
+The [`circt` crate](https://crates.io/crates/circt) verifies hardware MLIR and generates bytecode with the pinned `circt-opt`. Add `circt = "=0.1.0-alpha.2"` to the `[dependencies]` section in `Cargo.toml`.
 
 The workspace provides a [Rust library and C API](../architecture/custom-frontends.md#use-the-native-compiler) for programs that want the same compiler without embedding Ruby. These are compiler interfaces. Each language can supply its own component syntax, generators and interactive shell. Tools that already emit FIRRTL or hardware MLIR can pass those formats directly to the compiler.
 

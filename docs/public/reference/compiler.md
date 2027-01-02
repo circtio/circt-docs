@@ -34,7 +34,7 @@ If you compile an object, load its ROM contents first. A design keeps the conten
 ## Compile FIRRTL
 
 > [!WARNING]
-> This needs the [workspace](../installation/dev-environment.md). The gem on RubyGems, `0.1.0.pre.1`, is older than the FIRRTL frontend and doesn't have it.
+> Install `circt` version `0.2.0.pre.1` and the [pinned compiler tools](../installation/dev-environment.md) to use FIRRTL.
 
 The [native compiler](../architecture/custom-frontends.md#use-the-native-compiler) translates Ruby hardware to FIRRTL 7.0.0. Existing FIRRTL inputs, including version 5.1, remain valid replay sources.
 
