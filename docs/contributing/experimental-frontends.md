@@ -10,13 +10,15 @@ or bytecode. Use Node.js 20 or later. Put `circt-opt` and `arcilator` from
 on `PATH`. The npm packages use these local programs. They run independently
 of the Ruby workspace.
 
-Install the preview in a Node.js project.
+Use the source preview. npm links the three local packages from the locked workspace.
 
 ```sh
-npm install @circt/circt@0.0.1-alpha.1
+git clone https://github.com/circtio/circt-js.git
+cd circt-js
+npm ci --offline --ignore-scripts
 ```
 
-Save this as `sample.mjs` and run `node sample.mjs`. The testbench emits
+Save this as `sample.mjs` in the checkout root and run `node sample.mjs`. The testbench emits
 an eight-bit value named `answer`. Arcilator runs native code, so only
 run trusted testbenches.
 
@@ -33,7 +35,7 @@ console.log(samples); // [{ name: 'answer', value: 42n }]
 ```
 
 The umbrella pins the compiler client `@circt/core` and the simulator
-`@circt/sim`. Applications can install either package separately.
+`@circt/sim`. Within the workspace you can import either package separately.
 For a clocked design, follow the [JavaScript counter](https://github.com/circtio/circt-js-examples)
 through reset, rising edges and wraparound. That project uses the SDK
 checkout and can run offline once the native tools are installed.
