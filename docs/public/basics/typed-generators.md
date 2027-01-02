@@ -11,9 +11,13 @@ You need to preserve the carry and keep the result stable until the
 consumer accepts it. This guide builds that circuit and tests the first
 cycle in which the buffer can accept another request.
 
-## Moving between the two Ruby syntaxes
+## Add types to a component
 
-Both `CIRCT::Component` and `CIRCT::TypedRawComponent` compile through the same typed builder. Keep existing component declarations and arithmetic as written. With two four-bit inputs, the original DSL's `a + b` can drive a five-bit sum. In a typed generator, use `a.add_full(b)` for that result. Typed `a + b` wraps to four bits. Keep one syntax per hierarchy.
+The declarations `input :a, width: 4`, `input :a, width: 4, type: :uint` and
+`input :a, type: uint(4)` all describe the same four-bit hardware input.
+Use whichever form reads best. They work together in one `CIRCT::Component`.
+With two four-bit operands, `a + b` keeps the carry and produces five bits.
+Use `a.add_wrap(b)` for just the low four bits.
 
 Use the [workspace](../installation/getting-started.md#get-the-workspace)
 with its pinned submodules. Run the complete
@@ -37,7 +41,8 @@ and enter the test, starting with `dut =`.
 require 'circt/components'
 require 'circt/test'
 
-class BufferedAdder < CIRCT::TypedComponent
+class BufferedAdder < CIRCT::Component
+  clocked!
   parameter :bits, default: 8
   io :requests, -> { flipped(decoupled(bundle(a: uint(bits), b: uint(bits)))) }
   io :results, -> { decoupled(uint(bits + 1)) }
@@ -53,8 +58,8 @@ end
 ```
 
 The lambdas run during elaboration, after Ruby has the parameter values.
-`TypedComponent` supplies a clock and reset to the queue. For a design
-with explicit clock ports or no clock, start with `TypedRawComponent`.
+`clocked!` supplies the implicit clock and reset used by the queue.
+Omit it for a combinational design or declare the clock pins explicitly.
 
 `decoupled` puts `valid` and `bits` on the producer side and `ready` on
 the consumer side. `flipped` reverses the whole request interface. Use
@@ -125,27 +130,27 @@ For an example with several producers, run
 Its scoreboards track each packet by input and destination, including
 cycles when a consumer refuses a transfer.
 
-## Move an existing design
+## Choose types and arithmetic
 
 | Existing intent | Typed Ruby |
 | --- | --- |
-| Preserve a carry from a growing addition | `a.add_full(b)`. Plain `a + b` wraps to the wider operand. |
+| Preserve a carry from a growing addition | `a + b` keeps the carry by default. `a.add_full(b)` always keeps it, including in classes that override addition. |
 | Preserve sign during extension | Declare `sint(width)` and use `pad` to extend. A cast changes interpretation. |
-| Infer a width from drivers | Omit the width on an internal wire or output. Give top-level inputs concrete widths. |
+| Infer a width from drivers | Specify `type: uint` or `type: sint` on an internal wire or output. An unannotated port defaults to one bit. |
 | Reuse an address bus across vector lengths and memory depths | Dynamic indices use the low `log2_ceil(depth)` bits. Every address selects entry zero when the depth is one. Guard out-of-range codes for other non-power-of-two depths. |
 | Pick hardware with a runtime signal | Use `mux` or `when_`. Use ordinary Ruby `if` for a generator parameter. |
 | Combine a default with conditional updates | Connect the default first. Later active connections take priority. |
-| Keep reset and sampling explicit | Declare a `TypedRawComponent` and use `with_clock_and_reset` around state. |
+| Keep reset and sampling explicit | Use explicit pins and `with_clock_and_reset` around state. |
 
-Existing `CIRCT::Component` designs keep their arithmetic. Port one
-generator at a time, compare boundary vectors and add a stall or reset
-during the transaction. The Ruby interpreter and the compiled engines
-each evaluate the design independently.
+For a wrapping arithmetic family, inherit from `CIRCT::Component` and
+define `def self.add(lhs, rhs) = lhs.add_wrap(rhs)`. The hook runs when
+the hardware is built. It does not affect integer arithmetic on parameters.
+Use `add_wrap` or `add_full` inside the hook to avoid recursive calls.
 
 ## Inspect the compiler results
 
 In a fresh process with `require 'circt'` and the class above, inspect
-`BufferedAdder.to_firrtl(parameters: {bits: 4})` and
+`BufferedAdder.elaborate(bits: 4).compile.firrtl` and
 `BufferedAdder.to_verilog(parameters: {bits: 4})`. The native builder
 emits FIRRTL 7.0.0. CIRCT verifies it and lowers the design. For metadata,
 `export(:hw_mlir)` retains the expressions and `export(:object_model)`

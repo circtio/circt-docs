@@ -6,7 +6,8 @@ require 'circt' unless backend == :ruby
 require 'circt/components'
 require 'circt/test'
 
-class BufferedAdder < CIRCT::TypedComponent
+class BufferedAdder < CIRCT::Component
+  clocked!
   parameter :bits, default: 8
   io :requests, -> { flipped(decoupled(bundle(a: uint(bits), b: uint(bits)))) }
   io :results, -> { decoupled(uint(bits + 1)) }

@@ -72,6 +72,31 @@ Inside the hardware block, each port is available as a method with the same name
 
 Declare one name in each call. A signal with no `width:` is one bit wide. An input's `default:` can also be a lambda that calculates the value. With no arguments, it reads the parameters from instance variables such as `@bits`. With one argument it receives the width, and with two it receives the width and all the parameters. The [ports module](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/ports.rb) records the declarations in order. In a test, you can get the actual [wire objects](./simulation.md#ruby-signals-and-wires) with `part.inputs.fetch(:a)`, `part.outputs.fetch(:sum)` and `part.internal_signals.fetch(:total)`.
 
+## Optional types
+
+Use `type:` on individual inputs, outputs and wires. For example,
+`input :b, width: :bits` and `input :b, type: uint(:bits)` both produce
+an unsigned pin with a width determined by `bits`. Use
+`input :delta, width: 8, type: :sint` or `input :delta, type: sint(8)`
+for a signed input. A conflicting width is an error at that declaration.
+
+| Hardware | Declaration |
+| --- | --- |
+| One-bit flag | `input :valid` or `input :valid, type: bool` |
+| Four eight-bit elements | `input :lanes, type: vec(4, uint(8))` |
+| Request with named fields | `input :request, type: bundle(valid: bool, data: uint(8))` |
+| Signal whose width is inferred from its driver | `wire :word, type: uint` |
+| Signed output | `output :result, type: sint(9)` |
+
+Types apply to the hardware values in the block. Signed values use signed
+comparisons and arithmetic right shifts. Cast explicitly with `as_uint`
+or `as_sint` when combining signed and unsigned operands.
+
+Use `definition = AddWord.elaborate(bits: 4)` to build hardware once.
+`AddWord.from_definition(definition)` starts an independent Ruby simulation.
+`definition.compile` sends that same graph to the compiler. Neither operation
+reruns the generator. To change parameters, elaborate a new definition.
+
 <a id="parameter-binding"></a>
 
 ## Parameters
@@ -100,7 +125,7 @@ You can also inspect a class without creating an object, using `_ports(settings)
 
 ## Combinational behavior
 
-A `behavior` block describes logic without memory. Each component has one. If you define a second, it replaces the first. The same block is used in two ways: when you run a component in Ruby it [calculates values](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/context.rb), and when you compile it, it [builds hardware](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb).
+A `behavior` block describes combinational logic. During [elaboration](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/circt/typed/definition.rb), the blocks on a component run in declaration order and record hardware operations. The [Ruby interpreter](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/circt/typed/simulation.rb) and compiler both use those operations.
 
 - **Assigning:** `sum <= expr` drives an output or wire. `part_sum = expr` only gives the expression a Ruby name, and creates no hardware of its own.
 - **Constants:** `lit(value, width: n)` is a number with a fixed width. Always give the width for zero, −1 and masks. A plain `0` inside `cat` takes up only one bit, so write `lit(0, width: 8)` for a zero byte.
@@ -115,19 +140,28 @@ If a block assigns a signal and then reads it, the read can see the new value. O
 
 ## Operators and widths
 
-In this table, `a` is `m` bits wide, `b` is `n` bits wide and `w` is the larger of the two. The second column is the width of the result before you assign it. If the destination is narrower, it keeps the low bits. The [source code](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/expr.rb) defines these rules.
+A component family can choose wrapping addition by defining
+`def self.add(lhs, rhs) = lhs.add_wrap(rhs)` on its base class. The hook
+receives hardware operands and returns a value from this definition.
+Call `add_full` or `add_wrap` inside it. Calling `lhs + rhs` there would
+re-enter the hook and raises an error. Adding ordinary Ruby parameters
+still uses Ruby integer arithmetic.
+
+In this table, `a` is `m` bits wide, `b` is `n` bits wide and `w` is the larger of the two. The second column is the width of the result before you assign it. If the destination is narrower, it keeps the low bits. The [source code](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/circt/typed/value.rb) defines these rules.
 
 | Expression | Bits | Operation |
 | --- | --- | --- |
 | `a & b`, `a \| b`, `a ^ b` | `w` | Bitwise AND, OR, XOR |
 | `~a` | `m` | Invert within the operand width |
-| `a + b` | `w + 1` | Include a carry position. Chained additions grow at each operator. |
+| `a + b` | `w + 1` by default | Each addition keeps its carry unless the component overrides `self.add`. |
+| `a.add_full(b)` | `w + 1` | Keep the carry regardless of the component policy. |
+| `a.add_wrap(b)` | `w` | Drop the carry regardless of the component policy. |
 | `a - b` | `w` | Subtract. Detect unsigned borrow separately with `a < b`. |
 | `a * b` | `m + n` | Full product |
 | `a / b`, `a % b` | `m` | Unsigned quotient and remainder |
-| `a << b`, `a >> b` | `m` | Logical shifts. Widen the left operand first to retain more high bits. |
+| `a << b`, `a >> b` | `m` | Shift left or right. Right shifts sign-extend a signed operand. Widen the operand first to retain more high bits. |
 | `a == b`, `a != b` | 1 | Equality and inequality |
-| `a < b`, `a > b`, `a.ule(b)`, `a.uge(b)` | 1 | Unsigned ordering. Input signals also accept `<=` and `>=`. |
+| `a < b`, `a > b`, `a.ule(b)`, `a.uge(b)` | 1 | Ordering follows the operand types. Use `ule` and `uge` to compare unsigned values explicitly. |
 | `a.slt(b)`, `a.sle(b)`, `a.sgt(b)`, `a.sge(b)` | 1 | Signed two's-complement ordering |
 | `a.shrs(b)` | `m` | Arithmetic right shift using an unsigned amount |
 | `a.divs(b)`, `a.mods(b)` | `m` | Signed quotient truncated toward zero and remainder with the dividend's sign |
@@ -619,7 +653,7 @@ check_turn(Turnaround.new('arbiter'))
 
 A [vector](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/vec.rb) is a numbered group of signals with the same width. `input_vec :lane, count: 4, width: 8` creates four inputs named `lane_0` to `lane_3`. `output_vec` does the same for outputs, and `vec` for internal signals.
 
-Use a fixed number for `count:`. If you make it a parameter and then change it, the object and the compiled component can end up with different ports. The width can be a parameter.
+The count and width can both be parameters. `input_vec :lane, count: :lanes, width: :bits` has the same shape as `input :lane, type: vec(:lanes, uint(:bits))`. The same specialization determines the ports in both Ruby and compiled simulations.
 
 To choose an element, write `lane[2]` for a fixed one, or `lane[sel]` to choose with a signal in a `behavior` block. An index beyond the end gives the last element. If your design should report an error or return zero in that case, test for it yourself.
 
@@ -652,22 +686,16 @@ end
 check_lane(LaneSelect.new('select'))
 ```
 
-When you assign outputs, and anywhere in a clocked block, use the numbered names such as `flags_0`. To choose where to *write* with a signal, use a [memory](#memory-ports) or the [library register file](../components/memory-components.md#read-two-registers-at-once).
-
-In Ruby, the object also has an instance variable `@lane` with a [`VecInstance`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/vec.rb). It has these methods, which you can use when writing test helpers.
-
-| Instance method | Result |
-| --- | --- |
-| `name`, `count`, `element_width`, `total_width` | The name, number of elements, bits in each and bits altogether |
-| `index_width` | The number of bits needed to select an element |
-| `elements`, `[i]` | All the wires, or one of them |
-| `each`, `each_with_index`, `map` | Go through the wires |
-| `values`, `set_values(array)` | Read or set all the values. If the array is too short, the remaining elements don't change. |
-| `[i] = value` | Set one element |
+The numbered pin names and indexed elements address the same signals.
+Use `flags[0] = lane[0][7]` inside the hardware block or write the
+numbered pin as in the example. To drive the vector from a testbench,
+call `dut.poke(:lane, [128, 2, 4, 7])`. To update just the last element,
+use `dut.poke(:lane_3, 9)`. Inspect the specialized type with
+`dut.definition[:lane].type`.
 
 ## Bundles
 
-A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/bundle.rb) is a group of signals that belong together but can have different widths and directions. Define one as a subclass of `CIRCT::Sim::Bundle` with a `field` for each signal. A field is a one-bit output unless you say otherwise. If you name a bundle `rx`, its field `valid` becomes the port `rx_valid`.
+A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/bundle_type.rb) is a group of signals that belong together but can have different widths and directions. Define one as a subclass of `CIRCT::Sim::Bundle` with a `field` for each signal. A field is a one-bit output unless you say otherwise. If you name a bundle `rx`, its field `valid` becomes the port `rx_valid`.
 
 Define the directions from the point of view of the side that starts a transfer. Each component then either keeps those directions or reverses them.
 
@@ -752,16 +780,16 @@ File.write('sum.sv', CIRCT::Codegen.verilog(design))
 
 Choose the name of the exported module with `top:`. If you don't, the name comes from the Ruby class, converted to lower case with underscores.
 
-A component class also has [its own export methods](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/codegen.rb), where the option is called `top_name:`.
+A component class also has [its own export methods](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/circt/typed/component.rb), where the option is called `top_name:`.
 
 | Output | Class methods |
 | --- | --- |
 | A design | `to_circt_design(top_name:, parameters:, fresh:)`. All three keywords are optional. |
-| MLIR text | `to_mlir`. `to_ir`, `to_circt` and the versions ending in `_hierarchy` are other names for it. |
-| Ruby objects for each operation | `to_circt_nodes` for the top module, or `to_flat_circt_nodes` with everything inside it merged |
-| FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
-| Verilog | `to_verilog` or `to_verilog_hierarchy` |
-| Runtime JSON | `to_circt_runtime_json`, for older low-level programs. To run a design later, use a [saved model](./simulation.md#save-a-model-and-run-it-later). |
+| MLIR text | `to_mlir_hierarchy` or `to_circt_design.mlir` |
+| Ruby hardware operations | `elaborate.items` before compilation, `to_circt_design.top` or `to_circt_design.flat` after compilation |
+| FIRRTL | `export(:firrtl)` or `to_circt_design.firrtl` |
+| Verilog | `to_verilog` |
+| Runtime JSON | `to_circt_design.runtime_json`. To run a design later, use a [saved model](./simulation.md#save-a-model-and-run-it-later). |
 
 The text formats always include the components inside this one. If you compare `sum.fir` with `sum.mlir`, you can see how [LLVM CIRCT translates](./compiler.md#compile-firrtl) the `reduce_xor` in `AddWord`. See [export options](./export.md) and [compiler diagnostics](./compiler.md).
 

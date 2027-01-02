@@ -5,9 +5,14 @@ tags:
   - ruby
 ---
 
-This toolkit was previously called RHDL. If you have code written for RHDL, this page shows what to update. The Ruby namespace is now `CIRCT`, and compiled hardware is represented differently: `to_ir`, for example, now returns hardware MLIR text, so code that needs a typed Ruby module should call `to_circt_nodes` instead.
+Hardware written with the RHDL component syntax can keep its declarations,
+parameters, behaviors, sequential blocks and connections. For new work, use
+`CIRCT::Component`. Add [types](../reference/ruby-dsl.md#optional-types)
+to individual declarations as you need them.
 
-You will still see the old name in places. Environment variables such as `RHDL_MINIMAL_RUNTIME`, file paths such as `lib/rhdl` and the `.rhdp` file format keep it so that existing setups don't break.
+Tools that generate, inspect or run designs should use the current APIs
+below. Rebuild compiled models and the native host together. Internal
+signal names and serialized representations may change.
 
 <a id="workspace-and-package-compatibility"></a>
 
@@ -42,14 +47,14 @@ It checks both output bits, so it would also catch a swapped sum and carry.
 
 | Earlier use | Current API |
 | --- | --- |
-| `to_ir` as a Ruby module | `to_circt_nodes` for the typed top module |
-| Flattened IR export | `to_flat_circt_nodes` for a flattened typed module |
-| `to_circt` for FIRRTL | `to_firrtl` or `to_firrtl_hierarchy` |
-| Inspect a single module | `to_circt_design.top` supplies the typed top module |
-| MLIR including instantiated children | `to_mlir`, `to_ir`, `to_circt`, `to_mlir_hierarchy` or `to_circt_design.mlir` |
-| `collect_submodule_specs` | `design.modules` and `design.component_names` preserve parameter specializations |
-| A handwritten simulator payload | `CIRCT.compile(component, frontend: :ruby)` and `CIRCT::Session.open(design, backend: :interpreter)` |
-| Direct Verilog emission | `to_verilog` invokes the pinned `firtool` on the hierarchy |
+| Inspect a component before compilation | `definition = MyComponent.elaborate`, then `definition.ports` and `definition.items` |
+| Inspect a compiled module | `design = definition.compile`, then `design.top` |
+| Inspect a flattened module | `design.flat` |
+| FIRRTL and hardware MLIR | `design.firrtl` and `design.mlir` |
+| Inspect child specializations | `design.hierarchy_names` and `design.component_names` |
+| Run the Ruby interpreter | `MyComponent.from_definition(definition)` with `circt-sim-ruby` installed |
+| Run compiled hardware | `CIRCT::Session.open(design, backend: :interpreter)` |
+| Export SystemVerilog | `CIRCT::Codegen.verilog(design)` |
 
 In the source checkout, [FIRRTL](../reference/compiler.md#compile-firrtl) and MLIR text exports both include child definitions. The RubyGems release `0.1.0.pre.1` predates this change.
 
@@ -59,7 +64,7 @@ New compilation, netlist lowering and export require [the compiler installation]
 
 ## Reuse existing simulation files
 
-You can still open runtime JSON saved by older versions. Pass `input_format: :circt` to the native IR simulator for that data, or `:plan` for a binary execution plan. For new work, save the whole [model directory](../architecture/artifacts.md) with its manifest instead. It opens only with a matching runtime and target, so rebuild it if validation fails.
+Save the [model directory](../architecture/artifacts.md) with its manifest. Open it with a matching runtime and target. Recompile from source if validation fails.
 
 To confirm a migration, run the same inputs on the original Ruby component and on the new session. Compare the values before each clock edge as well as after it, because a missing clock transition can otherwise look like a broken import. See the [workspace migration table](https://github.com/circtio/circt-workspace/blob/main/CHANGELOG.md#circt-api-migration) for the original call names.
 

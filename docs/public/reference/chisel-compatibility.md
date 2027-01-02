@@ -8,11 +8,10 @@ tags:
 
 # Chisel 7.17 compatibility
 
-This page covers the opt-in [typed Ruby generators](../basics/typed-generators.md)
+This page covers [typed Ruby generators](../basics/typed-generators.md)
 in the workspace. It describes equivalent hardware
 and testing capabilities. Ruby program structure, names and overloads
-differ from Scala. Existing `CIRCT::Component` designs keep their original
-semantics.
+differ from Scala. On `CIRCT::Component`, use `a.add_wrap(b)` for Chisel’s wrapping sum and `a.add_full(b)` for a growing sum. The default Ruby `+` keeps the carry.
 
 ## Reading the evidence
 
@@ -66,22 +65,22 @@ The [test commands](#reproduce-the-checks) run the evidence for these rows.
 | Key | Target | Chisel capability | Ruby entry points | Checks |
 | --- | --- | --- | --- | --- |
 | `data` | 🟢 Portable | Data, Wire, literals, Const, casts and invalidation | `Typed::Definition#wire`, `Typed::Definition#lit`, `Typed::Types#const`, `Typed::Value#as_type_of`, `Typed::Value#invalidate` | `aggregates`, `diagnostics`, `advanced` |
-| `integers` | 🟢 Portable | UInt, SInt, Bool, explicit and inferred widths, arithmetic and bit selection | `Typed::Types#uint`, `Typed::Types#sint`, `Typed::Types#bool`, `Typed::Value#add_full`, `Typed::Value#sub_full` | `oracle/arithmetic`, `arithmetic`, `inference`, `wide` |
+| `integers` | 🟢 Portable | UInt, SInt, Bool, explicit and inferred widths, arithmetic and bit selection | `Typed::Types#uint`, `Typed::Types#sint`, `Typed::Types#bool`, `Component.add`, `Typed::Value#add_wrap`, `Typed::Value#add_full`, `Typed::Value#sub_full` | `oracle/arithmetic`, `arithmetic`, `inference`, `wide` |
 | `enumeration` | 🟢 Portable | Named encodings, legality, safe conversion and iteration | `Typed::Types#enum`, `Typed::Type#safe`, `Typed::Value#one_of`, `Typed::Value#next_enum` | `oracle/records`, `interfaces` |
 | `aggregates` | 🟢 Portable | Bundle, Vec, MixedVec, recursive packing, literals and indexed selection | `Typed::Types#bundle`, `Typed::Types#vec`, `Typed::Types#mixed_vec`, `Typed::Definition#vec_tabulate`, `Typed::Value#as_uint` | `oracle/records`, `aggregates`, `generators` |
-| `direction` | 🟢 Portable | Input, Output, Flipped, FlatIO, connection operators, exclusions and truncation checks | `TypedRawComponent.io`, `TypedRawComponent.flat_io`, `Typed::Types#flipped`, `Typed::Value#connect`, `Typed::Definition#without_io` | `interfaces`, `composition`, `diagnostics` |
+| `direction` | 🟢 Portable | Input, Output, Flipped, FlatIO, connection operators, exclusions and truncation checks | `Component.io`, `Component.flat_io`, `Typed::Types#flipped`, `Typed::Value#connect`, `Typed::Definition#without_io` | `interfaces`, `composition`, `diagnostics` |
 | `selection` | 🟢 Portable | Mux, AndEach, one-hot, priority and lookup tables | `Typed::Definition#mux`, `Typed::Definition#and_each`, `Typed::Definition#mux_1h`, `Typed::Definition#priority_mux`, `Typed::Definition#list_lookup` | `oracle/utilities`, `decode`, `composition` |
 | `conditionals` | 🟢 Portable | Priority connects, when, elsewhen, otherwise and switch | `Typed::Definition#when_`, `Typed::Definition#switch`, `Typed::Definition#on` | `oracle/accumulate`, `oracle/records`, `aggregates` |
-| `module` | 🟢 Portable | RawModule and Module, parameters, nested generators and specialization | `TypedRawComponent`, `TypedComponent`, `TypedRawComponent.parameter`, `Typed::Definition#instance` | `aggregates`, `generators`, `packet_router` |
-| `interface` | 🟢 Portable | Fixed interfaces, contract checking, wrappers, stubs and external definitions | `Typed::Interface#validate!`, `Typed::Interface#wrap`, `Typed::Interface#stub`, `TypedRawComponent.implements` | `generators`, `interfaces` |
-| `naming` | 🟢 Compiler | Module names, prefix scopes and named intermediate values | `TypedRawComponent.module_name`, `Typed::Definition#with_module_prefix`, `Typed::Value#named` | `exports`, `reflection` |
-| `reflection` | 🟢 Ruby | DataMirror and Select queries for instances, directions, drivers and guards | `TypedRawComponent.mirror`, `Typed::Mirror#instances`, `Typed::Mirror#drivers`, `Typed::Type#equivalent?` | `reflection`, `composition` |
+| `module` | 🟢 Portable | RawModule and Module, parameters, nested generators and specialization | `Component`, `Component.clocked!`, `Component.parameter`, `Typed::Definition#instance` | `aggregates`, `generators`, `packet_router` |
+| `interface` | 🟢 Portable | Fixed interfaces, contract checking, wrappers, stubs and external definitions | `Typed::Interface#validate!`, `Typed::Interface#wrap`, `Typed::Interface#stub`, `Component.implements` | `generators`, `interfaces` |
+| `naming` | 🟢 Compiler | Module names, prefix scopes and named intermediate values | `Component.module_name`, `Typed::Definition#with_module_prefix`, `Typed::Value#named` | `exports`, `reflection` |
+| `reflection` | 🟢 Ruby | DataMirror and Select queries for instances, directions, drivers and guards | `Component.mirror`, `Typed::Mirror#instances`, `Typed::Mirror#drivers`, `Typed::Type#equivalent?` | `reflection`, `composition` |
 
 ## State and reusable IP
 
 | Key | Target | Chisel capability | Ruby entry points | Checks |
 | --- | --- | --- | --- | --- |
-| `clocks` | 🟢 Portable | Clock, reset kinds, clock scopes and simultaneous edges | `Typed::Definition#with_clock_and_reset`, `Typed::Types#async_reset`, `TypedComponent.require_reset` | `oracle/clocks`, `aggregates`, `composition` |
+| `clocks` | 🟢 Portable | Clock, reset kinds, clock scopes and simultaneous edges | `Typed::Definition#with_clock_and_reset`, `Typed::Types#async_reset`, `Component.require_reset` | `oracle/clocks`, `aggregates`, `composition` |
 | `domains` | 🟢 Compiler | Clock and custom domains, relationships, domain selection and explicit crossings | `Typed::Definition#clock_domain`, `Typed::Domain#synchronous`, `Typed::Definition#domain_mux`, `Typed::Definition#unsafe_domain_cast` | `domains` |
 | `registers` | 🟢 Portable | Reg, RegInit, RegNext, RegEnable, priority, presets and reset | `Typed::Definition#reg`, `Typed::Definition#reg_init`, `Typed::Definition#reg_next`, `Typed::Definition#reg_enable` | `oracle/accumulate`, `inference`, `power_on` |
 | `memory` | 🟢 Portable | Mem, SyncReadMem, per-lane writes, read latency, collisions and initialization | `Typed::Definition#memory`, `Typed::Definition#sync_read_mem`, `Typed::Definition#hex_file`, `Typed::Definition#binary_file` | `oracle/storage`, `memory`, `images` |
@@ -112,9 +111,9 @@ The [test commands](#reproduce-the-checks) run the evidence for these rows.
 | `harness` | 🟢 Portable | Hardware unit tests, configured suites, simulation and formal markers | `Test::Harness`, `Test.simulate_tests`, `Test.run_test`, `Typed::Definition#simulation_test`, `Typed::Definition#formal_test` | `harness`, `exports`, `advanced` |
 | `filecheck` | 🟡 RTL | Isolated test directories and LLVM FileCheck | `Test.with_directory`, `Test.file_check` | `properties`, `exports` |
 | `temporal` | 🟡 RTL | Sequences, implication, delay, repetition, past, until, disable and clock scopes | `Typed::Definition#ltl`, `Typed::Temporal#clocked_by`, `Typed::Definition#assert_property`, `Typed::Definition#assert_eventually` | `properties`, `verification` |
-| `formal` | 🟡 BMC | Contracts, assumptions, guarantees, bounded proofs and counterexamples | `Typed::Definition#contract`, `Typed::Definition#requires`, `Typed::Definition#ensures`, `TypedRawComponent.prove` | `advanced` |
-| `public` | 🟡 RTL | Public child modules and separate RTL entry points | `TypedRawComponent.public_module` | `exports` |
-| `external` | 🟡 RTL | ExtModule, inline or file-based SystemVerilog, typed and raw parameters | `TypedExternal.external`, `TypedExternal.inline_rtl`, `TypedExternal.rtl_file`, `TypedExternal.raw_param` | `advanced`, `exports` |
+| `formal` | 🟡 BMC | Contracts, assumptions, guarantees, bounded proofs and counterexamples | `Typed::Definition#contract`, `Typed::Definition#requires`, `Typed::Definition#ensures`, `Component.prove` | `advanced` |
+| `public` | 🟡 RTL | Public child modules and separate RTL entry points | `Component.public_module` | `exports` |
+| `external` | 🟡 RTL | ExtModule, inline or file-based SystemVerilog, typed and raw parameters | `Component.external`, `Component.inline_rtl`, `Component.rtl_file`, `Component.raw_param` | `advanced`, `exports` |
 | `choice` | 🟡 MLIR | Instance choices, compatible alternatives and simulation selection | `Typed::Definition#instance_choice`, `Test.simulate_raw` | `advanced` |
 | `layers` | 🟡 RTL | Nested verification layers, inline and bind styles, enabled subsets | `Typed::Definition#layer`, `Typed::Definition#layer_enabled?` | `advanced`, `generators` |
 | `annotations` | 🟡 MLIR | Attributes, preservation, hierarchy transforms and deduplication groups | `Typed::Definition#attribute`, `Typed::Definition#dont_touch`, `Typed::Definition#dedup_group`, `Typed::Definition#inline_module` | `advanced`, `exports` |
@@ -122,8 +121,8 @@ The [test commands](#reproduce-the-checks) run the evidence for these rows.
 | `properties` | 🟡 MLIR | OM classes, expressions, assertions, hardware paths and SRAM descriptions | `Typed::Definition#prop`, `Typed::Definition#property_object`, `Typed::Definition#property_path`, `Typed::Property#contains`, `Typed::Property#assert` | `advanced`, `metadata` |
 | `intrinsics` | 🟡 RTL | CIRCT intrinsic calls, clock gate, plusargs, mux cells, size and unknown detection | `Typed::Definition#intrinsic`, `Typed::Definition#clock_gate`, `Typed::Definition#plusarg_value`, `Typed::Definition#is_unknown`, `Typed::Definition#mux_cell` | `advanced`, `properties` |
 | `dpi` | 🟡 RTL | Foreign function calls, named arguments and linked implementations | `Typed::Definition#dpi` | `advanced` |
-| `emission` | 🟢 Compiler | Elaboration, construction data, FIRRTL, HW MLIR and Verilog emission | `TypedRawComponent.elaborate`, `Typed::Definition#native_graph`, `TypedRawComponent.to_firrtl`, `TypedRawComponent.to_verilog` | `images`, `advanced`, `exports` |
-| `compiler` | 🟢 Compiler | Stage selection, pinned lowering, verified hardware and diagnostics | `TypedRawComponent.export`, `Typed::Definition#compile` | `oracle/arithmetic`, `domains`, `properties` |
+| `emission` | 🟢 Compiler | Elaboration, construction data, FIRRTL, HW MLIR and Verilog emission | `Component.elaborate`, `Typed::Definition#native_graph`, `Typed::Definition#export`, `Component.to_verilog` | `images`, `advanced`, `exports` |
+| `compiler` | 🟢 Compiler | Stage selection, pinned lowering, verified hardware and diagnostics | `Component.export`, `Typed::Definition#compile` | `oracle/arithmetic`, `domains`, `properties` |
 
 ## Additional gaps
 

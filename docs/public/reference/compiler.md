@@ -16,7 +16,8 @@ All the examples on this page need the [compiler](../installation/dev-environmen
 
 | `frontend:` | First argument | Options and behavior |
 | --- | --- | --- |
-| `:ruby` | A component class | `parameters:` sets its parameters and `top:` names the module. `fresh: true` ignores any earlier imported version and compiles the Ruby code. |
+| `:ruby` | A component class | `parameters:` sets its parameters and `top:` names the module. Each call elaborates the current Ruby code. `fresh: true` also bypasses reuse of an identical compiled result. |
+| `:ruby` | A definition from `MyComponent.elaborate` | Compile an existing graph without executing any generator blocks again. Parameters are fixed. |
 | `:ruby` | A component object | Uses the object's parameters and the current contents of its memories. `top:` and `fresh:` work as above. |
 | `:firrtl` | The FIRRTL text | `top:` selects another public module. `allow_latches: true` permits [latches](#latches). |
 | `:mlir` | MLIR text or bytecode | `files:` lists source files to record. `provenance:` stores your own notes with the design. `hints:` supplies [names](#give-a-regenerated-signal-a-better-name). |
@@ -28,16 +29,16 @@ All the examples on this page need the [compiler](../installation/dev-environmen
 
 For what Verilog and VHDL support, see [Importing HDL as Ruby](./import.md).
 
-If you compile an object, load its ROM contents first. A design keeps the contents it was compiled with, so compile again if they change. `CIRCT::Design.from_instance(instance, top_name: name)` does the same thing.
+If you compile an object, load its ROM contents first. A design keeps the contents it was compiled with, so compile again if they change. `instance.to_circt_design(top_name: name)` does the same thing.
 
 ## Compile FIRRTL
 
 > [!WARNING]
 > This needs the [workspace](../installation/dev-environment.md). The gem on RubyGems, `0.1.0.pre.1`, is older than the FIRRTL frontend and doesn't have it.
 
-The [native compiler](../architecture/custom-frontends.md#use-the-native-compiler) translates both Ruby syntaxes to FIRRTL 7.0.0. Existing FIRRTL inputs, including version 5.1, remain valid replay sources.
+The [native compiler](../architecture/custom-frontends.md#use-the-native-compiler) translates Ruby hardware to FIRRTL 7.0.0. Existing FIRRTL inputs, including version 5.1, remain valid replay sources.
 
-1. Ruby evaluates generators and records the circuit and source locations. The native adapter expresses the original DSL's sizing, reset, memory and connection rules as typed operations. Typed generators already supply those operations. The Rust builder checks the wiring and writes annotated FIRRTL.
+1. Ruby resolves the ports and runs each generator once per specialization to build a typed graph with source locations. The interpreter evaluates this graph directly. For compilation, the SDK sends the graph to the native builder as `circt.construction.v2`. Rust checks the wiring and emits annotated FIRRTL.
 2. LLVM CIRCT's `firtool` parses the text. CIRCT passes infer the remaining types and widths and lower the circuit to hardware MLIR.
 3. A worker restores details carried by annotations, such as the power-on values of registers.
 4. `circt-opt` checks the result.
@@ -211,6 +212,6 @@ When you [turn a design into Ruby](./import.md#create-ruby-from-a-design), signa
 
 A saved model is reused only if everything about it is the same: the design, the engine, the platform, the tool versions and the build options. `design.model_key(backend, target: RUBY_PLATFORM, abi: 1, **options)` calculates the identifier. If you build with `debug: true`, `model.origins(signal)` returns source locations. See [Compiled models and other build files](../architecture/artifacts.md).
 
-`design.runtime_json` and `component.to_circt_runtime_json` produce an older format for programs that still need it. Files made by earlier versions may not record asynchronous resets, so compile again if you rely on one. See the [native format tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb) and the [plan tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/plan_spec.rb).
+`design.runtime_json` provides a runtime projection for selected simulators. Files made by earlier versions may not record asynchronous resets, so compile again if you rely on one. See the [native format tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb) and the [plan tests](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/sim/native/ir/plan_spec.rb).
 
 [Compiler implementation](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/circt/compiler.rb) · [Design implementation](https://github.com/circtio/circt-rb/blob/main/gems/circt-core/lib/rhdl/codegen/circt/design.rb)

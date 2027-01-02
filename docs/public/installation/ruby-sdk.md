@@ -47,7 +47,7 @@ The workspace has 19 SDK gems. Load a part of the SDK with `require`. [Run the e
 | Require path | What it provides |
 | --- | --- |
 | `circt/support` | Shared version, workspace and language utilities |
-| `circt/dsl` | Declarations and elaboration for `CIRCT::Component`, `CIRCT::SequentialComponent` and typed generators |
+| `circt/dsl` | Declarations, optional hardware types and elaboration for `CIRCT::Component` and `CIRCT::SequentialComponent` |
 | `circt/sim/ruby` | The pure Ruby reference interpreter, clock scheduler and interactive simulation |
 | `circt/components` | Reusable `CIRCT::HDL` gates, arithmetic units, registers and storage |
 | `circt/test` | `CIRCT::Test.check` for input vectors and assertions |

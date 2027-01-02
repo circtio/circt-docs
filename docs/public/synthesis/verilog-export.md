@@ -133,7 +133,7 @@ Run the same cases through a [compiled simulation](../simulation/rtl-simulation.
 | `ComponentClass.to_verilog(top_name: 'Top')` | Export straight from a component class |
 | `ComponentClass.to_verilog_hierarchy(top_name: 'Top')` | The same, stating that the components inside it are included |
 | `ComponentClass.to_mlir_hierarchy(top_name: 'Top')` | See the compiler's hardware format |
-| `ComponentClass.to_firrtl_hierarchy(top_name: 'Top')` | See the FIRRTL input for the whole design |
+| `ComponentClass.export(:firrtl, top_name: 'Top')` | See the FIRRTL input for the whole design |
 
 To export many components at once, use `circt export --all` with `--scope lib`, `--scope examples` or `--scope all`. You can pass options to the external Verilog exporter with `--tool` and `--tool-arg`. If you do, record them together with the module name, workspace revision and compiler version, so that someone else can reproduce the file.
 
