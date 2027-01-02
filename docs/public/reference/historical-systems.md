@@ -60,6 +60,11 @@ or about 60.4 frames per second at Normal. A typical 262-line NTSC frame
 runs at about 59.9 frames per second. The simulator can submit more frames
 than your monitor can display at Max.
 
+On the Amiga and Super Nintendo, wait for a few complete pictures to get a
+useful FPS reading. On the PlayStation, **Display starts** counts GP1 commands
+that select a new view of video memory. The archive shows updates per second
+because a program can issue several such commands during a single refresh.
+
 ## Try the four gaming systems
 
 Focus the video to use the arrow keys, Z or Space for the action button and Enter
