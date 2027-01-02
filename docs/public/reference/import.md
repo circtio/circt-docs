@@ -415,6 +415,6 @@ raise 'wrong binding' unless board.top_instances == { 'logic' => 'Invert' }
 raise 'lost source' unless board.source_map == { 'Board' => :generated, 'Invert' => :source }
 ```
 
-The wrapper must instantiate the selected top. Bindings accept integer and clock ports. Flatten aggregate ports before linking.
+The wrapper must instantiate the selected top. Bind every direct child explicitly, even when its name matches an imported module. You can add logic in the wrapper itself. Bindings accept integer and clock ports. Flatten aggregate ports before linking.
 
 The project's own tests cover the [import methods](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/api_spec.rb), [creating Ruby](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/raise_spec.rb) and [adjustable modules](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_wrapper_spec.rb).
