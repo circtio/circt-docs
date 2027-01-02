@@ -88,9 +88,15 @@ The UI never writes into the model's memory. The panel sends controller and
 switch values back through a worker command. The host holds short button
 presses through the next simulated poll.
 
+The [hardware archive](./historical-systems.md#try-a-machine-in-the-hardware-archive)
+uses the current worker when you open the same machine. Previewing a different
+machine pauses your project and starts a separate worker. **Open in simulator**
+waits for the pending clocks to finish and uses that worker in **System**.
+Returning to your project closes the preview worker.
+
 The host validates local media before replacing a board. Reset retains the
 active image in the worker. Eject requests a new board with its built-in
-image. No local media is added to share links or gallery previews.
+image. Share links and the **Demos** gallery omit local media.
 
 The structural view follows direct connections in the top two levels of
 Verilator's elaborated design. Repeated gate arrays show representative

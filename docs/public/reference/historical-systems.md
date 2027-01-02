@@ -10,23 +10,39 @@ Steer a sprite on a 1977 console, follow a word through the Apollo Guidance Comp
 enter a program with sixteen front-panel switches. Each example runs hardware compiled
 with Verilator. The browser clocks the selected machine in a worker.
 
-1. Open **Demos** in the [web simulator](./web-simulator.md) and choose **Historic**.
-   **Game ROMs** narrows the list to the four original open programs for gaming hardware.
-2. Select a card to start its program at **Max** speed. The larger systems can take
-   several seconds to draw a frame. The clock counter measures simulated cycles.
-3. Select a block in the diagram to learn what its live value means. Choose **Pause**,
-   then **Step** to move one board clock at a time. The **Memory** and **Waveforms**
-   tabs let you inspect bytes and set signal breakpoints.
-4. Choose **Model source** to download the HDL, program, board adapter, build steps and
-   license notices for that model. **Demo ROM** saves just the program where available.
+## Try a machine in the hardware archive
+
+1. In the [web simulator](https://circt.io/simulator/), choose **Projects → Hardware archive**
+   or [open the archive directly](https://circt.io/simulator/#archive). Select a machine
+   to run its program. The larger systems can take several seconds to draw a frame.
+2. Choose **Pause**, then **Step** to advance one board clock at a time. Expand a
+   signal to see what it measures. **DEC** and **HEX** switch between decimal and
+   hexadecimal readings.
+3. Choose **Open in simulator** to continue from that clock. In **System**, select
+   a block in the diagram to see its live values. Use **Memory** to inspect bytes
+   and **Waveforms** to set signal breakpoints.
+
+While you preview a different machine, the simulator pauses your project.
+Press **Escape** or use the back button labeled with your project's name
+to return to it. If you open the current machine in the archive, both views
+share the same simulation.
+
+**Guide** downloads instructions for the machine. **Model source** includes the
+HDL, program, board adapter, build steps and license notices. **Demo ROM** saves
+the bundled program where available.
+
+For a fresh run in the full simulator, choose **Demos → Historic**.
+**Game ROMs** shows just the four open programs for gaming hardware.
 
 ## Compare board and hardware clocks
 
-Switch from **Max** to **Normal** to aim for the original pace on the seven
-systems below. Normal limits how far the worker can run ahead of wall time.
-A busy computer or an expensive model can still run slowly. **Step** advances
-one board tick with the default settings. One tick can represent part of a
-processor clock, a memory cycle or a calculator operation.
+Choose **Original** in the archive or **Normal** in the full simulator to aim
+for the original pace on the seven systems below. **Max** removes that limit.
+A busy computer can still fall behind. **Board Hz** measures board ticks per
+second. Frame rates count pictures the hardware produces, even if your monitor
+skips some. **Step** advances one board tick with the default settings. One
+tick can represent part of a processor clock, a memory cycle or a calculator
+operation.
 
 | System | Board ticks per second at Normal | What to compare |
 | --- | ---: | --- |
@@ -50,12 +66,12 @@ Focus the video to use the arrow keys, Z or Space for the action button and Ente
 for Start. You can also hold the on-screen buttons. A quick tap lasts until a
 simulated controller sample. A frame can take longer than a real console's frame.
 
-| System | Open demo | What to try |
+| Hardware archive | Full simulator | What to try |
 | --- | --- | --- |
-| Atari 2600 | [Orbit Harvest](https://circt.io/simulator/?runner=atari2600&demo=harvest) | Steer under the falling spark and hold Fire to speed it up. The TIA collision latch tells the processor when to score. |
-| Commodore Amiga | [Copper Cove](https://circt.io/simulator/?runner=amiga&demo=cove) | Steer the boat with Left and Right. The 68000 sets up two sprites. A second processor called the Copper changes colors as the display scans down the screen. |
-| PlayStation | [Prism](https://circt.io/simulator/?runner=psx&demo=prism) | Steer to spin the crystal. Up and Down zoom. Cross pauses rotation and Start restores the initial view. Each frame uses 48 geometry commands for 24 faces. |
-| Super Nintendo | [Firefly Grove](https://circt.io/simulator/?runner=snes&demo=grove) | Use the arrows to collect glimmers. B doubles your step. Start restarts the game. Watch the processor update the sprite table during vertical blank. |
+| [Atari 2600](https://circt.io/simulator/#archive/atari2600) | [Orbit Harvest](https://circt.io/simulator/?runner=atari2600&demo=harvest) | Steer under the falling spark and hold Fire to speed it up. The TIA collision latch tells the processor when to score. |
+| [Commodore Amiga](https://circt.io/simulator/#archive/amiga) | [Copper Cove](https://circt.io/simulator/?runner=amiga&demo=cove) | Steer the boat with Left and Right. The 68000 sets up two sprites. A second processor called the Copper changes colors as the display scans down the screen. |
+| [PlayStation](https://circt.io/simulator/#archive/psx) | [Prism](https://circt.io/simulator/?runner=psx&demo=prism) | Steer to spin the crystal. Up and Down zoom. Cross pauses rotation and Start restores the initial view. Each frame uses 48 geometry commands for 24 faces. |
+| [Super Nintendo](https://circt.io/simulator/#archive/snes) | [Firefly Grove](https://circt.io/simulator/?runner=snes&demo=grove) | Use the arrows to collect glimmers. B doubles your step. Start restarts the game. Watch the processor update the sprite table during vertical blank. |
 
 The Amiga, PlayStation and Super Nintendo models use the MiSTer Minimig-AGA,
 PSX and SNES projects. The Atari uses tiny-atari-2600 with its CPU, video
@@ -64,10 +80,11 @@ The programs include their own startup code and artwork.
 
 ### Open a local ROM
 
-Choose **Open ROM** and select an image that fits the board. The worker keeps a
-local copy through **Reset**. **Eject** restores the open program. Loading another
-runner or reloading the page discards the copy. Share links omit both the file
-and its name. The simulator also leaves the original demo available for download.
+Choose **Open ROM** and select an image that fits the board. **Reset** and
+**Open in simulator** keep the local copy. **Eject** restores the bundled demo.
+When you return to a different project, the archive discards the preview and
+its file. Reloading the page also clears local files. Share links omit both
+the file and its name. **Demo ROM** always downloads the bundled program.
 
 | Board | Accepted input | Limits |
 | --- | --- | --- |
@@ -85,16 +102,16 @@ and score counters with hardware measurements when you open your own image.
 
 ## Explore the other eight systems
 
-| System | Open demo | What to watch |
+| Hardware archive | Full simulator | What to watch |
 | --- | --- | --- |
-| Apollo Guidance Computer | [Luminary 099](https://circt.io/simulator/?runner=apollo&demo=luminary) | Follow the lunar module flight program at startup. T01 through T12 mark a memory cycle. The monitor displays addresses and word lines in octal. Sensor inputs come from a test fixture. |
-| Cray-1 | [Vector wake](https://circt.io/simulator/?runner=cray1&demo=wake) | A single Cray VI processor loads 64 words and doubles them with a vector instruction. Compare the bars. All 64 stored words must sum to 21,952. |
-| DEC PDP-1 | [Phosphor figures](https://circt.io/simulator/?runner=pdp1&demo=figures) | The 18-bit program plots one point at a time using display device 07. Hold Left, Right or Trace to change the figure. |
-| Intel 4004 | [Fibonacci on four wires](https://circt.io/simulator/?runner=i4004&demo=fibonacci) | Watch the 4004, 4001 ROM and 4002 RAM share four wires. A carry marks a sum above 15. The 16 stored nibbles add up to 99. |
-| Yamaha YM2151 | [Four operators](https://circt.io/simulator/?runner=ym2151&demo=operators) | Inspect the envelope and select **Play tone**. The left and right traces show the 16,384 sample pairs emitted by JT51. |
-| DEC PDP-11/70 | [Rule 90](https://circt.io/simulator/?runner=pdp11&demo=rule90) | The W11a processor shifts and combines neighboring bits. The board checks the 16 rows received through the DL11 terminal and waits for HALT. |
-| HP-35 | [The 3–4–5 triangle](https://circt.io/simulator/?runner=hp35&demo=hypotenuse) | The calculator squares 3 and 4, adds and takes the square root. Use the keypad to take over. Try **7**, **ENTER**, **2**, **+**, then **√x**. |
-| Altair 8800 | [Light ribbon](https://circt.io/simulator/?runner=altair8800&demo=ribbon) | Toggle A15 to invert the high bit of each printed row. The panel shows the output of the LED shift registers and the serial port. |
+| [Apollo Guidance Computer](https://circt.io/simulator/#archive/apollo) | [Luminary 099](https://circt.io/simulator/?runner=apollo&demo=luminary) | Follow the lunar module flight program at startup. T01 through T12 mark a memory cycle. The monitor displays addresses and word lines in octal. Sensor inputs come from a test fixture. |
+| [Cray-1](https://circt.io/simulator/#archive/cray1) | [Vector wake](https://circt.io/simulator/?runner=cray1&demo=wake) | A single Cray VI processor loads 64 words and doubles them with a vector instruction. Compare the bars. All 64 stored words must sum to 21,952. |
+| [DEC PDP-1](https://circt.io/simulator/#archive/pdp1) | [Phosphor figures](https://circt.io/simulator/?runner=pdp1&demo=figures) | The 18-bit program plots one point at a time using display device 07. Hold Left, Right or Trace to change the figure. |
+| [Intel 4004](https://circt.io/simulator/#archive/i4004) | [Fibonacci on four wires](https://circt.io/simulator/?runner=i4004&demo=fibonacci) | Watch the 4004, 4001 ROM and 4002 RAM share four wires. A carry marks a sum above 15. The 16 stored nibbles add up to 99. |
+| [Yamaha YM2151](https://circt.io/simulator/#archive/ym2151) | [Four operators](https://circt.io/simulator/?runner=ym2151&demo=operators) | Inspect the envelope and select **Play tone**. The left and right traces show the 16,384 sample pairs emitted by JT51. |
+| [DEC PDP-11/70](https://circt.io/simulator/#archive/pdp11) | [Rule 90](https://circt.io/simulator/?runner=pdp11&demo=rule90) | The W11a processor shifts and combines neighboring bits. The board checks the 16 rows received through the DL11 terminal and waits for HALT. |
+| [HP-35](https://circt.io/simulator/#archive/hp35) | [The 3–4–5 triangle](https://circt.io/simulator/?runner=hp35&demo=hypotenuse) | The calculator squares 3 and 4, adds and takes the square root. Use the keypad to take over. Try **7**, **ENTER**, **2**, **+**, then **√x**. |
+| [Altair 8800](https://circt.io/simulator/#archive/altair8800) | [Light ribbon](https://circt.io/simulator/?runner=altair8800&demo=ribbon) | Toggle A15 to invert the high bit of each printed row. The panel shows the output of the LED shift registers and the serial port. |
 
 The Cray, 4004, YM2151 and PDP-11 stop at **Verified** after checking their results.
 The other boards keep running so you can interact with them or watch the next cycle.

@@ -43,7 +43,7 @@ puts plan.model_id
 
 The program writes `toggle.rhdp` and prints the ID of the model. Now open the simulator.
 
-1. Choose **Custom design**. In **Settings → IR source**, select `toggle.rhdp`, wait until its details appear and choose **Load**.
+1. In **Projects**, choose **Custom design**. This opens **Settings → IR source**. Select `toggle.rhdp`, wait until its details appear and choose **Initialize simulator**.
 2. Set **Clock** to `clk`, **Step size** to 1 and **Cycles per frame** to 100. In **Waveforms**, add `q` to **Watches**. Under **Breakpoints**, enter `q` with the value `1` and choose **Add**.
 3. In **Trace settings**, choose **Start**, and then **Run**. The simulation stops at cycle 1, where `q` is 1.
 4. Under **Breakpoints**, choose **Clear**, and then **Step**. At cycle 2, `q` is 0 again.
@@ -55,7 +55,9 @@ Your own circuit shows signals and waveforms. Source code and schematics are ava
 
 ## Included systems
 
-Add `?runner=` and an ID to the address to open a system directly. Without it, or with an unknown ID, the Apple II opens.
+Use [Projects](../simulation/browser-simulation.md#control-a-machine) to find a system by name or add `?runner=` and an ID to the simulator address. The default project is the Apple II.
+
+For the [twelve historical systems](./historical-systems.md), **Projects → Hardware archive** opens a live preview. Append `#archive/<id>` to the simulator address to link to a specific machine. For example, [preview the Atari 2600](https://circt.io/simulator/#archive/atari2600) or [open Orbit Harvest in the full simulator](https://circt.io/simulator/?runner=atari2600&demo=harvest).
 
 | ID | What it runs | Engines, default first |
 | --- | --- | --- |
@@ -88,9 +90,7 @@ Add `?runner=` and an ID to the address to open a system directly. Without it, o
 | [`altair8800`](https://circt.io/simulator/?runner=altair8800&demo=ribbon) | 8080, front panel and 88-2SIO print a moving ribbon | Verilator |
 | [`snes`](https://circt.io/simulator/?runner=snes&demo=grove) | MiSTer SNES runs Firefly Grove from a LoROM cartridge | Verilator |
 
-For the [twelve historical systems](./historical-systems.md), choose **Demos → Historic**. **Game ROMs** shows the four open programs and a preview of each machine’s video.
-
-If you change the system, the engine you chose stays selected if the new system supports it. Check it before you compare speeds.
+When you switch projects, the engine you chose stays selected if the new system supports it. Check **Settings → Backend** before you compare speeds. Changing the engine reloads the project.
 
 If a system doesn't start, open **System** and then **Runner signals and event log**. A file may be missing.
 
