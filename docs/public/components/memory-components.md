@@ -111,8 +111,7 @@ You can adapt the declaration in two ways:
 - **Synchronous read:** replace the `async_read` line with `sync_read :value, from: :cells, clock: :clk, addr: :src`. Your test then has to drive another clock edge before checking the value.
 - **ROM:** leave out the write and give the `memory` line an `initial:` option with the starting values. The library `ROM` also has a `load_contents` method for use in Ruby tests.
 
-> [!WARNING]
-> Don't use the memory DSL's `lookup_table` helper in a circuit you plan to compile. It works in a direct Ruby test, but the compiler can turn the table into constant, incorrect outputs without reporting an error. For a small fixed table use [`case_select`](./combinational-logic.md#select-an-operation) with a default, or a ROM. Whichever you choose, check at least two different entries after compiling.
+For a small decoder, the [`lookup_table` helper](../reference/ruby-dsl.md#lookup-tables) now compiles in the workspace. Check a populated row, a row with an omitted field and the default with the same inputs on Ruby and the compiled model. The older public preview supports this helper in Ruby simulation only.
 
 <a id="two-register-reads-in-one-cycle"></a>
 

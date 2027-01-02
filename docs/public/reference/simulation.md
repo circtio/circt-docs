@@ -23,7 +23,7 @@ Most examples here follow one byte as it passes through two registers, first in 
 In Ruby, a **wire** carries a value with a fixed width and can tell you when the value changes. You rarely need to create one yourself, but every pin of a component is a wire. [Run the examples](../installation/getting-started.md#run-the-examples) explains how to run the code on this page.
 
 ```ruby
-require 'circt/dsl'
+require 'circt/sim/ruby'
 
 bus = CIRCT::Sim::Wire.new('data', width: 8)
 events = []
@@ -36,12 +36,12 @@ raise 'bit order' unless [bus.get, bus.bit(6), bus.bit(0)] == [66, 1, 0]
 
 The wire is eight bits wide, so `0x142` is stored as `0x42`. Setting `0x42` afterwards isn't a change, and the listener runs only once.
 
-| [Wire method](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/wire.rb) | What it does |
+| [Wire method](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/wire.rb) | What it does |
 | --- | --- |
 | `set(value)` | Changes the value, keeping only the bits that fit |
 | `get` | Returns the value as an integer |
 | `bit(i)` | Returns one bit |
-| `value` | Returns a [`SignalValue`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/signal_value.rb), which holds the value together with its width |
+| `value` | Returns a [`SignalValue`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/signal_value.rb), which holds the value together with its width |
 | `on_change { … }` | Runs a block whenever the value changes |
 
 To connect two wires, use `CIRCT::Component.connect(source, sink)`. It copies the current value and every later change. Make sure that the widths match, and connect only one source to each destination. A connection can't be replaced later.
@@ -50,7 +50,7 @@ To connect two wires, use `CIRCT::Component.connect(source, sink)`. It copies th
 
 ## Component evaluation
 
-These methods run a [component](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/component.rb) directly in Ruby.
+These methods run a [component](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/component.rb) directly in Ruby.
 
 | Method | What it does |
 | --- | --- |
@@ -102,6 +102,7 @@ Save the next example as `run_pipe.rb` beside `pipe.rb` and run it. It sends thr
 
 ```ruby
 require_relative 'pipe'
+require 'circt/sim/ruby'
 
 sim = CIRCT::Sim::Simulator.new
 pipe = sim.add_component(BytePipe.new('pipe'))
@@ -134,7 +135,7 @@ The [hierarchy tests](https://github.com/circtio/circt-workspace/blob/main/spec/
 
 `CIRCT::Sim::Simulator`, used in the example above, runs several components together and drives their clocks for you. Create a clock with `CIRCT::Sim::Clock.new(name)`. It starts low, and `cycle_count` goes up each time it rises.
 
-| [Simulator method](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/simulator.rb) | What it does |
+| [Simulator method](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/simulator.rb) | What it does |
 | --- | --- |
 | `add_component(dut)` | Adds a component and returns it |
 | `add_clock(clock)` | Adds a clock. You still have to connect it to the inputs that need it. |
@@ -143,7 +144,7 @@ The [hierarchy tests](https://github.com/circtio/circt-workspace/blob/main/spec/
 | `initialize_graph` | Works out which components depend on which. This happens automatically, so finish adding and connecting components before the first `step` or `run`. |
 | `reset` | Sets the simulation time and clocks back to zero. It doesn't reset your circuit, so use the circuit's own reset pin for that. |
 
-After each change, the simulator updates only the [components that depend on it](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/dependency_graph.rb), and repeats until nothing changes. If you see a warning that this took 1,000 rounds, the circuit isn't settling. Look for logic whose output feeds back into its own input without a register, or for two sources driving one wire.
+After each change, the simulator updates only the [components that depend on it](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/dependency_graph.rb), and repeats until nothing changes. If you see a warning that this took 1,000 rounds, the circuit isn't settling. Look for logic whose output feeds back into its own input without a register, or for two sources driving one wire.
 
 <a id="native-models-and-adapters"></a>
 

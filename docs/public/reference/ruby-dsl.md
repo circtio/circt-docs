@@ -100,7 +100,7 @@ You can also inspect a class without creating an object, using `_ports(settings)
 
 ## Combinational behavior
 
-A `behavior` block describes logic without memory. Each component has one. If you define a second, it replaces the first. The same block is used in two ways: when you run a component in Ruby it [calculates values](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/context.rb), and when you compile it, it [builds hardware](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb).
+A `behavior` block describes logic without memory. Each component has one. If you define a second, it replaces the first. The same block is used in two ways: when you run a component in Ruby it [calculates values](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/context.rb), and when you compile it, it [builds hardware](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/synth/context.rb).
 
 - **Assigning:** `sum <= expr` drives an output or wire. `part_sum = expr` only gives the expression a Ruby name, and creates no hardware of its own.
 - **Constants:** `lit(value, width: n)` is a number with a fixed width. Always give the width for zero, −1 and masks. A plain `0` inside `cat` takes up only one bit, so write `lit(0, width: 8)` for a zero byte.
@@ -193,7 +193,9 @@ To extend a signed byte to 16 bits, repeat bit 7 eight times and join the byte a
 
 ## Choose between values
 
-`mux(test, high, low)` gives `high` when the one-bit `test` is 1, and `low` otherwise. `if_else` is another name for the same thing. Make both values the same width. Otherwise Ruby can use the width of the chosen one while compiled hardware uses the wider.
+In a `behavior` block, `mux(test, high, low)` gives `high` when the one-bit `test` is 1, and `low` otherwise. `if_else` does the same thing. Both the Ruby interpreter and compiled hardware use the wider arm for the result width. For example, `cat(flag, mux(test, 1, byte))` puts `flag` at bit 8 whenever `byte` is eight bits wide, even when the selector picks `1`.
+
+A plain negative integer uses the result width. With an eight-bit `byte`, `mux(test, -1, byte)` produces `0xff` when selected. To specify a four-bit pattern, use `mux(test, lit(-1, width: 4), byte)`. Selecting that literal produces `0x0f`.
 
 `case_select(selector, choices, default: 0)` chooses from a list. Each key is a number or a group such as `[0, 2]`. The first match wins, and the default covers everything else. The result is as wide as the widest choice. The selector is unsigned, and a key that doesn't fit in it can never match.
 
@@ -261,7 +263,9 @@ When you test a component in Ruby, call `propagate` once with the clock low and 
 
 Clocked blocks have two methods of their own.
 
-- `case_of(selector, choices)` is like `case_select`, but the default goes inside the list as `default:`. The result is as wide as the first choice, or eight bits if that is a plain number.
+- Clocked `mux` and `if_else` retain the true arm's width. For an eight-bit `byte`, write `cat(flag, mux(test, lit(1, width: 8), byte))` to put `flag` at bit 8. A plain `1` would put it at bit 1.
+- In a clocked assignment, `q <= -1` retains the one-bit literal and sets an eight-bit register to `0x01`. Use `q <= lit(-1, width: 8)` for an eight-bit mask of ones.
+- Clocked `case_select` and `case_of` use the width of the first choice, or eight bits if that is a plain number. With `case_of(selector, choices)`, put the default inside the list as `default:`.
 - `if_chain(width: n)` tests conditions in order. Add `when_cond(condition, value)` for each and end with `else_val(value)`. If you leave out `else_val`, the result is zero, so write `else_val(q)` to keep a register's value.
 
 This example is the address register of a small processor. A jump (`redirect`) has priority over waiting (`stall`), and `format` says how many bytes to move forward. `previous` always holds the address from before the last edge.
@@ -513,8 +517,7 @@ To set up a test in Ruby, `mem_read(name, addr)` and `mem_write(name, addr, data
 
 ## Lookup tables
 
-> [!WARNING]
-> `lookup_table` works only when you run a component directly in Ruby. A class that uses it can compile without any error and still produce wrong or constant outputs. For anything you plan to compile, use [`case_select`](#choose-between-values) or a ROM with starting values.
+The workspace compiler turns `lookup_table` rows into typed selection logic. A repeated key replaces its earlier row, and each missing field uses its own default. On the older RubyGems preview, use this helper only with direct Ruby simulation.
 
 Inside the block, `input` names the signal to look up and each `output` names a result. `entry` adds one row and `add_entries` adds several. A second row for the same code replaces the first. Anything you leave out of a row takes its value from `default`, or zero. You still have to declare the component's ports separately.
 
@@ -551,8 +554,7 @@ check_decode(Decode.new('decoder'))
 
 The [state machine helper](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/dsl/state_machine.rb) describes a controller as a list of states and transitions.
 
-> [!WARNING]
-> The helper is for direct simulation in Ruby. A class that uses it can compile without any error even though its transitions are missing from the hardware. For a compiled controller, [write the state register yourself](../components/state-machines.md#write-a-state-machine-you-can-compile), and test the compiled version.
+In the workspace, the same declarations drive Ruby simulation and typed compilation. Clocked transitions become registers, `after:` uses a cycle counter and reset takes effect immediately. The compiler reports a Ruby predicate that it cannot turn into hardware. Use a named one-bit input as the condition for a portable design.
 
 | Declaration | What it does |
 | --- | --- |
@@ -563,12 +565,12 @@ The [state machine helper](https://github.com/circtio/circt-rb/blob/main/gems/ci
 | `output grant: 1` | Sets an output while this state is active. Set every output in every state, because one you leave out can keep its old value. |
 | `transition to: :active` | Moves to another state on the next clock edge |
 | `when_cond: :request` | Makes a transition wait until this input is 1 |
-| `when_cond: proc { … }` | The same, using Ruby code that returns `true` or `false` |
+| `when_cond: proc { … }` | A Ruby-only predicate that returns `true` or `false` |
 | `after: n` | Makes a transition wait for `n` clock edges |
 
 Transitions are checked in the order you wrote them, and the first that applies is used. If none does, the state stays the same. Use `after:` on only one transition in each state, because they share a counter, and don't combine it with `when_cond:`, because the condition is ignored.
 
-This example grants a request, waits until there is no pending work and then pauses for two clock edges before returning to idle.
+This example grants a request, waits for the `finished` input and then pauses for two clock edges before returning to idle.
 
 ```ruby
 require 'circt/dsl'
@@ -579,7 +581,7 @@ class Turnaround < CIRCT::SequentialComponent
   input :clk
   input :rst
   input :request
-  input :pending, width: 2
+  input :finished
   output :grant
   output :phase, width: 2
 
@@ -590,7 +592,7 @@ class Turnaround < CIRCT::SequentialComponent
     end
     state :active, value: 1 do
       output grant: 1
-      transition to: :gap, when_cond: proc { in_val(:pending).zero? }
+      transition to: :gap, when_cond: :finished
     end
     state :gap, value: 2 do
       output grant: 0
@@ -604,7 +606,7 @@ end
 def check_turn(dut)
   phases = [1, 1, 2, 2, 0]
   vectors = phases.each_with_index.flat_map do |phase, i|
-    [{ inputs: { clk: 0, request: i.zero? ? 1 : 0, pending: i < 2 ? 1 : 0 }, outputs: {} },
+    [{ inputs: { clk: 0, request: i.zero? ? 1 : 0, finished: i < 2 ? 0 : 1 }, outputs: {} },
      { inputs: { clk: 1 }, commit: true,
        outputs: { phase: phase, grant: phase == 1 ? 1 : 0 } }]
   end
@@ -652,7 +654,7 @@ check_lane(LaneSelect.new('select'))
 
 When you assign outputs, and anywhere in a clocked block, use the numbered names such as `flags_0`. To choose where to *write* with a signal, use a [memory](#memory-ports) or the [library register file](../components/memory-components.md#read-two-registers-at-once).
 
-In Ruby, the object also has an instance variable `@lane` with a [`VecInstance`](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/vec.rb). It has these methods, which you can use when writing test helpers.
+In Ruby, the object also has an instance variable `@lane` with a [`VecInstance`](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/vec.rb). It has these methods, which you can use when writing test helpers.
 
 | Instance method | Result |
 | --- | --- |
@@ -665,7 +667,7 @@ In Ruby, the object also has an instance variable `@lane` with a [`VecInstance`]
 
 ## Bundles
 
-A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-dsl/lib/rhdl/sim/bundle.rb) is a group of signals that belong together but can have different widths and directions. Define one as a subclass of `CIRCT::Sim::Bundle` with a `field` for each signal. A field is a one-bit output unless you say otherwise. If you name a bundle `rx`, its field `valid` becomes the port `rx_valid`.
+A [bundle](https://github.com/circtio/circt-rb/blob/main/gems/circt-sim-ruby/lib/rhdl/sim/bundle.rb) is a group of signals that belong together but can have different widths and directions. Define one as a subclass of `CIRCT::Sim::Bundle` with a `field` for each signal. A field is a one-bit output unless you say otherwise. If you name a bundle `rx`, its field `valid` becomes the port `rx_valid`.
 
 Define the directions from the point of view of the side that starts a transfer. Each component then either keeps those directions or reverses them.
 

@@ -11,7 +11,7 @@ SITE = Pathname.new(ARGV.fetch(1)).realpath if ARGV.size > 1
 # The website's checks set this to the revision of the books they publish.
 BOOKS = Pathname.new(ENV['CIRCT_BOOKS']).realpath if ENV['CIRCT_BOOKS']
 BRANCH = %r{\Ahttps://github\.com/skryl/rhdl/(?:blob|tree)/codex/circt-reorg(?:/(.*))?\z}
-ORG = %r{\Ahttps://github\.com/circtio/([^/]+)(?:/(?:blob|tree)/main(?:/(.*))?)?\z}
+ORG = %r{\Ahttps://github\.com/circtio/([^/]+)(?:/(?:blob|tree)/(?:main|codex/chisel-parity)(?:/(.*))?)?\z}
 
 def prose(path)
   fenced = false

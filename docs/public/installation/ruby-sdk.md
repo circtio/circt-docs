@@ -13,27 +13,45 @@ The Ruby SDK is made up of small gems, so a program can load only the parts it u
 You need Ruby 3.1 or later. The [`circt` gem](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) installs all 17 SDK gems, including the test library and the command-line tool. One of its dependencies, `fiddle`, is compiled during installation, so you also need a C compiler, Make and the development headers for libffi and Ruby. If you use the system Ruby on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
-gem install circt --pre
+gem install circt -v 0.1.0.pre.1
 ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-These docs use version `0.1.0.pre.1`. To fix that version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`.
+To fix the published version in a Bundler project, add `gem 'circt', '0.1.0.pre.1'` to your Gemfile, run `bundle install` and start your Ruby commands with `bundle exec`. The [native compiler](./dev-environment.md#source-and-prebuilt-compilers), FIRRTL frontend and source-aware import examples use the newer workspace checkout.
 
-If you only want to write and test small circuits, you can [install the DSL alone](./getting-started.md#install-the-interpreter).
+The published `0.1.0.pre.1` preview bundles the interpreter in `circt-dsl`. The newer workspace has a separate interpreter package. The local steps below work before those packages reach RubyGems.
+
+## Install the standalone interpreter
+
+From a [workspace checkout](./getting-started.md#get-the-workspace), install just the three pure Ruby packages into your own gem directory. They share a version and need no compiler, FFI library or native extensions.
+
+```sh
+cd packages/circt-rb
+out="$(mktemp -d)"
+for name in circt-support circt-dsl circt-sim-ruby; do
+  (cd "gems/$name" && gem build "$name.gemspec" --output "$out/$name.gem")
+  gem install --local --no-document "$out/$name.gem"
+done
+irb -rcirct/sim/ruby
+```
+
+You can also start `irb -Ilib -rcirct/sim/ruby` from the workspace root without installing anything. Try the [one-bit inverter](./getting-started.md#test-a-one-bit-inverter) there. To compile with either Ruby syntax, install `circt-core` alongside `circt-dsl` and [set up the CIRCT tools](./dev-environment.md). The full `circt` gem includes the frontend, interpreter and compiler.
 
 <a id="ruby-entry-points"></a>
 
 ## What each package provides
 
-Load a part of the SDK with `require`. [Run the examples](./getting-started.md#run-the-examples) explains which command to use for each kind of program.
+The workspace has 19 SDK gems. Load a part of the SDK with `require`. [Run the examples](./getting-started.md#run-the-examples) explains which command to use for each kind of program.
 
 | Require path | What it provides |
 | --- | --- |
-| `circt/dsl` | `CIRCT::Component`, `CIRCT::SequentialComponent` and the reference interpreter |
+| `circt/support` | Shared version, workspace and language utilities |
+| `circt/dsl` | Declarations and elaboration for `CIRCT::Component`, `CIRCT::SequentialComponent` and typed generators |
+| `circt/sim/ruby` | The pure Ruby reference interpreter, clock scheduler and interactive simulation |
 | `circt/components` | Reusable `CIRCT::HDL` gates, arithmetic units, registers and storage |
 | `circt/test` | `CIRCT::Test.check` for input vectors and assertions |
-| `circt/core` | `CIRCT.compile`, `CIRCT::Compiler`, verified designs, the host and code generation |
+| `circt/core` | `CIRCT.compile`, `CIRCT::Compiler`, verified designs and code generation through the native compiler |
 | `circt/import` | Typed import reports, mixed sources and staged VHDL |
 | `circt/raise` | Regeneration of supported MLIR as Ruby components |
 | `circt/synth` | Gate-level lowering |
@@ -109,12 +127,6 @@ If you change the SDK, run `bundle exec rake packages:check` in the workspace. I
 
 ## Other languages
 
-Ruby is the first language you can write components in. More are planned, and they will use the same compiler and simulators through its [frontend interface](../architecture/frontends-and-backends.md).
-
-| Language | Status |
-| --- | --- |
-| JavaScript | Coming soon |
-| Python | Coming soon |
-| Rust | Coming soon |
+The workspace provides a [Rust library and C API](../architecture/custom-frontends.md#use-the-native-compiler) for programs that want the same compiler without embedding Ruby. These are compiler interfaces. Each language can supply its own component syntax, generators and interactive shell. Tools that already emit FIRRTL or hardware MLIR can pass those formats directly to the compiler.
 
 **Reference** · [Ruby DSL reference](../reference/ruby-dsl.md) · [Command-line reference](../reference/cli.md)

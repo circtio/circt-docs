@@ -17,11 +17,12 @@ Choose **Demos** to start a board with a program already loaded. To boot MS-DOS 
 2. Leave the speed at **Max** and wait. Booting can take a few minutes. The screen stays blank at first, but you can see memory requests and video frames counting up, followed by disk sectors.
 3. When `A:\>` appears, click the display, type `VER` and press Enter. You can also type in the box below the display and choose **Send line**.
 
-The **System** tab shows a map of the machine. Each block has a count of its events since reset, and a bar for the last six seconds of running time.
+The **System** tab shows a map of the machine. Charts on the blocks show the last six seconds of running time. On the full 486 board, each device also counts events since reset.
 
 - **Select a block** to see what it does, what its count means and what is inside it. During a DOS boot, try **Floppy** and **DMA**, then **PS/2** while you type.
 - **Choose the panels** you want to see together: **Diagram**, **Schematic**, **Memory** and **Waveforms**. Most machines can also show the **Display**, **Controller** and **Sound**. All panels show the same machine at the same moment. For example, open the [486 with its display, diagram and memory](https://circt.io/simulator/?runner=ao486&demo=dos&panels=display,diagram,memory).
-- **Activity** shows which signals are changing. Like the small waveforms in **System**, it takes samples, so it can miss very short pulses. To record every change, use the [**Waveforms** tab](#set-breakpoints-and-record-signals).
+- **Activity** shows where signals change. Open **Hierarchy** to see the history of individual blocks. In **Schematic**, active groups light up on the outlines and minimap. **Pause** keeps the history in place and **Reset** clears it.
+- Blocks without a signal to sample have no chart. A short pulse can fall between samples. Use **Slow** or step a clock at a time to look more closely. See [recording signals](#set-breakpoints-and-record-signals) for the differences between engines.
 - **Share** copies a link that starts the same board with the same panels, view and speed. It doesn't include your code, breakpoints, anything you typed or the contents of memory.
 
 When you open another tab, the display stays visible in a small window. **← System** takes you back.
@@ -36,7 +37,9 @@ There are two versions of the 486. **AO486 · Full system** simulates the disk, 
 2. Type a name, model number or demo title in **Search projects**. Select a result to load that project, or use the up and down arrows and press **Enter**. Press **Escape** in the search box to clear it and see recent projects.
 3. Use **Run**, **Pause**, **Step** and **Reset**. The header shows whether the machine is running and how many cycles it has completed. If you prefer typing, open **Terminal** and enter `help` to list the commands.
 
-To try a machine while keeping your project open, choose **Hardware archive** in **Projects**. For example, [run the PDP-1](https://circt.io/simulator/#archive/pdp1) and hold **Trace** to change the figure. Pause and choose **Open in simulator** to inspect the same clock in **System**. See [Run historical hardware](../reference/historical-systems.md) for all twelve machines.
+The full simulator defaults to **Verilator** and **Max** speed for the included machines. Max lets the browser run as fast as it can. Choose **Normal** or **Slow** if you want more time to see each change. The speed selector also works on a paused machine.
+
+To try another machine while keeping your project open, choose **Projects → Hardware archive**. Select **DEC PDP-1** and hold **Trace** to change the figure. Choose **Pause** and then **Open in simulator** to inspect that exact clock in **System**, or press **Escape** to return to your project. You can also [open the PDP-1 directly](https://circt.io/simulator/#archive/pdp1).
 
 The gear beside **Terminal** opens **Settings** even when the sidebar is closed. You can also use the button at the bottom of **Projects** or press `Ctrl+,` (`⌘,` on a Mac). Change the engine (**Backend**), **Clock**, **Step size** or **Theme** here. **Back to Projects** returns to your search. **Escape** closes Settings.
 
@@ -49,15 +52,22 @@ From the keyboard, move to the row of tabs and use the left and right arrow keys
 | Machine | Default engine | Other engines |
 | --- | --- | --- |
 | Custom design, for a saved `.rhdp` plan or older runtime JSON | Interpreter | — |
-| [CPU8](https://circt.io/simulator/?runner=cpu) | Compiler | Interpreter |
-| [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Compiler | Interpreter |
-| [Apple II](https://circt.io/simulator/?runner=apple2) | Compiler | Interpreter, Arcilator, Verilator |
+| [CPU8](https://circt.io/simulator/?runner=cpu) | Verilator | Compiler, Interpreter |
+| [MOS 6502](https://circt.io/simulator/?runner=mos6502) | Verilator | Compiler, Interpreter |
+| [Apple II](https://circt.io/simulator/?runner=apple2) | Verilator | Compiler, Interpreter, Arcilator |
 | [Game Boy](https://circt.io/simulator/?runner=gameboy) | Verilator | Interpreter, Compiler, Arcilator |
 | [AO486 full system with MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos) | Verilator | — |
 | [AO486 CPU only with MS-DOS](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu) | Verilator | — |
 | [SPARC64 dual-core triangle](https://circt.io/simulator/?runner=sparc64&demo=triangle) | Verilator | — |
-| [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Interpreter | — |
-| [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Compiler | Interpreter, Arcilator, Verilator |
+| [Five-stage RISC-V pipeline](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | Verilator | Interpreter |
+| [RISC-V xv6](https://circt.io/simulator/?runner=riscv) or [Linux](https://circt.io/simulator/?runner=riscv_linux) | Verilator | Compiler, Interpreter, Arcilator |
+| [OpenSPARC T1 barrier](https://circt.io/simulator/?runner=sparc_t1&demo=barrier) | Verilator | — |
+| [OpenSPARC T2 strands](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Verilator | — |
+| [IBM A2O multiply chains](https://circt.io/simulator/?runner=a2o&demo=chains) | Verilator | — |
+| [SonicBOOM branch prediction](https://circt.io/simulator/?runner=boom&demo=pixels) | Verilator | — |
+| [NVDLA digit recognition](https://circt.io/simulator/?runner=nvdla&demo=mnist) | Verilator | — |
+| [NVDLA image filters](https://circt.io/simulator/?runner=nvdla&demo=filters) | Verilator | — |
+| [Twelve historical systems](../reference/historical-systems.md), from the PDP-1 to the PlayStation | Verilator | — |
 
 Compiled engines are built for one particular machine, which is why some choices are disabled. Some copies of the simulator also leave out the operating system images. If a kernel or disk is reported missing, the hardware model itself can still be fine.
 
@@ -71,7 +81,7 @@ A breakpoint pauses the machine when a signal reaches a value. These two example
 
 ### Stop the Apple II at an instruction
 
-1. Open a fresh [Apple II](https://circt.io/simulator/?runner=apple2) with **Compiler (AOT)** and the bundled RAM image.
+1. Open a fresh [Apple II](https://circt.io/simulator/?runner=apple2) with the bundled RAM image. In **Settings → Backend**, choose **Compiler (AOT)**.
 2. In **Waveforms**, add `cpu_addr` and `cpu_we` to **Watches**.
 3. Under **Breakpoints**, enter `pc_debug` and `0xB7EF`, then choose **Add**.
 4. Start recording in **Trace settings** and choose **Run**. The processor stops at cycle 65.

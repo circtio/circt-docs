@@ -9,10 +9,12 @@ In this guide you install the Ruby interpreter, describe a one-bit circuit and c
 
 ## Install the interpreter
 
-Install the [Ruby DSL](https://rubygems.org/gems/circt-dsl) from RubyGems. If you already have the [full Ruby SDK](./ruby-sdk.md), you can skip this step because it includes the interpreter.
+In the [current workspace](#get-the-workspace), run `irb -Ilib -rcirct/sim/ruby` or [install the standalone interpreter](./ruby-sdk.md#install-the-standalone-interpreter). The `circt-sim-ruby` package includes the DSL as a dependency. The full SDK includes both.
+
+For the older [RubyGems preview](https://rubygems.org/gems/circt-dsl), the interpreter ships inside the DSL gem.
 
 ```sh
-gem install circt-dsl --pre
+gem install circt-dsl -v 0.1.0.pre.1
 ```
 
 ## Test a one-bit inverter
@@ -56,7 +58,9 @@ ruby inverter.rb
 
 Inside `behavior`, `<=` connects an output to an expression. The rest of the program is the test. It sets a pin with `set_input`, lets the circuit settle with `propagate` and reads the result with `get_output`. If you replace `~a` with `a`, the first check fails because the output is 0 for a low input.
 
-To try other inputs interactively, open `irb -rcirct/dsl`.
+To try other inputs interactively, run `irb -r ./inverter.rb` in the same directory. Create a new gate with `gate = Inverter.new('shell')`, then call `set_input`, `propagate` and `get_output` on it. For a standalone session with the workspace packages installed, run `irb -rcirct/sim/ruby`.
+
+This is the **Ruby reference interpreter**. It runs without Cargo, `libcirctio` or LLVM CIRCT. The [native interpreter](./dev-environment.md#build-the-native-simulation-engines) runs a compiled design. You can [test both](../tools/verification.md) with the same inputs.
 
 ## Run the examples
 
@@ -64,12 +68,13 @@ Each example in these docs is a complete Ruby file. How you run it depends on wh
 
 | The example loads | Install | Run |
 | --- | --- | --- |
-| `circt/dsl` only | `gem install circt-dsl --pre` | `ruby example.rb` |
+| `circt/sim/ruby` | [Local interpreter packages](./ruby-sdk.md#install-the-standalone-interpreter) | `ruby example.rb` |
+| `circt/dsl` only in the public preview | `gem install circt-dsl -v 0.1.0.pre.1` | `ruby example.rb` |
 | `circt/components` or `circt/test` | `gem install circt --pre` | `ruby example.rb` |
 | `circt/examples/…` | `gem install circt-examples --pre` | `ruby example.rb` |
 | Anything that needs the compiler or a native engine | [Development environment](./dev-environment.md) | `bundle exec ruby example.rb` in the workspace |
 
-If you have a [workspace checkout](#get-the-workspace), you can run the first three kinds without installing any gems. Save the example at the workspace root and replace `ruby example.rb` with this command.
+If you have a [workspace checkout](#get-the-workspace), you can run all pure Ruby examples without installing any gems. Save the example at the workspace root and replace `ruby example.rb` with this command.
 
 ```sh
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib example.rb

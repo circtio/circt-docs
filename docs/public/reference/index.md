@@ -11,6 +11,7 @@ Look up details here: a method, a pin, a command option or the exact timing of a
 | Page | What you find there |
 | --- | --- |
 | [Ruby DSL reference](./ruby-dsl.md) | Everything you can write in a component: ports, widths, logic, registers and connections |
+| [Chisel 7.17 compatibility](./chisel-compatibility.md) | Typed Ruby entry points, target support and executable checks |
 | [Component behavior](./components.md) | What each library component does, and when |
 | [Pins of the library components](../components/index.md) | Names and widths of all inputs and outputs |
 | [Ruby packages](../installation/ruby-sdk.md#what-each-package-provides) | What to `require` |

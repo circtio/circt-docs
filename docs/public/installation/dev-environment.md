@@ -14,7 +14,7 @@ Run every command below in an [initialized workspace](./getting-started.md#get-t
 
 ## Install the Ruby packages
 
-Use Ruby 3.3, which is the version tested in CI. You also need Bundler, a C++17 compiler, Make and the development headers for Ruby and libffi. The native engines are written in Rust, so building them needs stable Rust and Cargo as well.
+CI uses Ruby 3.3. Install Bundler, a C compiler, Make and the development headers for Ruby and libffi. The workspace builds the native compiler and simulator libraries from source, so install stable Rust and Cargo as well. Arcilator and Verilator models also need a C++ compiler.
 
 ```sh
 bundle install
@@ -27,16 +27,40 @@ The help output should list commands such as `diagram`, `export` and `import`. S
 
 ## Install the compiler
 
-The toolkit works with one specific LLVM CIRCT release, `firtool-1.143.0`. The setup task downloads it and builds the C++ helper programs that inspect and convert designs.
+Compiling a design requires the **full shared** distribution of [firtool-1.162.0](https://github.com/llvm/circt/releases/tag/firtool-1.162.0), including the CIRCT headers and shared libraries. The setup task installs it and prepares the [native compiler](../architecture/compilation-pipeline.md).
+
+| System | Before running setup |
+| --- | --- |
+| Linux x86-64 | The setup task uses the Linux x64 archive. |
+| Intel Mac, macOS 15 or later | Build the shared libraries from the pinned sources as described below. |
+| Apple Silicon, macOS 15 or later | Install the Xcode command line tools. The setup task downloads native arm64 tools. |
+
+On Intel Macs, use Xcode command line tools, CMake and Ninja. Build both LLVM and CIRCT for the host with shared libraries. Keep this prefix first on PATH before running the setup task. The Ruby reference interpreter runs without these tools.
 
 ```sh
-bundle exec rake deps:circt
-export PATH="$HOME/.local/bin:$PATH"
-circt-opt --version
-firtool --version
+git clone --recursive --depth 1 --shallow-submodules --branch firtool-1.162.0 https://github.com/llvm/circt.git
+export CIRCT_ROOT="$HOME/.local/firtool-1.162.0"
+export MACOSX_DEPLOYMENT_TARGET=15.0
+cmake -G Ninja -S circt/llvm/llvm -B build-shared \
+  -DCMAKE_INSTALL_PREFIX="$CIRCT_ROOT" -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_ENABLE_PROJECTS=mlir -DLLVM_EXTERNAL_PROJECTS=circt \
+  -DLLVM_EXTERNAL_CIRCT_SOURCE_DIR="$PWD/circt" -DLLVM_TARGETS_TO_BUILD=host \
+  -DLLVM_INSTALL_UTILS=ON -DBUILD_SHARED_LIBS=ON
+cmake --build build-shared --target install
+export PATH="$CIRCT_ROOT/bin:$PATH"
 ```
 
-Both version reports should show `firtool-1.143.0`. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
+Check the compiler and worker installation on all platforms.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+bundle exec rake deps:circt
+circt-opt --version
+firtool --version
+bundle exec rake build:circt_host
+```
+
+Both version reports should show `firtool-1.162.0`. The final command checks the library and prints ABI 1 and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
 
 On Linux, if a tool can't find a shared library, add the local library directory and check the versions again.
 
@@ -46,7 +70,32 @@ export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 
 To confirm that everything works together, [export the eight-bit register](./first-circuit.md#export-the-register-as-verilog).
 
-The helper programs are cached under `$XDG_CACHE_HOME/rhdl/circt` or `~/.cache/rhdl/circt`, and are rebuilt when their sources, the compiler command or the release changes. If you are about to time a test, run `bundle exec rake build:circt_host` first so that the build isn't included in the measurement.
+### Verification tools
+
+The workspace installer includes `FileCheck` for output checks and
+`circt-bmc` for bounded proofs. A previous partial installation can lack
+these executables. Re-run `bundle exec rake deps:circt` to restore them.
+For the [advanced typed checks](../reference/chisel-compatibility.md#reproduce-the-checks),
+install a compatible Z3 library, Icarus Verilog and the pinned Verilator.
+On Ubuntu 24.04, use the following packages for Z3 and Icarus.
+
+```sh
+sudo apt-get install libz3-dev iverilog
+FileCheck --version
+circt-bmc --version
+```
+
+Ordinary compilation and simulation can run without the solver.
+If building from source, include LLVM utilities and the CIRCT verification
+tools when installing into the shared prefix.
+
+### Source and prebuilt compilers
+
+The workspace and the generic `circt-core` gem build the Rust library and workers on first use. Ruby caches them under `$XDG_CACHE_HOME/rhdl/host` or `~/.cache/rhdl/host`. The cache key includes the sources, release, installation path and Ruby platform.
+
+A matching [locally packaged platform gem](https://github.com/circtio/circt-rb/blob/main/tools/package_core.rb) includes the library and workers. Ruby checks the ABI, CIRCT release and file digests before loading them. This skips Cargo for the compiler build. You still need the pinned CIRCT distribution to compile a design and the appropriate runtime to run a model.
+
+To use a separate trusted build, set `CIRCT_HOST_BIN` to a directory containing `libcirctio.so` (on macOS, `libcirctio.dylib`), `circt-worker`, `circt-host` and `circt-host-import` from the same build. This overrides package selection. Unset it to restore automatic selection.
 
 ## Install Verilator 5.048
 

@@ -35,11 +35,11 @@ If you compile an object, load its ROM contents first. A design keeps the conten
 > [!WARNING]
 > This needs the [workspace](../installation/dev-environment.md). The gem on RubyGems, `0.1.0.pre.1`, is older than the FIRRTL frontend and doesn't have it.
 
-Ruby designs are translated to FIRRTL 5.1 on the way to hardware:
+The [native compiler](../architecture/custom-frontends.md#use-the-native-compiler) translates both Ruby syntaxes to FIRRTL 7.0.0. Existing FIRRTL inputs, including version 5.1, remain valid replay sources.
 
-1. Ruby fixes the parameters, creates the inner components and writes the whole circuit as FIRRTL, with source locations.
-2. LLVM CIRCT's `firtool` works out the remaining types and widths and converts the circuit to MLIR.
-3. The toolkit restores details that FIRRTL can't express, such as the power-on values of registers.
+1. Ruby evaluates generators and records the circuit and source locations. The native adapter expresses the original DSL's sizing, reset, memory and connection rules as typed operations. Typed generators already supply those operations. The Rust builder checks the wiring and writes annotated FIRRTL.
+2. LLVM CIRCT's `firtool` parses the text. CIRCT passes infer the remaining types and widths and lower the circuit to hardware MLIR.
+3. A worker restores details carried by annotations, such as the power-on values of registers.
 4. `circt-opt` checks the result.
 
 This example prints both forms of a half adder. It then compiles the FIRRTL again and checks that the hardware is the same.
@@ -47,13 +47,19 @@ This example prints both forms of a half adder. It then compiles the FIRRTL agai
 <!-- test:compiled -->
 ```ruby
 require 'circt/components'
+require 'circt/core'
 
 design = CIRCT.compile(CIRCT::HDL::HalfAdder, frontend: :ruby, fresh: true)
+raise 'Unexpected builder' unless design.provenance.fetch('construction') == 'circt.construction.v2'
 puts design.firrtl
 puts design.mlir
 replay = CIRCT.compile(design.firrtl, frontend: :firrtl)
 raise 'Hardware changed' unless replay.bytecode == design.bytecode
 ```
+
+The original design records the builder that generated it. The replay records `firrtl` as its frontend and makes no claim about how the input text was built.
+
+Use `design.hierarchy_names` to list reachable modules. `design.top_instances` maps the selected top's direct instance names to their module names. Both queries work without loading the full operation table into Ruby. Use `design.debug_map.resolve('sum')` to look up the assignment in the original Ruby source. For a flattened vector or bundle, pass the public pin name, such as `result_2` or `tx_valid`.
 
 You can also write FIRRTL yourself, or get it from another tool such as Chisel. Pass the text as a string, or read a file with `File.read('board.fir')`. This circuit inverts eight bits. The `@[inverter.rb 8:1]` at the end is a source location, which survives compilation.
 
@@ -96,7 +102,7 @@ puts CIRCT::Codegen.verilog(design)
 
 ### Latches
 
-A latch keeps its value without a clock, as `CIRCT::HDL::SRLatch` does. The Ruby frontend handles known latches by itself. To compile their FIRRTL again, pass `allow_latches: true`. Any other logic that feeds back into itself is still an error, and some simulators don't support latches at all.
+A latch keeps its value without a clock, as `CIRCT::HDL::SRLatch` does. The native builder recognizes supported latches and selects a checked lowering path. To compile their FIRRTL again, pass `allow_latches: true`. Other combinational feedback is still an error, and some simulators don't support latches.
 
 ### Compile regenerated Ruby
 

@@ -168,7 +168,7 @@ To check that two engines behave the same, begin at an event that you can recogn
 
 ## Measure the Game Boy display
 
-A real Game Boy shows about 59.73 frames per second. [This benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_live_bench.ts) checks whether the web simulator keeps up. Build the web application and install Chromium first.
+A real Game Boy shows about 59.73 frames per second. [This benchmark](https://github.com/circtio/circt-web/blob/main/bench/gameboy_live_bench.ts) selects **Normal** speed to check whether the web simulator keeps up. The separate throughput benchmark uses **Max**. Build the web application and install Chromium first.
 
 ```sh
 (cd web && bun run bench:gameboy:live 180 24 30)

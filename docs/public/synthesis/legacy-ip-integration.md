@@ -6,10 +6,10 @@ tags:
   - ruby
 ---
 
-If you already have a design in Verilog, SystemVerilog, VHDL or FIRRTL, you can import it and use it with the rest of the toolkit. There are two steps, and you may need only the first.
+You can bring Verilog, SystemVerilog, VHDL or FIRRTL into the toolkit. Choose the route based on what you want to keep.
 
-1. **Import** reads the source and gives you a checked design, which you can simulate or export.
-2. **Raise** turns that design into Ruby classes you can edit. Some designs import without problems but can't be raised, because they use something the Ruby DSL has no way to express.
+- **To simulate or export**, compile the hardware directly. You can then raise a supported design into Ruby classes, as shown below. Each class describes the selected configuration.
+- **To edit the original structure**, [import Verilog or Chisel output before lowering](#import-parameterized-verilog-or-chisel). This can preserve simple Verilog parameters. Chisel output has already been elaborated and keeps its chosen configuration.
 
 <figure class="circuit-figure">
   <div class="drawing flow">
@@ -138,7 +138,7 @@ For VHDL, also install [GHDL](https://ghdl.github.io/ghdl/) with synthesis suppo
 
 A manifest is a YAML or JSON file with version 1, a `top.name`, a `top.file` and a list of `files`. Each file can have a `path`, a `language` and a `library`. Paths are relative to the manifest. Add `include_dirs` and `defines` if your project needs them, and a `vhdl` section to set the language standard (`08` by default), work directory, analysis and synthesis arguments, or synthesis targets.
 
-From Ruby, load `circt/import` and use the frontends `:mixed` and `:vhdl`. The importer keeps its inputs and the Verilog it generated in the output directory, which helps when something goes wrong.
+From Ruby, load `circt/import` and use the frontends `:mixed` and `:vhdl`. Pass `out_dir:` to keep the staged inputs and generated Verilog for debugging. Otherwise the compiler uses a temporary directory.
 
 <a id="diagnose-a-failed-import"></a><a id="locate-translation-failures"></a>
 

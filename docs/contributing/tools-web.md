@@ -23,7 +23,7 @@ git -c core.symlinks=true submodule update --init --recursive -- packages
 
 ## Build pipeline
 
-Install the [pinned compiler](../public/installation/dev-environment.md#install-the-compiler), Ruby bundle and Bun. The shared build tracks twelve hardware simulator binaries. W1 and the two AO486 binaries have separate build recipes and content hashes. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
+Install the [pinned compiler](../public/installation/dev-environment.md#install-the-compiler), Ruby bundle and Bun. The shared build tracks 14 simulator binaries. The RV32 pipeline, W1, both AO486 models and the five processor and accelerator experiments have separate build recipes and content hashes. An ordinary build verifies these binaries without running the Verilator or Emscripten toolchains.
 
 ```sh
 bundle exec rake web:check
@@ -34,7 +34,7 @@ The [web tasks](https://github.com/circtio/circt-workspace/blob/main/Rakefile) r
 
 | Stage | Inputs and checks |
 | --- | --- |
-| `web:verify` | Install the frozen Bun dependencies, compile five execution plans and compare input and output hashes with `web/assets/pkg/.web_build_stamp`. [Runtime verification](https://github.com/circtio/circt-web/blob/main/tools/verify_simulators.ts) exercises one interpreter, five board-specific compilers and the Verilator and Arcilator pairs for Apple II, Game Boy and RISC-V. Missing or stale inputs fail this stage. |
+| `web:verify` | Install the frozen Bun dependencies, compile five execution plans and compare input and output hashes with `web/assets/pkg/.web_build_stamp`. [Runtime verification](https://github.com/circtio/circt-web/blob/main/tools/verify_simulators.ts) exercises one interpreter, five board-specific compilers, five Verilator models and Arcilator builds for Apple II, Game Boy and RISC-V. Missing or stale inputs fail this stage. |
 | `web:generate` | Write the runner descriptors, `.rhdp` files, hierarchy, source bundles, schematics and startup data under `web/assets/fixtures/`. Regenerate both preset modules and the memory asset index. On its own, this task can trigger a complete simulator rebuild when the stamp is missing or stale. |
 | `web:bundle:prod` | Package the application, workers, fixtures and `assets/pkg` under `web/dist`. Use `web:bundle` for a development build. |
 | Final `web:check` comparisons | Check the SHA-256 of every bundled simulator against the stamp. Compare the packaged Game Boy boot firmware, cartridge and three checkpoint files byte for byte with the source fixtures. |
@@ -45,18 +45,24 @@ For local development use `bundle exec rake web:start` at `127.0.0.1:8080` by de
 
 ## Refreshing binaries
 
-Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, [Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048) and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses `--json-only --flatten` and generated C++ field names. The shared Linux build used Rust 1.101.0, CIRCT `firtool-1.143.0`, Clang 24.0.0git and Emscripten 7.0.5.
+Refresh when simulation logic, compiler inputs or wrapper code changes. Install Rust with the `wasm32-unknown-unknown` target, CIRCT, LLVM, [Verilator 5.048](../public/installation/dev-environment.md#install-verilator-5048) and Emscripten. Activate the Emscripten environment. The scheduled Game Boy build uses `--json-only --flatten` and generated C++ field names. The shared Linux build used Rust 1.101.0, CIRCT `firtool-1.162.0`, Clang 22.0.0git and Emscripten 4.0.12. Put an `llvm-mc` with RISC-V target support and `ld.lld` on PATH for the RV32 pipeline. The tested assembler and linker are from LLVM 19.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 (cd web && bun install --frozen-lockfile)
 bundle exec rake web:build
+bundle exec ruby web/tools/rv32_pipeline/generate.rb "$PWD"
+bundle exec ruby web/tools/compile_widgets.rb
 bun web/tools/generate_gameboy_checkpoints.ts verilator
+bun web/tools/generate_gameboy_checkpoints.ts arcilator
+bun web/tools/generate_gameboy_checkpoints.ts compiler
+bundle exec rake hygiene:check web:check
+bundle exec ruby web/tools/compile_widgets.rb --check
 ```
 
-The shared build covers Apple II, Game Boy and RV32, including both xv6 and Linux presets. The Game Boy saves contain generated state, so distribute the matching checkpoints with the binary. The [W1](https://github.com/circtio/circt-web#sparc64-and-five-stage-risc-v), [AO486 CPU](https://github.com/circtio/circt-web#ao486-floppy-boot) and [AO486 board](https://github.com/circtio/circt-web/tree/main/tools/ao486/system) builds use separate commands and Emscripten 3.1.69. The W1 and full AO486 builds derive component ports and connections from Verilator JSON and package source archives. Run the bundle verifier after regenerating them. It checks all six Verilator modules against `tools/verilator.version` and the shared build stamp.
+The shared build covers CPU8, MOS 6502, Apple II, Game Boy and single-stage RV32, including both xv6 and Linux presets. Regenerate the separate five-stage RV32 Verilator model with `bundle exec ruby web/tools/rv32_pipeline/generate.rb "$PWD"` from the workspace root. The Game Boy saves contain generated state, so distribute the matching checkpoints with the binary. The [W1](https://github.com/circtio/circt-web#sparc64-and-five-stage-risc-v), [AO486 CPU](https://github.com/circtio/circt-web#ao486-floppy-boot) and [AO486 board](https://github.com/circtio/circt-web/tree/main/tools/ao486/system) builds use separate commands and Emscripten 3.1.69. The W1 and full AO486 builds derive component ports and connections from Verilator JSON and package source archives. Run the bundle verifier after regenerating them. It checks all 14 Verilator modules against `tools/verilator.version` and verifies the shared build stamp.
 
-The [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/web_generate_task.rb) hashes the runtime and build sources, five plans and three auxiliary HDL hierarchies. It also includes the native CIRCT host sources and headers that transform Arcilator inputs. It checks the inputs again after compilation before refreshing the stamp. If a hash changed during the build, hold the source revision fixed and rebuild.
+The [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cli/tasks/web_generate_task.rb) hashes the runtime and build sources, five plans and five auxiliary HDL hierarchies. It also includes the native CIRCT host sources and headers that transform Arcilator inputs. It checks the inputs again after compilation before refreshing the stamp. If a hash changed during the build, hold the source revision fixed and rebuild.
 
 - After a Game Boy change, regenerate [the checkpoint files](#game-boy-checkpoints) before running `web:check`.
 - Rerun `web:check` to regenerate the presets. Confirm the recorded output hashes and repeat the build with the same tools to check reproducibility. Compare a saved copy of the stamp with the regenerated file. The builders remap local paths, and runtime verification scans the binaries for embedded local filenames.
@@ -104,6 +110,8 @@ When changing a view, check both visibility transitions. Hidden panels should st
 For the [schematic](../public/reference/web-simulator-internals.md#parts-of-the-program), cache the layout until the diagram changes. Drawing updates send the viewport, palette and activity bytes for nets, pins and wires. WebGL 2 batches routed wire segments in an instanced pass. Canvas 2D consumes the same render list. Exercise both paths, including a lost or unavailable drawing worker after canvas transfer. A replacement canvas must preserve the simulation and probe selection.
 
 ## Game Boy worker
+
+**Max** and **Slow** use the worker that advances to an exact dot, as do runs with breakpoints. **Normal** uses paced LCD playback when there are no stops. The display cadence and tab benchmarks select Normal explicitly. The hardware throughput benchmark exercises Max.
 
 The [clock adapter](https://github.com/circtio/circt-web/blob/main/app/components/gameboy/lib/clock.ts) schedules hardware batches and input levels against a private worker instance. It can queue up to three frames with scheduled whole-frame playback. The foreground board accepts a returned checkpoint and LCD only while that work remains valid. After a debugger edit, reinitialize from the accepted state before resuming. Destroy the transport when replacing the cartridge or changing runners. Late work must leave the foreground and trace unchanged.
 

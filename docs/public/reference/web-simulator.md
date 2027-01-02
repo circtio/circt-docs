@@ -55,23 +55,27 @@ Your own circuit shows signals and waveforms. Source code and schematics are ava
 
 ## Included systems
 
-Use [Projects](../simulation/browser-simulation.md#control-a-machine) to find a system by name or add `?runner=` and an ID to the simulator address. The default project is the Apple II.
+Use [Projects](../simulation/browser-simulation.md#control-a-machine) to find a system by name or add `?runner=` and an ID to the simulator address. The hosted simulator opens on the Apple II. Standalone builds list the packaged projects and start with the five-stage RISC-V pipeline if the Apple II is missing.
 
 For the [twelve historical systems](./historical-systems.md), **Projects → Hardware archive** opens a live preview. Append `#archive/<id>` to the simulator address to link to a specific machine. For example, [preview the Atari 2600](https://circt.io/simulator/#archive/atari2600) or [open Orbit Harvest in the full simulator](https://circt.io/simulator/?runner=atari2600&demo=harvest).
+
+The full simulator defaults to **Verilator** at **Max** for every included system. Max runs without a pacing limit. For a slower demonstration, add `&speed=normal` or `&speed=slow` to a runner link. Select **Step** on a paused machine to advance by the configured step size.
+
+In the archive, **Original** corresponds to **Normal** on the [seven machines with calibrated clocks](./historical-systems.md#compare-board-and-hardware-clocks). **Open in simulator** keeps the selected speed and the current clock count.
 
 | ID | What it runs | Engines, default first |
 | --- | --- | --- |
 | Custom design | Your own `.rhdp` file, or an example such as CPU8 | Interpreter |
-| [`cpu`](https://circt.io/simulator/?runner=cpu) | CPU8 with Conway's Game of Life | Compiler, Interpreter |
-| [`mos6502`](https://circt.io/simulator/?runner=mos6502) | The 6502 processor with the game Karateka, already started | Compiler, Interpreter |
-| [`apple2`](https://circt.io/simulator/?runner=apple2) | The whole Apple II with the same game, in color | Compiler, Interpreter, Arcilator, Verilator |
+| [`cpu`](https://circt.io/simulator/?runner=cpu) | CPU8 with Conway's Game of Life | Verilator, Compiler, Interpreter |
+| [`mos6502`](https://circt.io/simulator/?runner=mos6502) | The 6502 processor with the game Karateka, already started | Verilator, Compiler, Interpreter |
+| [`apple2`](https://circt.io/simulator/?runner=apple2) | The whole Apple II with the same game, in color | Verilator, Compiler, Interpreter, Arcilator |
 | [`gameboy`](https://circt.io/simulator/?runner=gameboy) | The [Game Boy](./web-simulator-game-boy.md) with Prince of Persia. Starts by itself. | Verilator, Compiler, Interpreter, Arcilator |
 | [`ao486`](https://circt.io/simulator/?runner=ao486&demo=dos) | A [PC](../showcase/ao486.md#boot-dos-in-your-browser) that starts MS-DOS 6.22 from a disk | Verilator |
 | [`ao486_cpu`](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu) | The same disk, but only the processor is a circuit. The other devices are software. Links with `?runner=ao486&board=cpu` also open this. | Verilator |
 | [`sparc64`](https://circt.io/simulator/?runner=sparc64&demo=triangle) | [Two processors](../showcase/sparc64.md) that draw a Sierpiński triangle together | Verilator |
-| [`riscv_pipeline`](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | The pipelined RISC-V processor. Type a line at `Echo >` and it comes back. | Interpreter |
-| [`riscv`](https://circt.io/simulator/?runner=riscv) | RISC-V with the operating system xv6 | Compiler, Interpreter, Arcilator, Verilator |
-| [`riscv_linux`](https://circt.io/simulator/?runner=riscv_linux) | RISC-V with Linux | Compiler, Interpreter, Arcilator, Verilator |
+| [`riscv_pipeline`](https://circt.io/simulator/?runner=riscv_pipeline&demo=pipeline) | The pipelined RISC-V processor. Type a line at `Echo >` and it comes back. | Verilator, Interpreter |
+| [`riscv`](https://circt.io/simulator/?runner=riscv) | RISC-V with the operating system xv6 | Verilator, Compiler, Interpreter, Arcilator |
+| [`riscv_linux`](https://circt.io/simulator/?runner=riscv_linux) | RISC-V with Linux | Verilator, Compiler, Interpreter, Arcilator |
 | [`sparc_t1`](https://circt.io/simulator/?runner=sparc_t1&demo=barrier) | [Eight cores and a 32-strand barrier](../showcase/open-sparc-t1.md#watch-all-32-strands) | Verilator |
 | [`sparc_t2`](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | One OpenSPARC T2 core draws and inverts rows on up to eight strands | Verilator |
 | [`a2o`](https://circt.io/simulator/?runner=a2o&demo=chains) | IBM A2O runs one or four multiply chains | Verilator |
