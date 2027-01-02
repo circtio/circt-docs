@@ -391,6 +391,8 @@ Run `bundle exec rake -T` from the workspace for the installed revision. The tas
 | `packages:verify` | Pinned repositories, workspace layout and links across the checkouts |
 | `packages:check` | Packaging and loading each development gem in isolation |
 | `packages:contracts` | Serialized artifacts from a live compile |
+| `packages:compile_components` | Compile each library, IP and example generator without the interpreter and check diagnostics for simulation-only callbacks |
+| `packages:replay_boards` | Compare live Ruby requests, the native host and Rust builder on complete board hierarchies |
 | `packages:native` | Installed interpreter extensions and conformance vectors |
 | `packages:matrix` | Packaged frontends on all five session backends |
 | `deps:check`, `deps:circt`, `deps:install` | Check prerequisites, install the pinned compiler, or set up integration tools |

@@ -23,7 +23,9 @@ If you're new to this, start with a guide: [Export Verilog](../synthesis/verilog
 
 The result always includes the components inside. To write a file directly, use `CIRCT::Codegen.write_verilog(source, path: 'module.v')`. The directory has to exist already. To use another `firtool` or pass it more options, call `verilog_via_circt` or `write_verilog_via_circt` with `tool:` and `extra_args:`.
 
-Only code inside [hardware blocks](./ruby-dsl.md) is exported. A Ruby method such as `propagate`, and anything your program does outside the circuit, isn't.
+To export several classes, pass an array to `CIRCT::Codegen.export_verilog(classes)`. It returns the Verilog for each class. To write files instead, use `CIRCT::Codegen.export_to_files(classes, directory).fetch(:verilog)`. The returned hash maps each class to its path. The component library's counter goes to `counter.v` and the IP counter goes to `circt/ip/counter.v`. If two paths would coincide, the exporter raises an error before writing files.
+
+Only [hardware blocks](./ruby-dsl.md) describe circuitry. Compiling a component that relies entirely on a Ruby callback such as `propagate` raises an error with the callback's source location.
 
 <a id="check-parameter-binding-and-state-width"></a>
 
@@ -37,8 +39,8 @@ require 'circt/components'
 require 'circt/core'
 require 'circt/synth'
 
-register = CIRCT::HDL::Register.new('sample', width: 12)
-design = CIRCT.compile(register, frontend: :ruby, top: 'Sample12')
+register = CIRCT::HDL::Register.elaborate(top_name: 'Sample12', width: 12)
+design = register.compile
 widths = design.interface.to_h { |port| [port.name, port.width] }
 raise 'width mismatch' unless widths.values_at('d', 'q') == [12, 12]
 

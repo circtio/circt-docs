@@ -55,6 +55,7 @@ It checks both output bits, so it would also catch a swapped sum and carry.
 | Run the Ruby interpreter | `MyComponent.from_definition(definition)` with `circt-sim-ruby` installed |
 | Run compiled hardware | `CIRCT::Session.open(design, backend: :interpreter)` |
 | Export SystemVerilog | `CIRCT::Codegen.verilog(design)` |
+| Export a selection of generators | `CIRCT::Codegen.export_to_files(classes, directory)` or [the CLI catalog](../reference/export.md#single-and-batch-exports) |
 
 In the source checkout, [FIRRTL](../reference/compiler.md#compile-firrtl) and MLIR text exports both include child definitions. The RubyGems release `0.1.0.pre.1` predates this change.
 
