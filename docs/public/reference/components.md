@@ -284,7 +284,7 @@ All of these write on a rising clock edge and read without waiting for one. If y
 | Component | What it stores | Extra methods for Ruby tests |
 | --- | --- | --- |
 | `RAM` | 256 bytes. After a write, the output shows the new value. | `read_mem(addr)`, `write_mem(addr, data)`, `load_program(bytes, start_addr = 0)` |
-| `DualPortRAM` | 256 bytes, with two sets of pins on one clock. If both write the same address at once, B wins in Ruby, but real memory chips may differ. | `read_mem`, `write_mem` |
+| `DualPortRAM` | 256 bytes, with two sets of pins on one clock. Avoid concurrent writes to one address in hardware. The Ruby reference keeps a word if all writers agree. If they differ, `peek` raises `CIRCT::Typed::UnknownValue` until the next defined write. | `read_mem`, `write_mem` |
 | `ROM` | 256 bytes, set with `contents:`. Outputs zero while it's disabled. | `read_mem`, `write_mem`, `load_contents(bytes, start_addr = 0)` |
 | `RegisterFile` | Eight bytes, with two read addresses. Register 0 is an ordinary register that you can write. | `read_reg(addr)`, `write_reg(addr, data)` |
 
