@@ -35,13 +35,16 @@ You can also start `irb -Ilib -rcirct/sim/ruby` from the workspace root without 
 
 ## What each package provides
 
-The workspace has 19 SDK gems. Load a part of the SDK with `require`. [Run the examples](./getting-started.md#run-the-examples) explains which command to use for each kind of program.
+The `0.2.0.pre.1` distribution includes 19 SDK gems. The source preview adds
+`circt-graph-interpreter` for [interactive simulation in IRB](../simulation/interactive-graphs.md).
+Load a part of the SDK with `require`. [Run the examples](./getting-started.md#run-the-examples) explains which command to use for each kind of program.
 
 | Require path | What it provides |
 | --- | --- |
 | `circt/support` | Shared version, workspace and language utilities |
 | `circt/dsl` | Declarations, optional hardware types and elaboration for `CIRCT::Component` and `CIRCT::SequentialComponent` |
 | `circt/sim/ruby` | The pure Ruby reference interpreter, clock scheduler and interactive simulation |
+| `circt/graph_interpreter` | The shared Rust interpreter for uncompiled hardware, available in the source preview |
 | `circt/components` | Reusable `CIRCT::HDL` gates, arithmetic units, registers and storage |
 | `circt/test` | `CIRCT::Test.check` for input vectors and assertions |
 | `circt/core` | `CIRCT.compile`, `CIRCT::Compiler`, verified designs and code generation through the native compiler |
@@ -59,7 +62,7 @@ The workspace has 19 SDK gems. Load a part of the SDK with `require`. [Run the e
 | `circt/cli` | CLI and task implementations |
 | `circt` | SDK umbrella, built-in session adapters and compatibility layer |
 
-To install one part on its own, turn its require path into a gem name by replacing each slash with a dash. For example, `circt/sim/gates` is in the gem `circt-sim-gates`. The exception is `circt/verifier`, a smaller entry point inside `circt-core`. The [entry point tests](https://github.com/circtio/circt-rb/blob/main/test/entrypoints.rb) load each part separately.
+To install one part on its own, turn its require path into a gem name by replacing each slash or underscore with a dash. For example, `circt/sim/gates` is in the gem `circt-sim-gates`. The exception is `circt/verifier`, a smaller entry point inside `circt-core`. The [entry point tests](https://github.com/circtio/circt-rb/blob/main/test/entrypoints.rb) load each part separately.
 
 ## Test a library half adder
 

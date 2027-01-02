@@ -13,6 +13,7 @@ Most examples here follow one byte as it passes through two registers, first in 
 | Way to run it | What you give it | How to move it forward |
 | --- | --- | --- |
 | [Ruby component](#component-evaluation) | An object | Set its pins and call `propagate` |
+| [Graph session](../simulation/interactive-graphs.md) | A component class or an elaborated graph | `poke` inputs, `step` the clock and `peek` outputs in IRB |
 | [Ruby scheduler](#run-components-with-a-clock) | Several objects and clocks | `run(n)` for `n` clock cycles, or `step` to let the logic settle |
 | [Compiled session](#session-methods) | A design or a saved model | `step(:clk)` for a clock cycle, or `evaluate` and `commit` separately |
 | [Gate simulator](./gate-level.md) | A netlist | `evaluate` to settle, `tick` for a clock cycle |

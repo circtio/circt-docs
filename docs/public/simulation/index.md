@@ -9,6 +9,7 @@ Simulating a circuit means running it in software to see how it behaves. Begin w
 | What you want to do | How |
 | --- | --- |
 | Check logic that has no clock | Run [test vectors](../basics/testing-with-rspec.md) in Ruby |
+| Replay a sequence of clock cycles | [Save and restore a snapshot in IRB](./interactive-graphs.md) |
 | Check what a register does on each clock edge | [Simulate a compiled circuit](./rtl-simulation.md) |
 | Look inside a running processor or computer | Use the [browser simulator](./browser-simulation.md) |
 | Stop when a signal changes | Set a [breakpoint](../tools/debugging.md) |

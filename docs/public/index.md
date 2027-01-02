@@ -74,6 +74,7 @@ After that, look at a [complete eight-bit processor](./showcase/8bit-cpu.md), or
 <p class="topic-desc">Run a circuit and look at its signals.</p>
 <ul>
 <li><a href="./simulation/browser-simulation.md">Browser simulator</a></li>
+<li><a href="./simulation/interactive-graphs.md">Replay a clocked circuit in IRB</a></li>
 <li><a href="./simulation/rtl-simulation.md">Simulate a compiled circuit</a></li>
 <li><a href="./simulation/gate-level-simulation.md">Simulate a circuit as gates</a></li>
 <li><a href="./simulation/performance-tuning.md">Measure and improve speed</a></li>

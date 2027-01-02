@@ -2,6 +2,16 @@
 
 These fixtures exercise the compiler boundary in the [workspace](https://github.com/circtio/circt-workspace). The [public guides](../public/index.md) use the Ruby SDK. Release status and installation procedures for experimental clients belong to their source repositories.
 
+## Test a JavaScript generator in Node
+
+Follow [the interactive graph walkthrough](./graph-exchange.md)
+for the JavaScript DSL, the Rust graph interpreter and a snapshot shared
+between IRB and Node. From `packages/circt-js` run `npm test` for the SDK
+and `npm run test:graph` for native sessions. From the adjacent
+`circt-js-examples` checkout, run `npm ci --offline --ignore-scripts`
+after building the SDK, then `npm run test:graph`. These examples run
+without Ruby. The comparison against Ruby generators runs separately.
+
 ## Compile and simulate in Node.js
 
 The [JavaScript SDK](https://github.com/circtio/circt-js) accepts MLIR text
