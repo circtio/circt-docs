@@ -45,6 +45,8 @@ Look up details here: a method, a pin, a command option or the exact timing of a
 
 ## Processors and systems
 
+[Run historical hardware](./historical-systems.md) covers twelve systems from the PDP-1 to the PlayStation, including four open demo ROMs and a front-panel programming exercise.
+
 The [T2, A2O and BOOM examples](./processor-examples.md) cover thread selection, out-of-order completion, branch recovery and cycle-by-cycle comparisons with the original hardware.
 The [NVIDIA NVDLA guide](../showcase/nvdla.md) traces a handwritten digit through five INT8 convolutions and the resulting AXI writes.
 

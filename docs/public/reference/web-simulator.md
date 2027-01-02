@@ -8,7 +8,7 @@ tags:
 
 This page describes the controls of the [web simulator](https://circt.io/simulator/), and the systems you can open in it. If you haven't used it before, start with [Browser simulator](../simulation/browser-simulation.md).
 
-There are two more pages: [Game Boy in the browser](./web-simulator-game-boy.md) and [How the web simulator works](./web-simulator-internals.md). To put a circuit in a page of your own, see [Embedding circuits in a web page](../tools/embedding.md).
+See also [Run historical hardware](./historical-systems.md), [Game Boy in the browser](./web-simulator-game-boy.md) and [How the web simulator works](./web-simulator-internals.md). To put a circuit in a page of your own, see [Embedding circuits in a web page](../tools/embedding.md).
 
 <a id="load-a-ruby-circuit"></a>
 
@@ -43,7 +43,7 @@ puts plan.model_id
 
 The program writes `toggle.rhdp` and prints the ID of the model. Now open the simulator.
 
-1. Choose **Custom design**. In **Settings → IR source**, select `toggle.rhdp`, wait until its details appear and choose **Load**.
+1. In **Projects**, choose **Custom design**. This opens **Settings → IR source**. Select `toggle.rhdp`, wait until its details appear and choose **Initialize simulator**.
 2. Set **Clock** to `clk`, **Step size** to 1 and **Cycles per frame** to 100. In **Waveforms**, add `q` to **Watches**. Under **Breakpoints**, enter `q` with the value `1` and choose **Add**.
 3. In **Trace settings**, choose **Start**, and then **Run**. The simulation stops at cycle 1, where `q` is 1.
 4. Under **Breakpoints**, choose **Clear**, and then **Step**. At cycle 2, `q` is 0 again.
@@ -55,9 +55,13 @@ Your own circuit shows signals and waveforms. Source code and schematics are ava
 
 ## Included systems
 
-Add `?runner=` and an ID to the address to open a system directly. Without it, or with an unknown ID, the Apple II opens.
+Use [Projects](../simulation/browser-simulation.md#control-a-machine) to find a system by name or add `?runner=` and an ID to the simulator address. The hosted simulator opens on the Apple II. Standalone builds list the packaged projects and start with the five-stage RISC-V pipeline if the Apple II is missing.
 
-Every included system defaults to **Verilator** at **Max**. Max runs without a pacing limit. For a slower demonstration, add `&speed=normal` or `&speed=slow` to a link. Select **Step** on a paused machine to advance just the configured step size.
+For the [twelve historical systems](./historical-systems.md), **Projects → Hardware archive** opens a live preview. Append `#archive/<id>` to the simulator address to link to a specific machine. For example, [preview the Atari 2600](https://circt.io/simulator/#archive/atari2600) or [open Orbit Harvest in the full simulator](https://circt.io/simulator/?runner=atari2600&demo=harvest).
+
+The full simulator defaults to **Verilator** at **Max** for every included system. Max runs without a pacing limit. For a slower demonstration, add `&speed=normal` or `&speed=slow` to a runner link. Select **Step** on a paused machine to advance by the configured step size.
+
+In the archive, **Original** corresponds to **Normal** on the [seven machines with calibrated clocks](./historical-systems.md#compare-board-and-hardware-clocks). **Open in simulator** keeps the selected speed and the current clock count.
 
 | ID | What it runs | Engines, default first |
 | --- | --- | --- |
@@ -77,8 +81,20 @@ Every included system defaults to **Verilator** at **Max**. Max runs without a p
 | [`a2o`](https://circt.io/simulator/?runner=a2o&demo=chains) | IBM A2O runs one or four multiply chains | Verilator |
 | [`boom`](https://circt.io/simulator/?runner=boom&demo=pixels) | SonicBOOM counts set bits and reports branch recoveries | Verilator |
 | [`nvdla`](https://circt.io/simulator/?runner=nvdla&demo=mnist) | [NVIDIA NVDLA](../showcase/nvdla.md) runs a five-layer CNN on an MNIST sample or your drawing | Verilator |
+| [`atari2600`](https://circt.io/simulator/?runner=atari2600&demo=harvest) | 6502, TIA, PIA and RAM run Orbit Harvest | Verilator |
+| [`apollo`](https://circt.io/simulator/?runner=apollo&demo=luminary) | Apollo Guidance Computer starts Luminary 099 | Verilator |
+| [`cray1`](https://circt.io/simulator/?runner=cray1&demo=wake) | Cray VI doubles a 64-word vector | Verilator |
+| [`pdp1`](https://circt.io/simulator/?runner=pdp1&demo=figures) | PDP-1 draws a figure on a point display | Verilator |
+| [`amiga`](https://circt.io/simulator/?runner=amiga&demo=cove) | Minimig-AGA runs Copper Cove on an FX68K | Verilator |
+| [`i4004`](https://circt.io/simulator/?runner=i4004&demo=fibonacci) | 4004, 4001 and 4002 compute Fibonacci terms | Verilator |
+| [`ym2151`](https://circt.io/simulator/?runner=ym2151&demo=operators) | JT51 emits an isolated four-operator test tone | Verilator |
+| [`pdp11`](https://circt.io/simulator/?runner=pdp11&demo=rule90) | W11a sends a Rule 90 pattern through the DL11 | Verilator |
+| [`psx`](https://circt.io/simulator/?runner=psx&demo=prism) | MiSTer PSX projects and shades a crystal | Verilator |
+| [`hp35`](https://circt.io/simulator/?runner=hp35&demo=hypotenuse) | HP-35 computes a hypotenuse and accepts key presses | Verilator |
+| [`altair8800`](https://circt.io/simulator/?runner=altair8800&demo=ribbon) | 8080, front panel and 88-2SIO print a moving ribbon | Verilator |
+| [`snes`](https://circt.io/simulator/?runner=snes&demo=grove) | MiSTer SNES runs Firefly Grove from a LoROM cartridge | Verilator |
 
-If you change the system, the engine you chose stays selected if the new system supports it. Check it before you compare speeds.
+When you switch projects, the engine you chose stays selected if the new system supports it. Check **Settings → Backend** before you compare speeds. Changing the engine reloads the project.
 
 If a system doesn't start, open **System** and then **Runner signals and event log**. A file may be missing.
 

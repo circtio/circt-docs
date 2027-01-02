@@ -149,6 +149,18 @@ The form of the command is `examples SYSTEM [options] [program]`. Most systems c
 | `nvdla` | [MNIST digit recognition](../showcase/nvdla.md) | Use `demo` for the CNN with an editable MAC in the final layer or `compare --system --out DIR` for the complete accelerator. |
 | `riscv-mini` | See the [riscv-mini guide](../showcase/riscv-mini.md) | `check` generates it again, and `verify --suite isa --backend all` compares both versions |
 
+The [historical systems](./historical-systems.md) use the following IDs.
+
+| Examples | Actions |
+| --- | --- |
+| `atari2600`, `amiga`, `psx`, `snes` | `demo --png FILE` saves a frame. `--rom FILE` replaces the built-in cartridge or boot ROM. |
+| `apollo`, `cray1`, `pdp1`, `i4004`, `pdp11`, `hp35`, `altair8800`, `ym2151` | `demo` prints the sampled pins. The PDP-1 accepts `--png FILE`. The YM2151 accepts `--wav FILE`. |
+
+Use `--input WORD` for switch settings, `--cycles N` for a clock budget or
+`--panel FILE` to save raw output. Use `build` for native Verilator or
+`check` to compare it with the WebAssembly model. On boards with a
+downloadable program, `build --rom-only` assembles it separately.
+
 ### MOS 6502
 
 `examples mos6502 --demo` starts the built-in program. To run your own, give the file at the end. In the default `isa` mode, `--sim` can be `native` or `ruby`. All addresses are hexadecimal.

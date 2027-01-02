@@ -7,7 +7,7 @@ tags:
 
 The [browser simulator](https://circt.io/simulator/) runs complete computers and processors in your browser, with nothing to install. You can type into them, look inside the hardware, set breakpoints and record signals. It opens on the Apple II.
 
-Opening a board always starts a fresh machine. The small circuits embedded in these docs are separate, and each keeps its own memory and history.
+A demo link starts a fresh machine. The small circuits embedded in these docs are separate, and each keeps its own memory and history.
 
 ## Watch a system run
 
@@ -33,13 +33,17 @@ There are two versions of the 486. **AO486 · Full system** simulates the disk, 
 
 ## Control a machine
 
-Choose a machine in the header and select **Load**. Then use **Run**, **Pause**, **Step** and **Reset**. The header shows whether the machine is running and how many cycles it has completed. If you prefer typing, open **Terminal** and enter `help` to list the commands.
+1. Select the current project name in the header to open the **Projects** sidebar. You can also press `Ctrl+K` (`⌘K` on a Mac) or `/` outside a text field or terminal.
+2. Type a name, model number or demo title in **Search projects**. Select a result to load that project, or use the up and down arrows and press **Enter**. Press **Escape** in the search box to clear it and see recent projects.
+3. Use **Run**, **Pause**, **Step** and **Reset**. The header shows whether the machine is running and how many cycles it has completed. If you prefer typing, open **Terminal** and enter `help` to list the commands.
 
-All included machines use **Verilator** and **Max** speed by default. Max lets the browser run as fast as it can. Choose **Normal** or **Slow** if you want more time to see each change. The speed selector also works on a paused machine.
+The full simulator defaults to **Verilator** and **Max** speed for the included machines. Max lets the browser run as fast as it can. Choose **Normal** or **Slow** if you want more time to see each change. The speed selector also works on a paused machine.
 
-The icon next to **CIRCT** opens **Settings**, where you can change the engine (**Backend**), **Clock**, **Step size** and **Theme**.
+To try another machine while keeping your project open, choose **Projects → Hardware archive**. Select **DEC PDP-1** and hold **Trace** to change the figure. Choose **Pause** and then **Open in simulator** to inspect that exact clock in **System**, or press **Escape** to return to your project. You can also [open the PDP-1 directly](https://circt.io/simulator/#archive/pdp1).
 
-From the keyboard, move to the row of tabs and use the left and right arrow keys to switch between them. **Home** goes to **System** and **End** goes to **Editor**. **Escape** closes the settings on a narrow screen.
+The gear beside **Terminal** opens **Settings** even when the sidebar is closed. You can also use the button at the bottom of **Projects** or press `Ctrl+,` (`⌘,` on a Mac). Change the engine (**Backend**), **Clock**, **Step size** or **Theme** here. **Back to Projects** returns to your search. **Escape** closes Settings.
+
+From the keyboard, move to the row of tabs and use the left and right arrow keys to switch between them. **Home** goes to **System** and **End** goes to **Editor**.
 
 <a id="supported-runners-and-engines"></a>
 
@@ -63,6 +67,7 @@ From the keyboard, move to the row of tabs and use the left and right arrow keys
 | [SonicBOOM branch prediction](https://circt.io/simulator/?runner=boom&demo=pixels) | Verilator | — |
 | [NVDLA digit recognition](https://circt.io/simulator/?runner=nvdla&demo=mnist) | Verilator | — |
 | [NVDLA image filters](https://circt.io/simulator/?runner=nvdla&demo=filters) | Verilator | — |
+| [Twelve historical systems](../reference/historical-systems.md), from the PDP-1 to the PlayStation | Verilator | — |
 
 Compiled engines are built for one particular machine, which is why some choices are disabled. Some copies of the simulator also leave out the operating system images. If a kernel or disk is reported missing, the hardware model itself can still be fine.
 
@@ -76,7 +81,7 @@ A breakpoint pauses the machine when a signal reaches a value. These two example
 
 ### Stop the Apple II at an instruction
 
-1. Open a fresh [Apple II](https://circt.io/simulator/?runner=apple2) with **Compiler (AOT)** and the bundled RAM image.
+1. Open a fresh [Apple II](https://circt.io/simulator/?runner=apple2) with the bundled RAM image. In **Settings → Backend**, choose **Compiler (AOT)**.
 2. In **Waveforms**, add `cpu_addr` and `cpu_we` to **Watches**.
 3. Under **Breakpoints**, enter `pc_debug` and `0xB7EF`, then choose **Add**.
 4. Start recording in **Trace settings** and choose **Run**. The processor stops at cycle 65.
@@ -167,7 +172,7 @@ The **Editor** tab holds a small assembly program for each included machine. You
 5. Open **System** and choose **Run** again. The first character appears on the display. Select the breakpoint notice to go back to your program.
 6. Press **F10** in the program, or choose **Next instruction**, to continue one instruction at a time.
 
-**Clear stops** removes the breakpoints. After you edit the program, build and load it again. **Load** at the top of the page brings back the original machine. Your changes are kept until you reload the page.
+**Clear stops** removes the breakpoints. After you edit the program, build and load it again. **Settings → Reload project** brings back the original program. The editor keeps your changes until you reload the page.
 
 To see the bytes that each line became, open **Memory** and switch on **Source**. If you want to read another part of the program while it runs, switch off **Follow source**.
 
