@@ -138,7 +138,6 @@ projects or experimental APIs. Others depend on the execution environment.
 | 🔴 | General experimental DataView and inverse mappings | Typed interfaces and wrappers cover common adaptations. The general mapping API is absent. |
 | 🔴 | Experimental Espresso and Quine–McCluskey minimizers | Bit patterns and PLA generation are available. The Ruby SDK lacks both minimizers. |
 | 🔴 | Rely on X and Z across all six engines | The portable contract is two-state. Use a capable RTL simulator for four-state behavior. Chisel also depends on its simulator for this. |
-| 🔴 | Run typed generators in the browser terminal | The embedded mruby build lacks regular expressions. Use `CIRCT::Component` there and standard Ruby or IRB for typed designs. |
 
 ## Reproduce the checks
 

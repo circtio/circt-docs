@@ -68,8 +68,6 @@ The [generator](https://github.com/circtio/circt-workspace/blob/main/lib/rhdl/cl
 - Rerun `web:check` to regenerate the presets. Confirm the recorded output hashes and repeat the build with the same tools to check reproducibility. Compare a saved copy of the stamp with the regenerated file. The builders remap local paths, and runtime verification scans the binaries for embedded local filenames.
 - Review the changes in `packages/circt-web`. Include `assets/pkg/.web_build_stamp`, changed simulator binaries, changed checkpoint files and both generated preset modules. Include input changes in their owning repositories and update the workspace pins together. A single-backend benchmark build cannot certify the full stamp.
 
-For the optional browser Ruby runtime, run `bundle exec rake web:mruby` with Emscripten activated before bundling. This builds mruby 3.4.0, mirb and the terminal worker. It embeds the gem sources from `packages/circt-rb/gems/*/lib` at installed require paths. Rebuild after changing those libraries. The [terminal regression](https://github.com/circtio/circt-web/blob/main/test/integration/terminal_mirb.test.ts) checks a Ruby register through reset and clock edges.
-
 ## Rebuild a fixed hardware experiment
 
 The T1, T2, A2O, BOOM and NVDLA examples have their own Verilator builds.
@@ -152,8 +150,8 @@ The [test levels](https://github.com/circtio/circt-web/blob/main/test/scripts/te
 | Command in `web` | Coverage |
 | --- | --- |
 | `bun run test:short` or `bun run test` | Unit tests for state, clocks, protocols, bindings and widgets. No production build required. |
-| `bun run test:med` | Unit and Chromium tests, excluding both long xv6 boots and unavailable optional suites. Requires `dist/index.html`. Only the terminal Ruby test requires the mruby assets. |
-| `bun run test:full` | Requires mruby and xv6 inputs in both source and production assets. Includes both shell boots. Serves production files only. |
+| `bun run test:med` | Unit and Chromium tests, excluding both long xv6 boots and unavailable optional suites. Requires `dist/index.html`. |
+| `bun run test:full` | Requires xv6 inputs in both source and production assets. Includes both shell boots. Serves production files only. |
 | `bun run test:integration` | Browser scenarios alone. Missing dependencies can cause skips. Dedicated widget tests have their own switches below. |
 
 ```sh
@@ -162,7 +160,7 @@ bundle exec rake web:check
 (cd web && RHDL_TEST_DIST_ONLY=1 bun run test:med)
 ```
 
-For full coverage, activate Emscripten and run `bundle exec rake web:mruby web:check` followed by `(cd web && bun run test:full)`. The browser harness sends the required isolation headers. For production smoke tests, require a browser and restrict the harness to packaged files.
+For full coverage, run `bundle exec rake web:check` followed by `(cd web && bun run test:full)`. For production smoke tests, require a browser and restrict the harness to packaged files.
 
 ```sh
 (
@@ -200,8 +198,6 @@ The embed output lives under `dist/embed/v1/`. Rebuild it after bundling the ful
 
 ## Packaging and publishing
 
-- For the [desktop app](../public/tools/desktop.md), build the Ruby terminal and run `(cd web && bun run verify:bundle --desktop)`. The desktop prebuild checks the terminal, simulation and schematic workers, boot files, checkpoints and model identities before copying the verified bundle.
-- The [circt.io workflow](https://github.com/circtio/circt-io/blob/main/.github/workflows/deploy.yml) reads the workspace commit in `site/workspace.rev`. It builds the Ruby terminal, verifies the web bundle and widget models, builds the embeds and runs production browser tests. Publish the changed packages first, update the workspace pins together, then update the website pin. Verify both `/simulator/` and `/embed/v1/` after deployment.
-- The optional [standalone Pages workflow](https://github.com/circtio/circt-workspace/blob/main/.github/workflows/pages.yml) is manually dispatched in the workspace repository. It runs `web:check`, checks widget models, verifies the bundle and builds the media-enabled embeds. It copies `dist/` and adds `.nojekyll`. This job omits the optional Ruby terminal build.
-
-The simulation workers use private WebAssembly memory. The optional mirb terminal needs cross-origin isolation for shared memory. Serve `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Resource-Policy: same-origin` on a custom host. On supported secure top-level hosts, including GitHub Pages and circt.io, the [entry point](https://github.com/circtio/circt-web/blob/main/app/main.ts) tries to install `coi-serviceworker.js` before starting the simulator. A ready worker can trigger a reload. Failed registration leaves ordinary board simulation available.
+- For the [desktop app](../public/tools/desktop.md), run `(cd web && bun run verify:bundle --desktop)`. The desktop prebuild checks the simulation and schematic workers, boot files, checkpoints and model identities before copying the verified bundle.
+- The [circt.io workflow](https://github.com/circtio/circt-io/blob/main/.github/workflows/deploy.yml) reads the workspace commit in `site/workspace.rev`. It verifies the web bundle and widget models, builds the embeds and runs production browser tests. Publish the changed packages first, update the workspace pins together, then update the website pin. Verify both `/simulator/` and `/embed/v1/` after deployment.
+- The optional [standalone Pages workflow](https://github.com/circtio/circt-workspace/blob/main/.github/workflows/pages.yml) is manually dispatched in the workspace repository. It runs `web:check`, checks widget models, verifies the bundle and builds the media-enabled embeds. It copies `dist/` and adds `.nojekyll`.

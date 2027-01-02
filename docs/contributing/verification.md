@@ -148,7 +148,7 @@ coverage, enable **Run cold ao486, SPARC64 and eight-core OpenSPARC T1 compariso
 | Trigger | Checks |
 | --- | --- |
 | Every run | Package and compiler checks, regenerated Verilog imports, T1 export and component tests, both riscv-mini configurations, web builds, Chromium and all non-slow RSpec examples |
-| Listed pushes or `native_imports` | Also compare two CPUs on the native AO486 board and two complete chip8 systems, rebuild the Ruby terminal with Emscripten 4.0.12 and test the terminal and DOS boots in Chromium |
+| Listed pushes or `native_imports` | Also compare two CPUs on the native AO486 board and two complete chip8 systems, test the simulator commands and DOS boots in Chromium |
 | `native_imports` only | Also run the extended AO486 CPU and DOS checks, SPARC64 guest comparisons and 240 original-boot module comparisons |
 
 To run the common checks locally, initialize the [reference sources](#reference-sources)
@@ -365,12 +365,12 @@ test builds an isolated library for its CPU and checks that the library
 rejects an unrelated design. The UART test requires the command's output
 on its own line and a new shell prompt, so a terminal echo alone cannot pass.
 
-For the full browser checks, activate Emscripten and build the Ruby terminal
-before producing the site. Playwright serves only the production files and
+For the full browser checks, build the site first.
+Playwright serves only the production files and
 requires all [browser prerequisites](./tools-web.md#browser-tests).
 
 ```bash
-bundle exec rake web:mruby web:check
+bundle exec rake web:check
 (cd web && bunx playwright install chromium && bun run test:full)
 ```
 
@@ -396,7 +396,7 @@ Run `bundle exec rake -T` from the workspace for the installed revision. The tas
 | `deps:check`, `deps:circt`, `deps:install` | Check prerequisites, install the pinned compiler, or set up integration tools |
 | `native:build`, `native:check` | Compile and verify the simulator extensions |
 | `hygiene:check` | [Repository policy](./repository-hygiene.md) and shared assets |
-| `web:mruby`, `web:build`, `web:generate` | Build terminal assets, WebAssembly and design fixtures |
+| `web:build`, `web:generate` | Build WebAssembly and design fixtures |
 | `web:bundle`, `web:start`, `web:check` | Bundle, serve, or verify the production assets |
 | `desktop:install`, `desktop:dev`, `desktop:build`, `desktop:release`, `desktop:clean` | Install dependencies, launch Electrobun, package a development or stable build, or remove build outputs |
 

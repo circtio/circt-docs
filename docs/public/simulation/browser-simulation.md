@@ -174,17 +174,10 @@ To see the bytes that each line became, open **Memory** and switch on **Source**
 > [!NOTE]
 > These programs run directly on the hardware, without DOS, Linux or xv6. The [reference](../reference/web-simulator.md#write-a-program) lists the limits and the starting address of each machine.
 
-<a id="run-ruby-in-terminal"></a>
-<a id="run-a-ruby-regression-in-the-editor"></a>
+## Use the simulator terminal
 
-## Run Ruby in the terminal
+Open **Terminal** and enter `status` to see the active machine. Enter `help` to list [commands](../reference/web-simulator.md#commands). For a system with a serial console, `terminal uart on` sends keystrokes to the running program. Press Ctrl+U to return to simulator commands.
 
-1. Open **Terminal** at the top of the page and enter `mirb`.
-2. Enter `n = 10`, and then `n + 5`. The result is `15`.
-3. Enter `exit` to go back to the simulator's own commands.
-
-To run a single line, enter `mirb 6 * 7`. The result is `42`. If Ruby doesn't start, your browser may be blocking the [isolation settings](../tools/desktop.md#fix-a-version-mismatch) it needs.
-
-To test a circuit written in Ruby, install the gem and follow [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
+For interactive Ruby, run [IRB locally](../installation/ruby-sdk.md). To test a circuit written in Ruby, install the gem and follow [Test a library half adder](../installation/ruby-sdk.md#test-a-library-half-adder).
 
 **Reference** · [Web simulator reference](../reference/web-simulator.md) · [Debugging API](../reference/debugging.md)

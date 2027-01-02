@@ -256,7 +256,7 @@ Open **Terminal** at the top of the page, and enter one command per line. Put qu
 | `key A`, `key enter`, `key backspace` | Presses a key on the Apple II, or a button on the Game Boy, such as `key right` |
 | `terminal uart on` | Sends what you type to the running system, such as Linux. Press Ctrl+U to stop. Also `off`, `toggle` and `status`. |
 
-**Page and Ruby**
+**Page controls**
 
 | Command | What it does |
 | --- | --- |
@@ -264,16 +264,7 @@ Open **Terminal** at the top of the page, and enter one command per line. Put qu
 | `config show`, `terminal show` | Shows the settings or the terminal. Also `hide` and `toggle`. |
 | `terminal clear` | Clears the output |
 | `theme shenzhen`, `theme original` | Dark or light colors |
-| `mirb`, `mirb CODE`, `irb CODE` | Starts Ruby, or runs a single line of it. Leave with `exit`. |
 | `set ID VALUE`, `click ID` | Uses any other control by its ID. These can change between versions. |
-
-<a id="editor-and-ruby-runtime"></a>
-
-## Ruby
-
-Enter `mirb` in the terminal to use Ruby. You can open other tabs, or hide the terminal, and continue later. See [Run Ruby in the terminal](../simulation/browser-simulation.md#run-ruby-in-the-terminal).
-
-If Ruby doesn't start on your own copy of the simulator, the server may be missing the [required headers](../tools/desktop.md#fix-a-version-mismatch). Everything else works without them.
 
 <a id="machine-programs-and-source-maps"></a>
 
@@ -323,7 +314,6 @@ Starting points, buttons, cartridges and playback are described in [Game Boy in 
 | An included system doesn't start | Look for missing files in the event log. If you host the simulator yourself, `simulation_worker.js` and `gameboy_worker.js` have to come from the same address as the page. |
 | The page reports "main thread fallback" | The simulation runs more slowly, because a background process couldn't start. If the system has stopped, reload the page. |
 | The schematic is slow or disappears | Open the panel again. The simulation isn't affected. |
-| The system runs, but Ruby doesn't | See [Ruby](#ruby). You can also [run the simulator locally](../simulation/browser-simulation.md#run-the-simulator-locally) or use the [desktop version](../tools/desktop.md). |
 
 <a id="runtime-architecture"></a>
 <a id="artifact-compatibility"></a>
