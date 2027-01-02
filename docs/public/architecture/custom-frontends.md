@@ -17,13 +17,12 @@ The [Rust compiler](https://github.com/circtio/circt-host) can run independently
 | Start with | Rust input for `Context::compile` | C format for `circtio_compile` |
 | --- | --- | --- |
 | A [typed circuit](https://github.com/circtio/circt-host/blob/main/crates/circt-builder/README.md) with ports, expressions, registers and hierarchy | `Input::Typed` | `CIRCTIO_BUILDER` with `format: "circt.construction.v2"` |
-| An existing fixed-width construction request | `Input::Builder` | `CIRCTIO_BUILDER` without a format field |
 | FIRRTL text | `Input::Firrtl` | `CIRCTIO_FIRRTL` |
 | Hardware MLIR text or bytecode | `Input::Mlir` | `CIRCTIO_MLIR` |
 
-Keep language-specific generators and source locations in the frontend. Use typed construction for a new client. Both input formats go through one FIRRTL 7 writer. A client can send an entire design in one request. Large fixed-width designs can also send child-first batches with the interfaces of previously compiled modules. The shared compiler checks the hardware, emits FIRRTL and returns a verified design. Each backend chooses how to prepare that design for execution.
+Resolve generator parameters in the frontend and attach source locations to the operations you produce. The native builder accepts typed construction v2, checks the circuit and emits FIRRTL 7. You can also submit existing FIRRTL or hardware MLIR directly. Each backend chooses how to prepare the verified design for execution.
 
-The [Rust adder](https://github.com/circtio/circt-host/blob/main/crates/circt-core/examples/compile.rs) shows how to construct a design and replay its FIRRTL. The [C incrementer](https://github.com/circtio/circt-host/blob/main/test/design.c) queries its hardware and execution plan through [ABI 1](https://github.com/circtio/circt-host/blob/main/ABI.md). For an extension inside a Ruby application, use the registration API below.
+The [Rust adder](https://github.com/circtio/circt-host/blob/main/crates/circt-core/examples/compile.rs) shows how to construct a design and replay its FIRRTL. The [C examples](https://github.com/circtio/circt-host/blob/main/test/design.c) submit complete [typed circuits](https://github.com/circtio/circt-contracts/blob/main/schemas/construction-v2.schema.json) and query the compiled hardware through [ABI 2](https://github.com/circtio/circt-host/blob/main/ABI.md). For large designs, use the [batch requests](https://github.com/circtio/circt-host/blob/main/ABI.md#build) to submit children first and pass their interfaces to the parents. For an extension inside a Ruby application, use the registration API below.
 
 <a id="register-a-parameterized-inverter-frontend"></a>
 

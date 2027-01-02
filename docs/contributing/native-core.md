@@ -3,7 +3,7 @@
 The [compiler sources](https://github.com/circtio/circt-host) include a
 Rust client library, a C ABI and isolated workers. Use the revisions in
 one [workspace](../public/installation/getting-started.md#get-the-workspace)
-so the workers, clients and [construction schema](https://github.com/circtio/circt-contracts/blob/main/schemas/construction.schema.json)
+so the workers, clients and [construction schema](https://github.com/circtio/circt-contracts/blob/main/schemas/construction-v2.schema.json)
 agree. The examples below use that checkout.
 
 ## Ruby
@@ -20,12 +20,17 @@ bundle exec ruby -rcirct/components -e '
 '
 ```
 
-The Ruby generator supplies the circuit. Rust specializes and checks it,
-emits FIRRTL and runs the pinned CIRCT passes. Replaying the annotated
-FIRRTL tests the compiler below the generator. To check behavior, run the
+Ruby elaborates each parameter combination into a typed circuit. Rust
+checks the circuit, emits FIRRTL 7 and runs the pinned CIRCT passes.
+Replaying the annotated FIRRTL tests the compiler below the generator.
+To check behavior, run the
 [same vectors in Ruby and a compiled session](../public/tools/verification.md#compare-register-behavior-across-backends).
-For a quick reference shell, `RHDL_MINIMAL_RUNTIME=1 irb -Ilib -rcirct/dsl`
-works without the compiler.
+For a quick reference shell, `irb -Ilib -rcirct/sim/ruby` loads the
+standalone Ruby interpreter without the compiler.
+
+Run `bundle exec rake packages:replay_boards` to check the typed requests
+before Rust receives them. The task compares a separate Rust client's
+FIRRTL with Ruby's compiler result for each board.
 
 ## Rust and C
 
@@ -51,19 +56,20 @@ target/check-design "$CIRCT_HOST_BIN"
 
 The [Rust example](https://github.com/circtio/circt-host/blob/main/crates/circt-core/examples/compile.rs)
 creates `circt_core::Context` with the worker directory. It calls
-`compile(Input::Builder(circuit), None, false)` on an eight-bit adder,
+`compile(Input::Typed(circuit), None, false)` on an eight-bit adder,
 checks the nine-bit sum and exports SystemVerilog with a custom backend.
 `Input::Firrtl` and `Input::Mlir` accept existing circuits.
 
 The [C example](https://github.com/circtio/circt-host/blob/main/test/design.c)
 links against the client library and passes the worker path to
-`circtio_context_create`. It compiles an incrementer and queries FIRRTL,
-MLIR, bytecode and a Rust execution plan. In a binding, check
+`circtio_context_create`. It compiles an adder and an incrementer, then queries
+FIRRTL, MLIR, bytecode and a Rust execution plan. In a binding, check
 `circtio_abi_version() == CIRCTIO_ABI` first. Check each nonzero result
 with `circtio_result_status`, copy result bytes by length and release each
 nonzero handle once, including diagnostics. A design can outlive its
-context. See [ABI 1](https://github.com/circtio/circt-host/blob/main/ABI.md)
-for request formats and saved sessions.
+context. See [ABI 2](https://github.com/circtio/circt-host/blob/main/ABI.md)
+for request formats and saved sessions. Update clients, library and
+workers together. The workers use protocol 2.
 
 Unset `CIRCT_HOST_BIN` before returning to the Ruby examples. Ruby's
 override expects the library and workers together. Use matching native

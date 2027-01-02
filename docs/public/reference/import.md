@@ -251,7 +251,7 @@ Inspect `startup_unknown` for uninitialized state. When you compare with the ori
 
 ## Look inside a file
 
-`CIRCT::Import.from_mlir` reads a file and reports what it finds, even if the file is incomplete. This example asks for a module that doesn't exist. The import fails, but the report still shows the module that is there.
+`CIRCT::Import.from_mlir` verifies MLIR assembly or bytecode before exposing its modules. This example asks for a top module that's absent from a valid library. The report still lists the module that's present.
 
 <!-- test:compiled -->
 ```ruby
@@ -270,14 +270,9 @@ report.diagnostics.each { |item| puts item.message }
 Top module 'Missing' not found in CIRCT package
 ```
 
-| Option | What it does | Default |
-| --- | --- | --- |
-| `top:` | Chooses the main module | None |
-| `strict:` | Treats every problem as an error | `false` |
-| `extern_modules:` | Lists modules that are missing on purpose. You have to supply them before running the design. | None |
-| `resolve_forward_refs:`, `llhd_only:` | Settings for older or partly converted files | `true`, `false` |
+Use `top:` to select one root from a library. For omitted implementations, include `hw.module.extern` declarations with their complete signatures. The report lists them in `external_modules`. Supply their implementations before running the design.
 
-An `import.verify` error means that the MLIR itself is broken, and no option can fix that.
+An `import.verify` diagnostic means verification failed. The report has no partial modules, even with the default `strict: false`. Correct the MLIR before importing again.
 
 <a id="source-preparation"></a>
 
@@ -287,8 +282,8 @@ Direct Verilog and mixed-language compilation works without Python. It goes thro
 
 1. `circt-verilog` reads Verilog. For a [mixed project](../synthesis/legacy-ip-integration.md#import-vhdl-or-mixed-projects), GHDL first converts the VHDL to Verilog.
 2. The importer finds the registers, together with their resets and starting values.
-3. Loops are unrolled, and branches become multiplexers.
-4. The result is checked and can be compiled or turned into Ruby.
+3. The native importer unrolls supported loops, converts branches to multiplexers and resolves zero-delay signal updates.
+4. CIRCT verifies the hardware. The simulated design and the Ruby raising tools both read operations from that verified hardware.
 
 Source locations refer to your files where possible. For VHDL, a location that starts with `generated_vhdl/` is in the converted file, because GHDL gave no original position.
 
@@ -378,15 +373,48 @@ This only checks the reset and counting upwards. For a real design, also test lo
 
 ### Compile generated classes
 
-A class created from a design remembers the original. As long as you haven't changed any of the Ruby code, compiling the class uses the original again. That is quick, but it means that a test wouldn't notice a mistake in the Ruby code.
+Compiling a generated class elaborates its Ruby declarations into a typed circuit. This works without the original HDL checkout. `fresh: true` bypasses the compiled design cache, which is useful when checking the complete round trip.
 
-> [!WARNING]
-> When you test generated Ruby, always pass `fresh: true`. `design.source_map` shows `:generated` for modules compiled from Ruby and `:source` for ones that reused the original.
+Check `design.source_map` for `:generated` on modules compiled from Ruby. Imported definitions in a linked design have the value `:source`. Compare behavior against the original hardware with the same input vectors.
 
 <a id="wrapping-and-source-reuse"></a>
 
 ## Put an imported module inside another
 
-`CIRCT::Design.from_mlir(bytes, top: 'cpu_core')` accepts a block. The block receives the imported design and returns a new outer module that contains it. If your Ruby class `Board` has an instance named `cpu`, for example, the block can return `Board.build_circt_module(children: { cpu: imported.top })`.
+Load the hardware, then call `design.wrap` with a Ruby component. Each entry in `bindings:` maps an instance name in the wrapper to a module symbol from the imported design. The native linker checks the ports and retains the imported implementation.
+
+<!-- test:compiled -->
+```ruby
+require 'circt/core'
+require 'circt/dsl'
+
+imported = CIRCT::Design.from_mlir(<<~MLIR, top: 'Invert')
+  hw.module @Invert(in %a: i8, out y: i8) {
+    %ones = hw.constant 255 : i8
+    %value = comb.xor %a, %ones : i8
+    hw.output %value : i8
+  }
+MLIR
+
+class InverterPorts < CIRCT::Component
+  external 'Invert'
+  input :a, width: 8
+  output :y, width: 8
+end
+
+class Board < CIRCT::Component
+  input :data, width: 8
+  output :result, width: 8
+  instance :logic, InverterPorts
+  port :data => [:logic, :a]
+  port [:logic, :y] => :result
+end
+
+board = imported.wrap(Board, top_name: 'Board', bindings: { logic: 'Invert' })
+raise 'wrong binding' unless board.top_instances == { 'logic' => 'Invert' }
+raise 'lost source' unless board.source_map == { 'Board' => :generated, 'Invert' => :source }
+```
+
+The wrapper must instantiate the selected top. Bindings accept integer and clock ports. Flatten aggregate ports before linking.
 
 The project's own tests cover the [import methods](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/api_spec.rb), [creating Ruby](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/raise_spec.rb) and [adjustable modules](https://github.com/circtio/circt-workspace/blob/main/spec/rhdl/codegen/circt/source_wrapper_spec.rb).

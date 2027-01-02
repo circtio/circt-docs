@@ -60,7 +60,7 @@ firtool --version
 bundle exec rake build:circt_host
 ```
 
-Both version reports should show `firtool-1.162.0`. The final command checks the library and prints ABI 1 and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
+Both version reports should show `firtool-1.162.0`. The final command checks the library and prints `CIRCT compiler ABI 2` and the paths to all four binaries. If you see a different release, `command -v firtool` and `command -v circt-opt` show which copy your shell is using.
 
 On Linux, if a tool can't find a shared library, add the local library directory and check the versions again.
 
@@ -95,7 +95,7 @@ The workspace and the generic `circt-core` gem build the Rust library and worker
 
 A matching [locally packaged platform gem](https://github.com/circtio/circt-rb/blob/main/tools/package_core.rb) includes the library and workers. Ruby checks the ABI, CIRCT release and file digests before loading them. This skips Cargo for the compiler build. You still need the pinned CIRCT distribution to compile a design and the appropriate runtime to run a model.
 
-To use a separate trusted build, set `CIRCT_HOST_BIN` to a directory containing `libcirctio.so` (on macOS, `libcirctio.dylib`), `circt-worker`, `circt-host` and `circt-host-import` from the same build. This overrides package selection. Unset it to restore automatic selection.
+To use a separate trusted build, set `CIRCT_HOST_BIN` to a directory containing `libcirctio.so` (on macOS, `libcirctio.dylib`), `circt-worker`, `circt-host` and `circt-host-import` from the same build. Use compiler ABI 2 and worker protocol 2 together. This overrides package selection. Unset it to restore automatic selection.
 
 ## Install Verilator 5.048
 
@@ -135,7 +135,7 @@ bundle exec circt-native build gates interpreter
 ```
 
 > [!NOTE]
-> The docs mention two interpreters. The **Ruby interpreter** from Getting started runs your Ruby component directly. The **native interpreter** built here is written in Rust, and it runs a design after it has been compiled. In code, `backend: :interpreter` always means the native one.
+> The **Ruby interpreter** in `circt-sim-ruby` evaluates the same typed circuit used for compilation and works without native tools. The **native interpreter** built here is written in Rust, and it runs a design after compilation. In code, `backend: :interpreter` selects the native one.
 
 To build every bundled native extension and check them together, run this instead. The last command compiles a four-bit inverter and tests all 16 inputs.
 
